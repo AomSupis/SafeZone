@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Dementia Safety — GPS Tracking MVP
 
 **Demo only.** Uses synthetic GPS coordinates. Not a medical device, emergency system, or secure patient-tracking product. No authentication is provided in this prototype. Do not insert real personal/location data.
@@ -57,3 +58,6 @@ curl http://localhost:8000/patients/patient_001/location
 
 ## Why SQLite for now?
 SQLite needs no extra service. When building geographical queries and real-world scale, switch to PostgreSQL + PostGIS and an indexed spatial column. Keep the REST API contract unchanged.
+=======
+# SafeZone
+>>>>>>> e6ce3ede8ae6343a561abd81151ae1ecee7e1a46
