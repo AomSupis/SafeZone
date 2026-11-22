@@ -217,3 +217,72 @@ backend/.venv/bin/python -m pytest backend/tests simulator/tests -q
 Next: implement windowed features, fit preprocessing and Isolation Forest on training
 journeys only, tune thresholds on validation journeys, then evaluate once on the
 held-out test journeys. Do not train or tune on the test split.
+
+## Offline Isolation Forest baseline
+
+Install ML dependencies separately from the serving backend, then run from the
+repository root (activate your Python virtual environment first):
+
+```bash
+pip install -r ml/requirements.txt
+python simulator/generate_dataset.py --output datasets/ml-baseline --seed 42
+python -m ml.train --dataset datasets/ml-baseline --output ml/artifacts/baseline --seed 42
+python -m pytest backend/tests simulator/tests ml/tests -q
+```
+
+The training command refuses to overwrite an existing output directory. It produces
+`model.joblib` and `report.json`; generated artifacts are ignored by Git. Only load
+joblib artifacts you created or trust: deserialization can execute code. Use the
+recorded scikit-learn version when loading a model.
+
+Features use trailing 12-point windows with stride 3 (configurable with
+`--window-size` and `--stride`): endpoint coordinates, mean/std speed, path length,
+displacement, straightness, mean heading change, stationary fraction, and mean
+reported accuracy. Windows never cross journey boundaries or look ahead. Stationary
+means observed speed below 0.2 m/s, not a clinical classification. Timestamp values
+supply elapsed seconds only, not calendar dates. IDs and labels never enter the model.
+Endpoint coordinates make this a local London baseline; it will not generalize to a
+new area without retraining. Invalid coordinates, non-finite inputs, duplicate or
+unordered timestamps, and journeys shorter than the window are rejected.
+
+Isolation Forest fits only normal training windows. No scaler is used. Each journey
+gets the **maximum negative `score_samples`** across its windows: a larger value means
+more unusual, not a calibrated danger probability. This maximum depends on journey
+length, and overlapping windows are correlated. Longer training journeys also supply
+more windows. These are baseline choices, not validated production decisions.
+
+The threshold uses only normal validation journeys: an empirical upper quantile for
+`--false-alarm-target` (default 0.1). Scores must strictly exceed it to flag a journey.
+This target is not a guarantee on new data; small calibration samples have coarse
+resolution. Abnormal validation labels are used for reporting, not threshold fitting.
+The test split is evaluated after the threshold is fixed and never tunes the model.
+
+The report records seed, feature schema, dependency versions, source-file SHA-256
+hashes, threshold, sample counts, per-journey scores, confusion counts, false-alarm
+rate, recall, precision, and detection counts per scenario. Precision is null when
+nothing is flagged. Metrics are **journey-level synthetic scenario detection**:
+normal prefixes in anomalous journeys are not point-level labels. No point-level
+accuracy or lead time is reported. Keep the test split held out from further tuning;
+use a fresh evaluation dataset if development decisions use its results.
+
+This milestone is offline only. The API, live geofence risk, and caregiver alerts do
+not load or use the model. Runtime integration requires a separate evaluation and
+an explicit decision about how anomaly signals should affect caregiver warnings.
+
+### First baseline result
+
+The checked-in `ml/reports/baseline-001.json` records the seed-42 default experiment
+(60 training journeys, 30 validation, 30 test; scikit-learn 1.6.1, NumPy 2.0.2).
+There were 2,148 training windows and 10 normal calibration journeys.
+
+| Split | Normal flagged | Deviation detected | Wandering detected | Anomalous-journey recall |
+|---|---|---|---|---|
+| Validation | 1/10 | 3/10 | 2/10 | 25% |
+| Held-out test | 0/10 | 2/10 | 5/10 | 35% |
+
+The model missed 13 of 20 anomalous test journeys. Zero false alarms among only ten
+normal journeys does not establish a reliable false-alarm rate. This baseline is
+not ready to drive live alerts. The report is preserved for comparison, not a
+performance claim. Next experiments should investigate route-familiarity features
+and longer-duration windows using training/validation data, with a fresh final test
+set once development uses these baseline test results.
