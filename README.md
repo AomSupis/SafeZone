@@ -286,3 +286,74 @@ not ready to drive live alerts. The report is preserved for comparison, not a
 performance claim. Next experiments should investigate route-familiarity features
 and longer-duration windows using training/validation data, with a fresh final test
 set once development uses these baseline test results.
+
+## Route familiarity and longer movement context
+
+The next offline experiment adds a normal-route reference and compares three fixed
+configurations: the original short-window features, short-window features plus route
+distance, and route distance plus longer movement context. Run model selection and
+final evaluation as separate commands:
+
+```bash
+# Reuse the seed-42 dataset above, or generate it if it does not exist.
+python -m ml.compare fit --dataset datasets/ml-baseline --output ml/artifacts/route-context --seed 42
+
+# Fresh generator seed; only this dataset's test split will be evaluated.
+python simulator/generate_dataset.py --output datasets/route-evaluation --seed 20261122 --train 3 --validation 3 --test 150
+python -m ml.compare evaluate --model ml/artifacts/route-context/model.joblib --dataset datasets/route-evaluation --output ml/artifacts/route-context/evaluation.json
+```
+
+Use new output paths for subsequent experiments; outputs are never overwritten.
+Only load trusted, locally generated model artifacts. Evaluation checks the feature
+schema version and requires the same scikit-learn version recorded in the artifact.
+
+**Training separation:** Every third training journey (sorted by ID) forms the route
+reference. Remaining training journeys fit Isolation Forest; reference journeys do
+not also provide training windows. This avoids zero nearest-neighbour distances from
+matching training points to themselves. All candidates use the same fitting journeys.
+The default development dataset therefore has 20 reference and 40 fitting journeys;
+its baseline comparison is not the earlier model fitted on all 60 journeys.
+
+**New features:** A Haversine BallTree measures distance to the nearest observed
+reference point. Short windows add endpoint, mean, and maximum distance, plus the
+fraction of points more than 30 metres from the reference. This is proximity to
+sampled normal routes, not distance to a continuous road or a safe-zone boundary.
+The 30-metre feature cutoff is an experimental constant, not a safety threshold.
+Long-context candidates also add path length, displacement, straightness, and mean
+heading change over 48 observations (235 seconds at five-second sampling). Longer
+windows require more history and produce fewer scored windows; they do not establish
+an earlier warning. All features are causal and each window stays within one journey.
+
+**Selection:** Thresholds use normal validation journeys only. Highest validation
+recall wins, then lowest false-alarm rate, then fewest features. Normal validation
+readings calibrate the threshold and the same validation set selects the candidate,
+so those validation metrics are optimistic. The fitting command never opens the test
+CSV. It writes a frozen `model.joblib` containing the reference, model, threshold,
+and feature configuration, plus `selection.json`. Evaluation opens only the fresh
+dataset's test CSV and rejects the development generator seed. A new seed does not
+create a new route distribution or prove statistical independence from the templates.
+
+### Recorded route-context result
+
+Checked-in reports: `ml/reports/route-context-selection-001.json` and
+`ml/reports/route-context-evaluation-001.json`.
+
+| Validation candidate | Anomalous journeys detected | Normal journeys flagged |
+|---|---|---|
+| Baseline, 40 fitting journeys | 3/20 | 1/10 |
+| Route familiarity, short window | 20/20 | 1/10 |
+| Route familiarity, long context | 20/20 | 1/10 |
+
+The fixed tie-break selected **route_short**; the longer context did not improve
+validation detection. Once frozen, the model was evaluated once on generator seed
+20261122: **50/50 deviations and 50/50 wandering journeys detected, 2/50 normal
+journeys flagged** (100% synthetic journey recall, 4% observed false-alarm rate).
+No parameters were adjusted after inspecting these test results.
+
+These scores measure a narrow synthetic task with shared, geographically distinct
+route templates. They are not clinical validation, point-level labels, warning lead
+time, or evidence of robustness to new neighbourhoods, GPS dropouts, legitimate new
+routes, or real movement patterns. Familiar-route distance can flag harmless novelty.
+The model remains offline and does not change live geofence risk or caregiver alerts.
+A useful next evaluation would add legitimate unfamiliar trips, overlapping normal
+and wandering routes, noisy GPS, and dropouts before considering live integration.

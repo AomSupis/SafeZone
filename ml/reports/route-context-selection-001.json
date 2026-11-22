@@ -1,0 +1,718 @@
+{
+  "version": "route-context-v1",
+  "seed": 42,
+  "dataset_seed": 42,
+  "selected": "route_short",
+  "selection_rule": "Highest validation recall, then lowest false-alarm rate, then fewest features.",
+  "false_alarm_target": 0.1,
+  "reference_journeys": [
+    "train_00000",
+    "train_00003",
+    "train_00006",
+    "train_00009",
+    "train_00012",
+    "train_00015",
+    "train_00018",
+    "train_00021",
+    "train_00024",
+    "train_00027",
+    "train_00030",
+    "train_00033",
+    "train_00036",
+    "train_00039",
+    "train_00042",
+    "train_00045",
+    "train_00048",
+    "train_00051",
+    "train_00054",
+    "train_00057"
+  ],
+  "fit_journeys": [
+    "train_00001",
+    "train_00002",
+    "train_00004",
+    "train_00005",
+    "train_00007",
+    "train_00008",
+    "train_00010",
+    "train_00011",
+    "train_00013",
+    "train_00014",
+    "train_00016",
+    "train_00017",
+    "train_00019",
+    "train_00020",
+    "train_00022",
+    "train_00023",
+    "train_00025",
+    "train_00026",
+    "train_00028",
+    "train_00029",
+    "train_00031",
+    "train_00032",
+    "train_00034",
+    "train_00035",
+    "train_00037",
+    "train_00038",
+    "train_00040",
+    "train_00041",
+    "train_00043",
+    "train_00044",
+    "train_00046",
+    "train_00047",
+    "train_00049",
+    "train_00050",
+    "train_00052",
+    "train_00053",
+    "train_00055",
+    "train_00056",
+    "train_00058",
+    "train_00059"
+  ],
+  "reference_points": 2257,
+  "windows": {
+    "short": 12,
+    "long": 48,
+    "stride": 3
+  },
+  "sklearn_version": "1.6.1",
+  "numpy_version": "2.0.2",
+  "input_sha256": {
+    "manifest.json": "0bbfa8d1908d4d76d8bd0a5c000f8c381f8e86780ea7795d7f1993ab221a8b65",
+    "train.csv": "f88ce1a6e71b2d849cc3f646de4f6e0e32795b8fca0d27cdecbe80c926e14195",
+    "validation.csv": "f9a40a72c4164cafc4f31b42bf69f4189e628cdf662fcfa2c793a68d537132c1"
+  },
+  "candidates": {
+    "baseline": {
+      "training_windows": 1462,
+      "threshold": 0.6295733544830988,
+      "validation": {
+        "journeys": 30,
+        "true_positives": 3,
+        "false_positives": 1,
+        "true_negatives": 9,
+        "false_negatives": 17,
+        "false_alarm_rate": 0.1,
+        "recall": 0.15,
+        "precision": 0.75,
+        "by_scenario": {
+          "normal": {
+            "count": 10,
+            "flagged": 1
+          },
+          "deviation": {
+            "count": 10,
+            "flagged": 2
+          },
+          "wandering": {
+            "count": 10,
+            "flagged": 1
+          }
+        },
+        "predictions": [
+          {
+            "journey_id": "validation_00000",
+            "scenario": "normal",
+            "score": 0.6295733544830988,
+            "flagged": false
+          },
+          {
+            "journey_id": "validation_00001",
+            "scenario": "deviation",
+            "score": 0.5487416100538508,
+            "flagged": false
+          },
+          {
+            "journey_id": "validation_00002",
+            "scenario": "wandering",
+            "score": 0.6129098549523001,
+            "flagged": false
+          },
+          {
+            "journey_id": "validation_00003",
+            "scenario": "normal",
+            "score": 0.5276460075927649,
+            "flagged": false
+          },
+          {
+            "journey_id": "validation_00004",
+            "scenario": "deviation",
+            "score": 0.5927987488576131,
+            "flagged": false
+          },
+          {
+            "journey_id": "validation_00005",
+            "scenario": "wandering",
+            "score": 0.6090386331104328,
+            "flagged": false
+          },
+          {
+            "journey_id": "validation_00006",
+            "scenario": "normal",
+            "score": 0.6089937624303118,
+            "flagged": false
+          },
+          {
+            "journey_id": "validation_00007",
+            "scenario": "deviation",
+            "score": 0.6280288974525249,
+            "flagged": false
+          },
+          {
+            "journey_id": "validation_00008",
+            "scenario": "wandering",
+            "score": 0.5721650674156835,
+            "flagged": false
+          },
+          {
+            "journey_id": "validation_00009",
+            "scenario": "normal",
+            "score": 0.5779039481819758,
+            "flagged": false
+          },
+          {
+            "journey_id": "validation_00010",
+            "scenario": "deviation",
+            "score": 0.6744683701756111,
+            "flagged": true
+          },
+          {
+            "journey_id": "validation_00011",
+            "scenario": "wandering",
+            "score": 0.5650889621528784,
+            "flagged": false
+          },
+          {
+            "journey_id": "validation_00012",
+            "scenario": "normal",
+            "score": 0.6437167334657381,
+            "flagged": true
+          },
+          {
+            "journey_id": "validation_00013",
+            "scenario": "deviation",
+            "score": 0.5813909479465162,
+            "flagged": false
+          },
+          {
+            "journey_id": "validation_00014",
+            "scenario": "wandering",
+            "score": 0.6220445670173786,
+            "flagged": false
+          },
+          {
+            "journey_id": "validation_00015",
+            "scenario": "normal",
+            "score": 0.582226498724138,
+            "flagged": false
+          },
+          {
+            "journey_id": "validation_00016",
+            "scenario": "deviation",
+            "score": 0.5584606537353188,
+            "flagged": false
+          },
+          {
+            "journey_id": "validation_00017",
+            "scenario": "wandering",
+            "score": 0.6624813198142451,
+            "flagged": true
+          },
+          {
+            "journey_id": "validation_00018",
+            "scenario": "normal",
+            "score": 0.5453599364775343,
+            "flagged": false
+          },
+          {
+            "journey_id": "validation_00019",
+            "scenario": "deviation",
+            "score": 0.5485351563072464,
+            "flagged": false
+          },
+          {
+            "journey_id": "validation_00020",
+            "scenario": "wandering",
+            "score": 0.5900168759135057,
+            "flagged": false
+          },
+          {
+            "journey_id": "validation_00021",
+            "scenario": "normal",
+            "score": 0.5784121292266797,
+            "flagged": false
+          },
+          {
+            "journey_id": "validation_00022",
+            "scenario": "deviation",
+            "score": 0.6184133992170242,
+            "flagged": false
+          },
+          {
+            "journey_id": "validation_00023",
+            "scenario": "wandering",
+            "score": 0.617015325001827,
+            "flagged": false
+          },
+          {
+            "journey_id": "validation_00024",
+            "scenario": "normal",
+            "score": 0.5935790843557801,
+            "flagged": false
+          },
+          {
+            "journey_id": "validation_00025",
+            "scenario": "deviation",
+            "score": 0.5936926156824162,
+            "flagged": false
+          },
+          {
+            "journey_id": "validation_00026",
+            "scenario": "wandering",
+            "score": 0.5966572862918227,
+            "flagged": false
+          },
+          {
+            "journey_id": "validation_00027",
+            "scenario": "normal",
+            "score": 0.6117289108211302,
+            "flagged": false
+          },
+          {
+            "journey_id": "validation_00028",
+            "scenario": "deviation",
+            "score": 0.6688638434792273,
+            "flagged": true
+          },
+          {
+            "journey_id": "validation_00029",
+            "scenario": "wandering",
+            "score": 0.6009697465833631,
+            "flagged": false
+          }
+        ]
+      }
+    },
+    "route_short": {
+      "training_windows": 1462,
+      "threshold": 0.6257957607988479,
+      "validation": {
+        "journeys": 30,
+        "true_positives": 20,
+        "false_positives": 1,
+        "true_negatives": 9,
+        "false_negatives": 0,
+        "false_alarm_rate": 0.1,
+        "recall": 1.0,
+        "precision": 0.9523809523809523,
+        "by_scenario": {
+          "normal": {
+            "count": 10,
+            "flagged": 1
+          },
+          "deviation": {
+            "count": 10,
+            "flagged": 10
+          },
+          "wandering": {
+            "count": 10,
+            "flagged": 10
+          }
+        },
+        "predictions": [
+          {
+            "journey_id": "validation_00000",
+            "scenario": "normal",
+            "score": 0.6318973084087766,
+            "flagged": true
+          },
+          {
+            "journey_id": "validation_00001",
+            "scenario": "deviation",
+            "score": 0.6785286870048367,
+            "flagged": true
+          },
+          {
+            "journey_id": "validation_00002",
+            "scenario": "wandering",
+            "score": 0.6757226192616578,
+            "flagged": true
+          },
+          {
+            "journey_id": "validation_00003",
+            "scenario": "normal",
+            "score": 0.5475689080742517,
+            "flagged": false
+          },
+          {
+            "journey_id": "validation_00004",
+            "scenario": "deviation",
+            "score": 0.6888739492288445,
+            "flagged": true
+          },
+          {
+            "journey_id": "validation_00005",
+            "scenario": "wandering",
+            "score": 0.7033098707782012,
+            "flagged": true
+          },
+          {
+            "journey_id": "validation_00006",
+            "scenario": "normal",
+            "score": 0.5631131364585795,
+            "flagged": false
+          },
+          {
+            "journey_id": "validation_00007",
+            "scenario": "deviation",
+            "score": 0.6881377393094457,
+            "flagged": true
+          },
+          {
+            "journey_id": "validation_00008",
+            "scenario": "wandering",
+            "score": 0.6814514463983486,
+            "flagged": true
+          },
+          {
+            "journey_id": "validation_00009",
+            "scenario": "normal",
+            "score": 0.529172899108459,
+            "flagged": false
+          },
+          {
+            "journey_id": "validation_00010",
+            "scenario": "deviation",
+            "score": 0.7063590536552684,
+            "flagged": true
+          },
+          {
+            "journey_id": "validation_00011",
+            "scenario": "wandering",
+            "score": 0.674872669280204,
+            "flagged": true
+          },
+          {
+            "journey_id": "validation_00012",
+            "scenario": "normal",
+            "score": 0.6257957607988479,
+            "flagged": false
+          },
+          {
+            "journey_id": "validation_00013",
+            "scenario": "deviation",
+            "score": 0.6908090112639114,
+            "flagged": true
+          },
+          {
+            "journey_id": "validation_00014",
+            "scenario": "wandering",
+            "score": 0.694452311344874,
+            "flagged": true
+          },
+          {
+            "journey_id": "validation_00015",
+            "scenario": "normal",
+            "score": 0.5488441918136688,
+            "flagged": false
+          },
+          {
+            "journey_id": "validation_00016",
+            "scenario": "deviation",
+            "score": 0.6545552475580205,
+            "flagged": true
+          },
+          {
+            "journey_id": "validation_00017",
+            "scenario": "wandering",
+            "score": 0.7146865453787848,
+            "flagged": true
+          },
+          {
+            "journey_id": "validation_00018",
+            "scenario": "normal",
+            "score": 0.49474195016031786,
+            "flagged": false
+          },
+          {
+            "journey_id": "validation_00019",
+            "scenario": "deviation",
+            "score": 0.6694404540234495,
+            "flagged": true
+          },
+          {
+            "journey_id": "validation_00020",
+            "scenario": "wandering",
+            "score": 0.675014625560571,
+            "flagged": true
+          },
+          {
+            "journey_id": "validation_00021",
+            "scenario": "normal",
+            "score": 0.5508977767600397,
+            "flagged": false
+          },
+          {
+            "journey_id": "validation_00022",
+            "scenario": "deviation",
+            "score": 0.6890832588567144,
+            "flagged": true
+          },
+          {
+            "journey_id": "validation_00023",
+            "scenario": "wandering",
+            "score": 0.6859698780234436,
+            "flagged": true
+          },
+          {
+            "journey_id": "validation_00024",
+            "scenario": "normal",
+            "score": 0.5483197066164742,
+            "flagged": false
+          },
+          {
+            "journey_id": "validation_00025",
+            "scenario": "deviation",
+            "score": 0.6923030999349291,
+            "flagged": true
+          },
+          {
+            "journey_id": "validation_00026",
+            "scenario": "wandering",
+            "score": 0.6902385970302414,
+            "flagged": true
+          },
+          {
+            "journey_id": "validation_00027",
+            "scenario": "normal",
+            "score": 0.6129807065085742,
+            "flagged": false
+          },
+          {
+            "journey_id": "validation_00028",
+            "scenario": "deviation",
+            "score": 0.7242299602962244,
+            "flagged": true
+          },
+          {
+            "journey_id": "validation_00029",
+            "scenario": "wandering",
+            "score": 0.6767810500578789,
+            "flagged": true
+          }
+        ]
+      }
+    },
+    "route_long": {
+      "training_windows": 982,
+      "threshold": 0.5926349314041444,
+      "validation": {
+        "journeys": 30,
+        "true_positives": 20,
+        "false_positives": 1,
+        "true_negatives": 9,
+        "false_negatives": 0,
+        "false_alarm_rate": 0.1,
+        "recall": 1.0,
+        "precision": 0.9523809523809523,
+        "by_scenario": {
+          "normal": {
+            "count": 10,
+            "flagged": 1
+          },
+          "deviation": {
+            "count": 10,
+            "flagged": 10
+          },
+          "wandering": {
+            "count": 10,
+            "flagged": 10
+          }
+        },
+        "predictions": [
+          {
+            "journey_id": "validation_00000",
+            "scenario": "normal",
+            "score": 0.5937586521103219,
+            "flagged": true
+          },
+          {
+            "journey_id": "validation_00001",
+            "scenario": "deviation",
+            "score": 0.6327942624850845,
+            "flagged": true
+          },
+          {
+            "journey_id": "validation_00002",
+            "scenario": "wandering",
+            "score": 0.6429200235667671,
+            "flagged": true
+          },
+          {
+            "journey_id": "validation_00003",
+            "scenario": "normal",
+            "score": 0.5491951550694743,
+            "flagged": false
+          },
+          {
+            "journey_id": "validation_00004",
+            "scenario": "deviation",
+            "score": 0.6393580822425378,
+            "flagged": true
+          },
+          {
+            "journey_id": "validation_00005",
+            "scenario": "wandering",
+            "score": 0.665337888028365,
+            "flagged": true
+          },
+          {
+            "journey_id": "validation_00006",
+            "scenario": "normal",
+            "score": 0.5328766391848063,
+            "flagged": false
+          },
+          {
+            "journey_id": "validation_00007",
+            "scenario": "deviation",
+            "score": 0.6593989225806903,
+            "flagged": true
+          },
+          {
+            "journey_id": "validation_00008",
+            "scenario": "wandering",
+            "score": 0.6461265295969383,
+            "flagged": true
+          },
+          {
+            "journey_id": "validation_00009",
+            "scenario": "normal",
+            "score": 0.5129903635741224,
+            "flagged": false
+          },
+          {
+            "journey_id": "validation_00010",
+            "scenario": "deviation",
+            "score": 0.6668030720324427,
+            "flagged": true
+          },
+          {
+            "journey_id": "validation_00011",
+            "scenario": "wandering",
+            "score": 0.6479064467410974,
+            "flagged": true
+          },
+          {
+            "journey_id": "validation_00012",
+            "scenario": "normal",
+            "score": 0.5926349314041444,
+            "flagged": false
+          },
+          {
+            "journey_id": "validation_00013",
+            "scenario": "deviation",
+            "score": 0.6526091159714009,
+            "flagged": true
+          },
+          {
+            "journey_id": "validation_00014",
+            "scenario": "wandering",
+            "score": 0.6483472056433448,
+            "flagged": true
+          },
+          {
+            "journey_id": "validation_00015",
+            "scenario": "normal",
+            "score": 0.5691713152381968,
+            "flagged": false
+          },
+          {
+            "journey_id": "validation_00016",
+            "scenario": "deviation",
+            "score": 0.6293776352508119,
+            "flagged": true
+          },
+          {
+            "journey_id": "validation_00017",
+            "scenario": "wandering",
+            "score": 0.6772170149830554,
+            "flagged": true
+          },
+          {
+            "journey_id": "validation_00018",
+            "scenario": "normal",
+            "score": 0.4831754156251709,
+            "flagged": false
+          },
+          {
+            "journey_id": "validation_00019",
+            "scenario": "deviation",
+            "score": 0.6407732968819982,
+            "flagged": true
+          },
+          {
+            "journey_id": "validation_00020",
+            "scenario": "wandering",
+            "score": 0.6541765957113492,
+            "flagged": true
+          },
+          {
+            "journey_id": "validation_00021",
+            "scenario": "normal",
+            "score": 0.5338397483545256,
+            "flagged": false
+          },
+          {
+            "journey_id": "validation_00022",
+            "scenario": "deviation",
+            "score": 0.6513282764954631,
+            "flagged": true
+          },
+          {
+            "journey_id": "validation_00023",
+            "scenario": "wandering",
+            "score": 0.6454591413643567,
+            "flagged": true
+          },
+          {
+            "journey_id": "validation_00024",
+            "scenario": "normal",
+            "score": 0.540839464180962,
+            "flagged": false
+          },
+          {
+            "journey_id": "validation_00025",
+            "scenario": "deviation",
+            "score": 0.6593104583397282,
+            "flagged": true
+          },
+          {
+            "journey_id": "validation_00026",
+            "scenario": "wandering",
+            "score": 0.6484825754129468,
+            "flagged": true
+          },
+          {
+            "journey_id": "validation_00027",
+            "scenario": "normal",
+            "score": 0.5842433943366915,
+            "flagged": false
+          },
+          {
+            "journey_id": "validation_00028",
+            "scenario": "deviation",
+            "score": 0.6782625349397392,
+            "flagged": true
+          },
+          {
+            "journey_id": "validation_00029",
+            "scenario": "wandering",
+            "score": 0.6526967084568815,
+            "flagged": true
+          }
+        ]
+      }
+    }
+  },
+  "limitations": "Synthetic shared templates. Validation reused for calibration and model selection; validation metrics are optimistic. Max scores depend on journey length. Unfamiliarity is not danger. No live integration."
+}

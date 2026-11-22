@@ -15,7 +15,7 @@ from sklearn.ensemble import IsolationForest
 from .features import extract_windows, FEATURE_NAMES, FEATURE_VERSION
 
 
-def load_dataset(directory):
+def load_dataset(directory, splits=('train', 'validation', 'test')):
     directory = Path(directory)
     manifest = json.loads((directory/'manifest.json').read_text())
     if manifest.get('synthetic_only') is not True:
@@ -30,7 +30,7 @@ def load_dataset(directory):
         metadata[key] = item
     data = {}
     seen = set()
-    for split in ('train', 'validation', 'test'):
+    for split in splits:
         grouped = defaultdict(list)
         with (directory/f'{split}.csv').open(newline='') as stream:
             for row in csv.DictReader(stream):
@@ -47,11 +47,13 @@ def load_dataset(directory):
         if len(grouped) != manifest['counts'][split]:
             raise ValueError('Journey count does not match manifest')
         data[split] = dict(grouped)
-    if seen != set(metadata):
+    if seen != {key for key, item in metadata.items() if item['split'] in splits}:
         raise ValueError('Manifest contains missing journeys')
-    if any(metadata[key]['scenario'] != 'normal' for key in data['train']):
+    if any(metadata[key]['scenario'] != 'normal' for key in data.get('train', {})):
         raise ValueError('Training journeys must all be normal')
     for split in ('validation', 'test'):
+        if split not in data:
+            continue
         if {metadata[key]['scenario'] == 'normal' for key in data[split]} != {True, False}:
             raise ValueError('Evaluation splits require both normal and anomalous journeys')
     return data, metadata
