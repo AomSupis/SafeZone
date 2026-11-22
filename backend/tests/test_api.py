@@ -127,3 +127,81 @@ def test_persistence_and_time_order(client):
     with TestClient(module.app) as restarted:
         assert risk(restarted)['location_id'] == latest_id
         assert restarted.get('/patients/p/safe-zones').json()['zones'][0]['name'] == 'Home'
+
+
+def alerts(client, patient='p'):
+    return client.get(f'/patients/{patient}/alerts').json()
+
+
+def test_alert_lifecycle_and_duplicate_suppression(client):
+    configure(client)
+    send(client, 0)
+    send(client, 1, .002)
+    first = alerts(client)[0]
+    assert first['acknowledged_at'] is None
+    assert first['location_id'] == risk(client)['location_id']
+    send(client, 2, .002)
+    send(client, 3, .0009, 15)
+    send(client, 4, .002)
+    assert len(alerts(client)) == 1
+    endpoint = f"/patients/p/alerts/{first['id']}/acknowledge"
+    acknowledged = client.post(endpoint).json()
+    assert acknowledged['acknowledged_at']
+    assert client.post(endpoint).json() == acknowledged
+    send(client, 5, .002)
+    assert len(alerts(client)) == 1
+    send(client, 6)
+    assert alerts(client)[0]['acknowledged_at']
+    send(client, 7, .002)
+    assert len(alerts(client)) == 2
+    assert alerts(client)[0]['acknowledged_at'] is None
+    assert alerts(client)[1] == acknowledged
+    module = importlib.reload(sys.modules['backend.main'])
+    with TestClient(module.app) as restarted:
+        assert alerts(restarted) == alerts(client)
+
+
+def test_alert_isolation_validation_and_pending_order(client):
+    configure(client)
+    send(client, 0)
+    send(client, 1, .002)
+    first = alerts(client)[0]
+    send(client, 2)
+    send(client, 3, .002)
+    second = alerts(client)[0]
+    assert alerts(client, 'other') == []
+    assert client.post(f"/patients/other/alerts/{first['id']}/acknowledge").status_code == 404
+    assert client.post('/patients/p/alerts/99999/acknowledge').status_code == 404
+    assert client.get('/patients/p/alerts?limit=0').status_code == 422
+    assert client.get('/patients/p/alerts?limit=2001').status_code == 422
+    client.post(f"/patients/p/alerts/{second['id']}/acknowledge")
+    assert client.get('/patients/p/alerts?limit=1').json()[0]['id'] == first['id']
+
+
+def test_no_alert_for_initial_outside_late_or_config_change(client):
+    configure(client)
+    send(client, 0, .002)
+    assert alerts(client) == []
+    send(client, 2)
+    send(client, 1, .002)
+    send(client, 2, .002)
+    assert alerts(client) == []
+    configure(client)
+    send(client, 3, .002)
+    assert alerts(client) == []
+
+
+def test_alert_failure_rolls_back_observation_and_risk(client):
+    configure(client)
+    send(client, 0)
+    module = sys.modules['backend.main']
+    with module.database() as db:
+        db.execute("""CREATE TRIGGER fail_alert BEFORE INSERT ON alerts
+            BEGIN SELECT RAISE(ABORT, 'test failure'); END""")
+        db.commit()
+    import sqlite3
+    with pytest.raises(sqlite3.IntegrityError):
+        send(client, 1, .002)
+    assert len(client.get('/patients/p/history').json()) == 1
+    assert len(client.get('/patients/p/risk/history').json()) == 1
+    assert alerts(client) == []

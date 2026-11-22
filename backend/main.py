@@ -56,6 +56,15 @@ with database() as db:
         FOREIGN KEY(location_id) REFERENCES gps_locations(id)
     )''')
     db.execute('CREATE INDEX IF NOT EXISTS idx_risk_patient_time ON risk_assessments(patient_id, timestamp DESC, id DESC)')
+    db.execute('''CREATE TABLE IF NOT EXISTS alerts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        patient_id TEXT NOT NULL,
+        location_id INTEGER NOT NULL UNIQUE REFERENCES gps_locations(id),
+        timestamp TEXT NOT NULL,
+        message TEXT NOT NULL,
+        acknowledged_at TEXT
+    )''')
+    db.execute('CREATE INDEX IF NOT EXISTS idx_alerts_patient ON alerts(patient_id, id DESC)')
     db.commit()
 
 class LocationIn(BaseModel):
@@ -106,6 +115,10 @@ def post_location(location: LocationIn):
             (location_id, patient_id, timestamp, revision, state, assessment_json)
             VALUES (?, ?, ?, ?, ?, ?)''', (location_id, location.patient_id, timestamp, revision,
                                          result['geofence_state'], json.dumps(result)))
+        if result['crossing'] == 'exit':
+            db.execute('''INSERT INTO alerts (patient_id, location_id, timestamp, message)
+                VALUES (?, ?, ?, ?)''', (location.patient_id, location_id, timestamp,
+                                        result['reasons'][0]))
         db.commit()
         return {'id': location_id, 'status': 'stored'}
 
@@ -171,3 +184,25 @@ def get_risk(patient_id: str):
     if not rows:
         raise HTTPException(status_code=404, detail='No risk assessment for this patient')
     return rows[0]
+
+
+@app.get('/patients/{patient_id}/alerts')
+def get_alerts(patient_id: str, limit: int = Query(default=100, ge=1, le=2000)):
+    # Keep pending reviews visible ahead of acknowledged history.
+    return get_rows("""SELECT * FROM alerts WHERE patient_id=?
+        ORDER BY (acknowledged_at IS NULL) DESC, id DESC LIMIT ?""", (patient_id, limit))
+
+
+@app.post('/patients/{patient_id}/alerts/{alert_id}/acknowledge')
+def acknowledge_alert(patient_id: str, alert_id: int):
+    with LOCK, database() as db:
+        # COALESCE makes retries idempotent and preserves the first acknowledgement.
+        cur = db.execute("""UPDATE alerts SET acknowledged_at=COALESCE(acknowledged_at, ?)
+            WHERE id=? AND patient_id=?""",
+            (datetime.now(timezone.utc).isoformat(timespec='microseconds'), alert_id, patient_id))
+        if cur.rowcount == 0:
+            raise HTTPException(status_code=404, detail='Alert not found for this patient')
+        row = dict(db.execute('SELECT * FROM alerts WHERE id=? AND patient_id=?',
+                              (alert_id, patient_id)).fetchone())
+        db.commit()
+        return row

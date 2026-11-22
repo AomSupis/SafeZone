@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import AlertList from './AlertList';
 import maplibregl, { Map, Marker } from 'maplibre-gl';
 
 type Location = {id:number;patient_id:string;latitude:number;longitude:number;timestamp:string;accuracy_m:number;scenario:string};
@@ -113,5 +114,5 @@ export default function TrackingMap() {
     <h3>Safe zones</h3>
     {zones.zones.length ? <ul>{zones.zones.map((zone,index) => <li key={index}>{zone.name} · {zone.radius_m} m radius</li>)}</ul> : <p>No safe zones configured. Configure via the API.</p>}
     <p className="muted">Dashed green boundaries show configured safe zones.</p>
-  </div><p className="muted small">A route deviation is not automatically a safety emergency. These rules assess zone membership only; they do not predict danger.</p></aside><div className="map-shell"><div ref={element} className="map" role="img" aria-label="Map of simulated patient route"/></div></section>;
+  </div><AlertList api={API} patient={PATIENT}/><p className="muted small">A route deviation is not automatically a safety emergency. These rules assess zone membership only; they do not predict danger.</p></aside><div className="map-shell"><div ref={element} className="map" role="img" aria-label="Map of simulated patient route"/></div></section>;
 }

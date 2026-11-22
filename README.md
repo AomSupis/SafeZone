@@ -49,7 +49,7 @@ curl http://localhost:8000/patients/patient_001/location
 ```
 
 ## Next steps
-1. Add notification delivery and acknowledgement for geofence review events.
+1. Add external notification delivery for geofence review events.
 2. Engineer route features from GPS history.
 3. Train Isolation Forest on normal simulated trajectories.
 4. Train a Markov route-transition predictor.
@@ -106,8 +106,8 @@ state for the same configuration. Uncertain readings do not reset that state.
 Repeated outside readings do not repeatedly emit exits. Late or equal-time readings
 are retained with `out_of_order: true` and do not participate in crossing detection.
 Configuration changes reset the baseline and apply to subsequent ingestion; historical
-assessments retain their zone snapshots. No notification delivery or acknowledgement
-workflow is included yet. The dashboard displays the latest reading's crossing only.
+assessments retain their zone snapshots. The dashboard displays the latest reading's crossing and a persistent alert list.
+External notification delivery is not included.
 
 GPS history and latest-location endpoints order observations by timestamp, breaking
 ties by insertion ID. Risk timestamps are normalized to UTC. The dashboard flags
@@ -137,3 +137,35 @@ stale status after 30 seconds. Basemap loading requires internet access.
 For parallel worktrees, use a separate database and server ports for each running
 copy. Set `NEXT_PUBLIC_API_URL` before starting/building each dashboard. If a frontend
 uses a port other than 3000, add its origin to the backend CORS allowlist.
+
+## Caregiver alerts and acknowledgement
+
+A confirmed inside → outside crossing creates a persistent alert in the same
+transaction as the GPS reading and risk assessment. The dashboard polls alerts every
+two seconds and offers an **Acknowledge** button. Alerts retain their original
+observation time and reason, even after the patient returns or zones change.
+Acknowledgement records that the alert was reviewed; it does not mark the patient
+safe or modify the risk assessment.
+
+- Repeated outside readings, including uncertain readings between them, do not
+  create duplicate alerts. Acknowledgement does not reset this suppression.
+- A confirmed return followed by another exit creates a new alert.
+- Initial outside readings and the first reading after a configuration change
+  remain REVIEW risk but are not exit events and do not generate alerts.
+- Late/equal-time readings do not generate exit alerts. Historical crossings from
+  before this feature was installed are not backfilled.
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/patients/{patient_id}/alerts?limit=100` | Pending alerts first, then acknowledged; newest ID first in each group; limit 1–2000 |
+| POST | `/patients/{patient_id}/alerts/{alert_id}/acknowledge` | Record acknowledgement and return the updated alert; safe to retry |
+
+Alert records include `id`, `patient_id`, `location_id`, `timestamp`, `message`, and
+nullable `acknowledged_at`. Unknown IDs or IDs belonging to another patient return
+404. Acknowledgements persist across restarts. This demo has no authenticated
+caregiver identity or access control; patient scoping is not authorization.
+
+For a manual check, run the normal then deviation simulator. Confirm one alert,
+acknowledge it, and reload: acknowledgement should persist. Another normal trip
+followed by deviation should produce a new pending alert. Alerts are in-dashboard
+only; no SMS, email, push, or community messages are sent.
