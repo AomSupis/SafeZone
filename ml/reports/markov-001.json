@@ -1,0 +1,46 @@
+{
+  "model_version": "london-next-cell-v1",
+  "training_seed": 59311,
+  "test_seed": 59311,
+  "test_journeys": 150,
+  "cell_metres": 50,
+  "minimum_supporting_journeys": 3,
+  "results": {
+    "overall": {
+      "transitions": 4445,
+      "predicted": 1871,
+      "correct": 793,
+      "top_three_correct": 1617,
+      "coverage": 0.42092238470191223,
+      "top_one_accuracy": 0.4238375200427579,
+      "top_three_accuracy": 0.8642437199358631
+    },
+    "normal": {
+      "transitions": 921,
+      "predicted": 920,
+      "correct": 536,
+      "top_three_correct": 902,
+      "coverage": 0.998914223669924,
+      "top_one_accuracy": 0.5826086956521739,
+      "top_three_accuracy": 0.9804347826086957
+    },
+    "deviation": {
+      "transitions": 1336,
+      "predicted": 465,
+      "correct": 129,
+      "top_three_correct": 347,
+      "coverage": 0.34805389221556887,
+      "top_one_accuracy": 0.27741935483870966,
+      "top_three_accuracy": 0.7462365591397849
+    },
+    "wandering": {
+      "transitions": 2188,
+      "predicted": 486,
+      "correct": 128,
+      "top_three_correct": 368,
+      "coverage": 0.22212065813528337,
+      "top_one_accuracy": 0.26337448559670784,
+      "top_three_accuracy": 0.757201646090535
+    }
+  }
+}

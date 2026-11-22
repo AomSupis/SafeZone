@@ -503,3 +503,31 @@ python -m pytest backend/tests simulator/tests ml/tests -q
 Further work must distinguish harmless novelty from caregiver-relevant movement and
 improve repeated-route detection. Quality gating alone does not solve either problem,
 and it must not be presented as improved recall or clinical safety.
+
+## Offline next-cell prediction
+
+The first-order Markov model counts how often each synthetic patient moves between
+50 m grid cells on normal training journeys. Cell coordinates give east and north
+offsets in grid units from the demo home. Each forecast ranks possible next distinct
+cells by their observed transition frequencies. Forecasting requires departures
+from the current cell on at least three distinct training journeys for that patient.
+Repeated readings within one cell contribute no transitions. Journey boundaries,
+readings with accuracy worse than 25 m, and gaps longer than 30 seconds break the
+transition sequence. Single-point prediction replays a recorded observation at its
+arrival time.
+
+To reproduce the recorded evaluation, run from the route-prediction checkout with
+the ML dependencies installed. Choose fresh output paths when repeating the commands.
+
+```bash
+python simulator/generate_dataset.py --output datasets/prediction-run --seed 59311 --train 60 --validation 3 --test 150
+python -m ml.route_prediction fit --dataset datasets/prediction-run --model ml/artifacts/prediction-run.json
+python -m ml.route_prediction predict --dataset datasets/prediction-run --model ml/artifacts/prediction-run.json --journey test_00000 --point 12
+python -m ml.route_prediction evaluate --dataset datasets/prediction-run --model ml/artifacts/prediction-run.json --report ml/artifacts/prediction-results.json
+```
+
+The report in `ml/reports/markov-001.json` counts each observed change of cell once.
+Coverage uses all eligible transitions as its denominator. Accuracy uses transitions
+with forecasts. These synthetic journeys share London route templates. GPS jitter
+near cell boundaries can create extra transitions, and opposite directions of travel
+through the same cell share one prediction distribution.
