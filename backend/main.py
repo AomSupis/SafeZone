@@ -1,5 +1,8 @@
 """Demo GPS ingestion API. Not secured for real patient data."""
 import os
+import json
+import re
+from uuid import uuid4
 import sqlite3
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -11,16 +14,22 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, field_validator
 
+if __package__:
+    from .geofencing import assess
+else:
+    from geofencing import assess
+
 DB_PATH = Path(os.environ.get('GPS_DB_PATH', str(Path(__file__).parent / 'gps.db')))
 DB_PATH.parent.mkdir(parents=True, exist_ok=True)
 LOCK = Lock()
 app = FastAPI(title='Dementia Safety GPS Demo API', version='0.1.0')
-app.add_middleware(CORSMiddleware, allow_origins=['http://localhost:3000', 'http://127.0.0.1:3000'], allow_credentials=False, allow_methods=['GET', 'POST'], allow_headers=['*'])
+app.add_middleware(CORSMiddleware, allow_origins=['http://localhost:3000', 'http://127.0.0.1:3000'], allow_credentials=False, allow_methods=['GET', 'POST', 'PUT'], allow_headers=['*'])
 
 @contextmanager
 def database():
     connection = sqlite3.connect(DB_PATH, timeout=10, check_same_thread=False)
     connection.row_factory = sqlite3.Row
+    connection.execute("PRAGMA foreign_keys = ON")
     try:
         yield connection
     finally:
@@ -37,6 +46,16 @@ with database() as db:
         scenario TEXT NOT NULL DEFAULT 'normal'
     )''')
     db.execute('CREATE INDEX IF NOT EXISTS idx_gps_patient_time ON gps_locations(patient_id, id DESC)')
+    db.execute('''CREATE TABLE IF NOT EXISTS safe_zone_configs (
+        patient_id TEXT PRIMARY KEY, revision TEXT NOT NULL, zones_json TEXT NOT NULL
+    )''')
+    db.execute('''CREATE TABLE IF NOT EXISTS risk_assessments (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, location_id INTEGER NOT NULL UNIQUE,
+        patient_id TEXT NOT NULL, timestamp TEXT NOT NULL, revision TEXT NOT NULL,
+        state TEXT NOT NULL, assessment_json TEXT NOT NULL,
+        FOREIGN KEY(location_id) REFERENCES gps_locations(id)
+    )''')
+    db.execute('CREATE INDEX IF NOT EXISTS idx_risk_patient_time ON risk_assessments(patient_id, timestamp DESC, id DESC)')
     db.commit()
 
 class LocationIn(BaseModel):
@@ -65,10 +84,30 @@ def post_location(location: LocationIn):
             (patient_id, latitude, longitude, timestamp, accuracy_m, scenario)
             VALUES (?, ?, ?, ?, ?, ?)''', (
             location.patient_id, location.latitude, location.longitude,
-            location.timestamp.astimezone(timezone.utc).isoformat(),
+            location.timestamp.astimezone(timezone.utc).isoformat(timespec='microseconds'),
             location.accuracy_m, location.scenario))
+        location_id = cur.lastrowid
+        config = db.execute('SELECT * FROM safe_zone_configs WHERE patient_id=?', (location.patient_id,)).fetchone()
+        revision = config['revision'] if config else 'unconfigured'
+        zones = json.loads(config['zones_json']) if config else []
+        timestamp = location.timestamp.astimezone(timezone.utc).isoformat(timespec='microseconds')
+        previous = db.execute('''SELECT * FROM risk_assessments WHERE patient_id=?
+            ORDER BY timestamp DESC, id DESC LIMIT 1''', (location.patient_id,)).fetchone()
+        late = previous is not None and timestamp <= previous['timestamp']
+        confirmed = db.execute('''SELECT state FROM risk_assessments
+            WHERE patient_id=? AND revision=? AND state IN ('inside', 'outside')
+            AND json_extract(assessment_json, '$.out_of_order') = 0
+            ORDER BY timestamp DESC, id DESC LIMIT 1''', (location.patient_id, revision)).fetchone()
+        result = assess(location.latitude, location.longitude, location.accuracy_m, zones,
+                        confirmed['state'] if confirmed and not late else None)
+        result.update(patient_id=location.patient_id, location_id=location_id, timestamp=timestamp,
+                      configuration_revision=revision, out_of_order=late)
+        db.execute('''INSERT INTO risk_assessments
+            (location_id, patient_id, timestamp, revision, state, assessment_json)
+            VALUES (?, ?, ?, ?, ?, ?)''', (location_id, location.patient_id, timestamp, revision,
+                                         result['geofence_state'], json.dumps(result)))
         db.commit()
-        return {'id': cur.lastrowid, 'status': 'stored'}
+        return {'id': location_id, 'status': 'stored'}
 
 def get_rows(query, parameters=()):
     with database() as db:
@@ -76,12 +115,59 @@ def get_rows(query, parameters=()):
 
 @app.get('/patients/{patient_id}/location')
 def get_latest(patient_id: str):
-    items = get_rows('SELECT * FROM gps_locations WHERE patient_id=? ORDER BY id DESC LIMIT 1', (patient_id,))
+    items = get_rows('SELECT * FROM gps_locations WHERE patient_id=? ORDER BY julianday(timestamp) DESC, id DESC LIMIT 1', (patient_id,))
     if not items:
         raise HTTPException(status_code=404, detail='No GPS readings for this patient')
     return items[0]
 
 @app.get('/patients/{patient_id}/history')
 def get_history(patient_id: str, limit: int = Query(default=500, ge=1, le=2000)):
-    rows = get_rows('SELECT * FROM gps_locations WHERE patient_id=? ORDER BY id DESC LIMIT ?', (patient_id, limit))
+    rows = get_rows('SELECT * FROM gps_locations WHERE patient_id=? ORDER BY julianday(timestamp) DESC, id DESC LIMIT ?', (patient_id, limit))
     return list(reversed(rows))
+
+
+class SafeZone(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    latitude: float = Field(ge=-90, le=90)
+    longitude: float = Field(ge=-180, le=180)
+    radius_m: float = Field(gt=0, le=100000)
+
+
+class SafeZoneConfig(BaseModel):
+    zones: list[SafeZone] = Field(max_length=20)
+
+
+@app.put('/patients/{patient_id}/safe-zones')
+def set_safe_zones(patient_id: str, config: SafeZoneConfig):
+    # Use the same patient identifier rules as ingestion.
+    if not re.fullmatch(r'[a-zA-Z0-9_-]{1,64}', patient_id):
+        raise HTTPException(status_code=422, detail='Invalid patient ID')
+    revision = uuid4().hex
+    zones = [zone.model_dump() for zone in config.zones]
+    with LOCK, database() as db:
+        db.execute('INSERT OR REPLACE INTO safe_zone_configs VALUES (?, ?, ?)',
+                   (patient_id, revision, json.dumps(zones)))
+        db.commit()
+    return {'patient_id': patient_id, 'revision': revision, 'zones': zones}
+
+
+@app.get('/patients/{patient_id}/safe-zones')
+def get_safe_zones(patient_id: str):
+    rows = get_rows('SELECT * FROM safe_zone_configs WHERE patient_id=?', (patient_id,))
+    return {'patient_id': patient_id, 'revision': rows[0]['revision'] if rows else 'unconfigured',
+            'zones': json.loads(rows[0]['zones_json']) if rows else []}
+
+
+@app.get('/patients/{patient_id}/risk/history')
+def get_risk_history(patient_id: str, limit: int = Query(default=100, ge=1, le=2000)):
+    rows = get_rows('SELECT * FROM risk_assessments WHERE patient_id=? ORDER BY timestamp DESC, id DESC LIMIT ?',
+                    (patient_id, limit))
+    return [dict(json.loads(row['assessment_json']), id=row['id']) for row in reversed(rows)]
+
+
+@app.get('/patients/{patient_id}/risk')
+def get_risk(patient_id: str):
+    rows = get_risk_history(patient_id, 1)
+    if not rows:
+        raise HTTPException(status_code=404, detail='No risk assessment for this patient')
+    return rows[0]

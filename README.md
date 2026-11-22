@@ -1,5 +1,4 @@
-<<<<<<< HEAD
-# Dementia Safety — GPS Tracking MVP
+# SafeZone — GPS Tracking and Geofencing Foundation
 
 **Demo only.** Uses synthetic GPS coordinates. Not a medical device, emergency system, or secure patient-tracking product. No authentication is provided in this prototype. Do not insert real personal/location data.
 
@@ -8,6 +7,7 @@
 - FastAPI validates, receives, and stores GPS points in SQLite.
 - Next.js + MapLibre dashboard polls the API every 2 seconds, draws a historical route, and moves the patient marker.
 - The latest GPS timestamp and scenario are shown; a stale GPS reading is flagged.
+- Patient-specific circular safe zones, persisted risk assessments, and map boundaries are supported.
 
 ## Requirements
 - Python 3.10+ (3.11/3.12 recommended)
@@ -22,7 +22,7 @@ cd backend
 python -m venv .venv
 # On Windows: .venv\\Scripts\\activate
 source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 uvicorn main:app --reload --port 8000
 ```
 View API docs: http://localhost:8000/docs
@@ -49,7 +49,7 @@ curl http://localhost:8000/patients/patient_001/location
 ```
 
 ## Next steps
-1. Add geofence alerts and acknowledgement.
+1. Add notification delivery and acknowledgement for geofence review events.
 2. Engineer route features from GPS history.
 3. Train Isolation Forest on normal simulated trajectories.
 4. Train a Markov route-transition predictor.
@@ -58,6 +58,82 @@ curl http://localhost:8000/patients/patient_001/location
 
 ## Why SQLite for now?
 SQLite needs no extra service. When building geographical queries and real-world scale, switch to PostgreSQL + PostGIS and an indexed spatial column. Keep the REST API contract unchanged.
-=======
-# SafeZone
->>>>>>> e6ce3ede8ae6343a561abd81151ae1ecee7e1a46
+
+## Configure a safe zone
+
+Run this before starting the simulator (or use the interactive API docs):
+
+```bash
+curl -X PUT http://localhost:8000/patients/patient_001/safe-zones \
+  -H 'Content-Type: application/json' \
+  -d '{"zones":[{"name":"Familiar neighbourhood","latitude":51.5074,"longitude":-0.1278,"radius_m":300}]}'
+```
+
+PUT replaces the patient's complete zone configuration. Send `{"zones":[]}` to remove
+all zones. Up to 20 circular zones are supported, with radii greater than zero and
+at most 100 km. The dashboard draws dashed green boundaries and lists zone names.
+The normal simulator route stays within this example zone; the deviation scenario
+leaves it. Zones are configured through the API, not through a map editor.
+
+## Risk API and semantics
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| PUT | `/patients/{patient_id}/safe-zones` | Replace the zone configuration |
+| GET | `/patients/{patient_id}/safe-zones` | Read zones and configuration revision |
+| GET | `/patients/{patient_id}/risk` | Latest assessment by observation time; 404 before first assessment |
+| GET | `/patients/{patient_id}/risk/history?limit=100` | Assessment history, oldest first (limit 1–2000) |
+
+Existing GPS ingestion payloads and responses remain compatible with the simulator.
+Every new reading and its assessment are stored in one SQLite transaction. Existing
+GPS records are preserved; they are not backfilled with assessments. Tables are
+created automatically. `GPS_DB_PATH` overrides the backend database location.
+
+The pure rules in `backend/geofencing.py` use spherical Haversine distance:
+
+- **LOW / inside:** The reported accuracy circle fits inside at least one zone.
+- **REVIEW / outside:** The accuracy circle is completely outside every zone.
+  This suggests caregiver review, not an emergency or a probability of danger.
+- **UNKNOWN / uncertain:** Accuracy overlaps a boundary.
+- **UNKNOWN / unconfigured:** No zones exist for the patient.
+
+Reported GPS accuracy is an estimate, not a guaranteed bound. These rules do not
+assess route familiarity, medical condition, road safety, or predict future risk.
+Scenario labels are never used to determine risk.
+
+Entry/exit events compare the reading against the last confirmed inside/outside
+state for the same configuration. Uncertain readings do not reset that state.
+Repeated outside readings do not repeatedly emit exits. Late or equal-time readings
+are retained with `out_of_order: true` and do not participate in crossing detection.
+Configuration changes reset the baseline and apply to subsequent ingestion; historical
+assessments retain their zone snapshots. No notification delivery or acknowledgement
+workflow is included yet. The dashboard displays the latest reading's crossing only.
+
+GPS history and latest-location endpoints order observations by timestamp, breaking
+ties by insertion ID. Risk timestamps are normalized to UTC. The dashboard flags
+assessments older than 30 seconds and configuration changes awaiting a new reading.
+No numerical risk score is invented; later ML inference can extend the rules module.
+
+## Testing
+
+From the repository root, using the backend virtual environment:
+
+```bash
+backend/.venv/bin/python -m pytest backend/tests -q
+cd frontend
+npm run build
+```
+
+Tests use temporary SQLite databases and do not change `backend/gps.db`.
+Coverage includes distances, accuracy uncertainty, zone unions, crossings, late and
+duplicate observations, configuration changes, patient isolation, validation, CORS,
+and transactional rollback.
+
+For an end-to-end demo, configure the example zone, start all three services above,
+and run `normal`, then `deviation`. Confirm the green boundary, moving marker,
+LOW → REVIEW status, and human-readable reason. Stop the simulator and confirm
+stale status after 30 seconds. Basemap loading requires internet access.
+
+For parallel worktrees, use a separate database and server ports for each running
+copy. Set `NEXT_PUBLIC_API_URL` before starting/building each dashboard. If a frontend
+uses a port other than 3000, add its origin to the backend CORS allowlist.
