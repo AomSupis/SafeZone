@@ -26,3 +26,44 @@ test('invalid input is rejected',()=>{
   assert.throws(()=>sampleRoute([HOME,[NaN,0]]));
   assert.throws(()=>sampleRoute(USUAL_ROUTE,0));
 });
+
+import {metresFromUsualRoute, assessRoutePoint, DETOUR_ROUTE, EXIT_ROUTE} from '../lib/simulator.ts';
+
+test('usual route, detour and exit give independent route and zone results', () => {
+  function simulate(path) {
+    let latest = null;
+    return sampleRoute(path).map(point => {
+      latest = assessRoutePoint(latest, point, 8, 40);
+      return {...latest, insideZone: distance(point, HOME) + 8 <= 300};
+    });
+  }
+  assert(simulate(USUAL_ROUTE).every(r => r.status === 'On usual route' && r.insideZone));
+  const detour = simulate(DETOUR_ROUTE);
+  assert(detour.every(r => r.insideZone));
+  assert(detour.some(r => r.active));
+  assert.equal(detour.at(-1).status, 'On usual route');
+  assert.equal(detour.at(-1).start, null);
+  assert.equal(detour.at(-1).detours, 1);
+  const exit = simulate(EXIT_ROUTE).at(-1);
+  assert(exit.active && !exit.insideZone);
+});
+
+test('uncertainty interrupts confirmation and preserves a confirmed detour until return', () => {
+  const far = DETOUR_ROUTE[1];
+  assert(metresFromUsualRoute(far) > 100);
+  const read = (prev, p, accuracy=8) => assessRoutePoint(prev, p, accuracy, 40);
+  let r = read(null, far);
+  r = read(r, HOME, 50);
+  assert.equal(r.status, 'Route position uncertain');
+  assert.equal(r.streak, 0);
+  const first = [-0.1271,51.5090];
+  r = read(r,first);
+  r = read(r,far);
+  assert.equal(r.active,false);
+  r = read(r,far);
+  assert.deepEqual(r.start,first);
+  assert(r.active);
+  r = read(r,HOME,50);
+  assert(r.active);
+  assert.equal(read(r,HOME).active,false);
+});

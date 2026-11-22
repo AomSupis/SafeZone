@@ -1,14 +1,14 @@
 'use client';
 import {useEffect, useRef, useState} from 'react';
 import maplibregl from 'maplibre-gl';
-import type {Coordinate} from '../lib/simulator';
-import {HOME, USUAL_ROUTE, EXIT_ROUTE, circle, distance, routeLength, sampleRoute} from '../lib/simulator';
+import type {Coordinate, RouteReading} from '../lib/simulator';
+import {HOME, USUAL_ROUTE, EXIT_ROUTE, DETOUR_ROUTE, assessRoutePoint, CONFIRM_READINGS, circle, distance, routeLength, sampleRoute} from '../lib/simulator';
 import AlertList from './AlertList';
 
 const API=process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 type Risk={risk_level:string;geofence_state:string;reasons:string[];crossing:string|null;timestamp:string};
 type Mode='editing'|'starting'|'playing'|'paused'|'complete'|'error';
-type Run={patient:string;points:Coordinate[];next:number;accuracy:number;generation:number};
+type Run={patient:string;points:Coordinate[];next:number;accuracy:number;tolerance:number;generation:number};
 const line=(points:Coordinate[]):GeoJSON.Feature<GeoJSON.LineString> => ({type:'Feature',properties:{},geometry:{type:'LineString',coordinates:points.length>1?points:[]}});
 
 export default function RouteSimulator() {
@@ -19,6 +19,8 @@ export default function RouteSimulator() {
   const [path,setPath]=useState<Coordinate[]>([HOME]);
   const [travelled,setTravelled]=useState<Coordinate[]>([]);
   const [radius,setRadius]=useState(300);
+  const [routeReading, setRouteReading] = useState<RouteReading|null>(null);
+  const [tolerance, setTolerance] = useState(40);
   const [accuracy,setAccuracy]=useState(8);
   const [pace,setPace]=useState(250);
   const [freehand,setFreehand]=useState(false);
@@ -69,6 +71,9 @@ export default function RouteSimulator() {
       m.addSource('vertices',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
       m.addLayer({id:'vertices-dot',type:'circle',source:'vertices',paint:{'circle-color':'#fff','circle-stroke-color':'#d38a29','circle-stroke-width':2,'circle-radius':4}});
       m.addLayer({id:'travelled-line',type:'line',source:'travelled',paint:{'line-color':'#087f5b','line-width':5}});
+      m.addSource('detour-start', {type:'geojson', data:{type:'FeatureCollection', features:[]}});
+      m.addLayer({id:'detour-start-dot', type:'circle', source:'detour-start',
+        paint:{'circle-radius':8, 'circle-color':'#ac3d66', 'circle-stroke-width':3, 'circle-stroke-color':'white'}});
       setReady(true);
     });
     const home=document.createElement('div');home.className='sim-home';home.textContent='H';home.setAttribute('aria-label','Home');
@@ -108,9 +113,18 @@ export default function RouteSimulator() {
     else {marker.current?.remove();marker.current=null;}
   },[travelled,ready]);
 
+  const detourStart = routeReading?.active ? routeReading.start : null;
+  useEffect(() => {
+    if (!ready || !map.current) return;
+    const source = map.current.getSource('detour-start') as maplibregl.GeoJSONSource;
+    source.setData({type:'FeatureCollection', features:detourStart ? [{
+      type:'Feature', properties:{}, geometry:{type:'Point', coordinates:detourStart}
+    }] : []});
+  }, [ready, detourStart]);
+
   function reset(nextPath:Coordinate[]=[HOME]) {
     playing.current=false;generation.current++;request.current?.abort();if(timer.current)clearTimeout(timer.current);
-    run.current=null;busy.current=false;setMode('editing');setRisk(null);setPatient(null);setTravelled([]);setProgress({sent:0,total:0});setError('');setPath(nextPath);
+    setRouteReading(null);run.current=null;busy.current=false;setMode('editing');setRisk(null);setPatient(null);setTravelled([]);setProgress({sent:0,total:0});setError('');setPath(nextPath);
   }
   async function api(url:string, options:RequestInit={}, signal?:AbortSignal) {
     const response=await fetch(`${API}${url}`,{...options,signal,cache:'no-store'});
@@ -128,6 +142,7 @@ export default function RouteSimulator() {
       if(current.generation!==generation.current)return;
       // The sample was accepted: never resend it if fetching the assessment fails.
       current.next++;
+      setRouteReading(previous => assessRoutePoint(previous, p, current.accuracy, current.tolerance));
       setTravelled(current.points.slice(0,current.next));setProgress({sent:current.next,total:current.points.length});
       const assessment=await api(`/patients/${current.patient}/risk`,{},controller.signal) as Risk;
       if(current.generation!==generation.current)return;
@@ -149,7 +164,7 @@ export default function RouteSimulator() {
     try {
       await api(`/patients/${id}/safe-zones`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({zones:[{name:'Playground safe zone',latitude:HOME[1],longitude:HOME[0],radius_m:radius}]})},controller.signal);
       if(token!==generation.current)return;
-      run.current={patient:id,points,next:0,accuracy,generation:token};setPatient(id);setProgress({sent:0,total:points.length});playing.current=true;setMode('playing');void tick();
+      run.current={patient:id,points,next:0,accuracy,tolerance,generation:token};setPatient(id);setProgress({sent:0,total:points.length});playing.current=true;setMode('playing');void tick();
     }catch(e){if(token===generation.current){setMode('error');setError(e instanceof Error?e.message:'Cannot reach backend.');}}
   }
   function pause(){playing.current=false;if(timer.current)clearTimeout(timer.current);setMode('paused');}
@@ -159,15 +174,23 @@ export default function RouteSimulator() {
   return <div className="sim-layout"><section className="sim-map-card">
     <div className="sim-toolbar"><div className="sim-tools"><button disabled={locked} className={!freehand?'selected':''} onClick={()=>setFreehand(false)}>Click waypoints</button><button disabled={locked} className={freehand?'selected':''} onClick={()=>setFreehand(true)}>Freehand draw</button><button disabled={locked||path.length<2} onClick={()=>setPath(p=>p.slice(0,-1))}>Undo</button><button onClick={()=>reset()}>New drawing</button></div><button onClick={fit} disabled={!ready}>Fit route</button></div>
     <div className="sim-map-wrap"><div ref={host} className="sim-map" aria-label="Interactive route drawing map"/><div className="sim-map-hint">{locked?'Playback in progress · pan or zoom to explore':freehand?'Drag on the map to sketch a walk':'Click the map to add waypoints. Your walk starts at H.'}</div></div>
+    {routeReading && <div className="sim-route-reading" aria-label="Latest received GPS reading">
+      <strong role="status">{routeReading.status}</strong>
+      <span>{Math.round(routeReading.distanceM)} m from usual route</span>
+      <span>{status}</span>
+      {routeReading.status === 'Checking detour' && <span>{routeReading.streak}/{CONFIRM_READINGS} readings beyond tolerance</span>}
+      {routeReading.active && <span><b className="sim-detour-key">●</b> Detour start</span>}
+      {routeReading.detours > 0 && <span>Confirmed detours: {routeReading.detours}</span>}
+    </div>}
     <div className="sim-legend"><span><i className="usual"/>Usual route</span><span><i className="draft"/>Your drawing</span><span><i className="walked"/>GPS received</span><span><i className="zone"/>Safe zone</span></div>
     {mapError&&<p className="warning sim-map-warning">{mapError}</p>}
-    <div className="sim-playbar"><div><strong>{Math.round(routeLength(path))} m</strong><span> · {path.length} waypoints{path.length===250?' (limit reached)':''}</span></div><div className="sim-tools"><button disabled={locked} onClick={()=>{reset([...USUAL_ROUTE]);}}>Try usual route</button><button disabled={locked} onClick={()=>{reset([...EXIT_ROUTE]);}}>Try leaving zone</button></div></div>
+    <div className="sim-playbar"><div><strong>{Math.round(routeLength(path))} m</strong><span> · {path.length} waypoints{path.length===250?' (limit reached)':''}</span></div><div className="sim-tools"><button disabled={locked} onClick={()=>{reset([...USUAL_ROUTE]);}}>Try usual route</button><button disabled={locked} onClick={()=>reset([...DETOUR_ROUTE])}>Try a detour</button><button disabled={locked} onClick={()=>{reset([...EXIT_ROUTE]);}}>Try leaving zone</button></div></div>
     <p className="sim-footnote">The faded usual route is the demo’s Home → Park → Shop → Home walk. Paths are straight-line sketches, not walking directions.</p>
   </section><aside className="sim-controls">
-    <section className="sim-control-card"><p className="eyebrow">01 · DESIGN YOUR WALK</p><label>Safe-zone radius <strong>{radius} m</strong><input aria-label="Safe-zone radius" type="range" min="100" max="600" step="25" value={radius} disabled={locked} onChange={e=>setRadius(Number(e.target.value))}/></label><label>Reported GPS accuracy<select value={accuracy} disabled={locked} onChange={e=>setAccuracy(Number(e.target.value))}><option value={8}>8 m · clear signal</option><option value={50}>50 m · approximate</option><option value={150}>150 m · uncertain</option></select></label><label>Playback speed<select value={pace} onChange={e=>setPace(Number(e.target.value))}><option value={1000}>Slow · 1 point / second</option><option value={250}>Normal · 4 points / second</option><option value={80}>Fast · 12 points / second</option></select></label><label className="sim-check"><input type="checkbox" checked={showUsual} onChange={e=>setShowUsual(e.target.checked)}/>Show faded usual route</label>
+    <section className="sim-control-card"><p className="eyebrow">01 · DESIGN YOUR WALK</p><label>Safe-zone radius <strong>{radius} m</strong><input aria-label="Safe-zone radius" type="range" min="100" max="600" step="25" value={radius} disabled={locked} onChange={e=>setRadius(Number(e.target.value))}/></label><label>Route tolerance <strong>{tolerance} m</strong><input aria-label="Route tolerance" type="range" min="15" max="100" step="5" value={tolerance} disabled={locked} onChange={e=>setTolerance(Number(e.target.value))}/></label><p className="sim-progress">A detour starts after {CONFIRM_READINGS} consecutive GPS readings clearly beyond this distance.</p><label>Reported GPS accuracy<select value={accuracy} disabled={locked} onChange={e=>setAccuracy(Number(e.target.value))}><option value={8}>8 m · clear signal</option><option value={50}>50 m · approximate</option><option value={150}>150 m · uncertain</option></select></label><label>Playback speed<select value={pace} onChange={e=>setPace(Number(e.target.value))}><option value={1000}>Slow · 1 point / second</option><option value={250}>Normal · 4 points / second</option><option value={80}>Fast · 12 points / second</option></select></label><label className="sim-check"><input type="checkbox" checked={showUsual} onChange={e=>setShowUsual(e.target.checked)}/>Show faded usual route</label>
     <button className="sim-primary" disabled={mode==='starting'||(mode!=='playing'&&sampleRoute(path).length===0)} onClick={()=>mode==='playing'?pause():void play()}>{mode==='starting'?'Preparing…':mode==='playing'?'Pause walk':mode==='paused'?'Resume walk':mode==='complete'?'Replay as new run':'Play my walk'}</button>
     <progress max={progress.total||1} value={progress.sent}/><p className="sim-progress">{mode==='complete'?'Walk complete':mode==='paused'?'Paused · current request may finish':mode==='playing'?'Sending simulated GPS':mode==='starting'?'Creating a fresh simulation':'Draw a route, then press play'}{progress.total>0?` · ${progress.sent}/${progress.total} points`:''}</p>
-    </section><section className={`sim-control-card sim-result ${risk?.risk_level==='REVIEW'?'review':''}`} aria-live="polite"><p className="eyebrow">02 · SYSTEM RESPONSE</p><h2>{status}</h2>{error?<p role="alert" className="warning">{error} Start the backend, then press play to retry with a new run.</p>:<p>{risk?.reasons.join(' ')||'Play your drawing to see the backend assess each GPS reading.'}</p>}{risk?.crossing&&<p className="sim-event">Zone {risk.crossing} detected</p>}{risk&&<p className="muted">Last assessed {new Date(risk.timestamp).toLocaleTimeString()}</p>}<p className="muted">Live geofence rules only. ML and GPS-quality experiments remain offline.</p></section>
+    </section><section className={`sim-control-card sim-result ${risk?.risk_level==='REVIEW'?'review':''}`} aria-live="polite"><p className="eyebrow">02 · SYSTEM RESPONSE</p><h2>{status}</h2>{error?<p role="alert" className="warning">{error} Start the backend, then press play to retry with a new run.</p>:<p>{risk?.reasons.join(' ')||'Play your drawing to see the backend assess each GPS reading.'}</p>}{risk?.crossing&&<p className="sim-event">Zone {risk.crossing} detected</p>}{risk&&<p className="muted">Last assessed {new Date(risk.timestamp).toLocaleTimeString()}</p>}<p className="muted">Caregiver alerts record confirmed safe-zone exits. Route feedback compares the walk with the purple line.</p></section>
     {patient&&<section className="sim-control-card"><AlertList key={patient} api={API} patient={patient}/></section>}
     <p className="sim-footnote">Each playback creates a separate synthetic patient. Accelerated timing is for demonstration, not realistic walking-speed analysis.</p>
   </aside></div>;

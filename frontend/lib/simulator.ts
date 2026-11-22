@@ -46,3 +46,54 @@ export function circle(center:Coordinate, radius:number):Coordinate[] {
     return [x*180/Math.PI,y*180/Math.PI];
   });
 }
+
+export const DETOUR_ROUTE: Coordinate[] = [HOME, [-0.1270, 51.5091], USUAL_ROUTE[1], HOME];
+export const CONFIRM_READINGS = 3;
+
+// Use a local tangent plane to project onto each short London route segment.
+export function metresFromUsualRoute(point: Coordinate): number {
+  let nearest = Infinity;
+  for (let i = 1; i < USUAL_ROUTE.length; i++) {
+    const start = USUAL_ROUTE[i - 1];
+    const end = USUAL_ROUTE[i];
+    const longitudeScale = Math.cos(rad(start[1]));
+    const dx = (end[0] - start[0]) * longitudeScale;
+    const dy = end[1] - start[1];
+    const px = (point[0] - start[0]) * longitudeScale;
+    const py = point[1] - start[1];
+    const fraction = Math.max(0, Math.min(1, (px * dx + py * dy) / (dx * dx + dy * dy)));
+    const projection: Coordinate = [
+      start[0] + fraction * (end[0] - start[0]),
+      start[1] + fraction * dy,
+    ];
+    nearest = Math.min(nearest, distance(point, projection));
+  }
+  return nearest;
+}
+
+export type RouteReading = {
+  status: 'On usual route' | 'Checking detour' | 'Away from usual route' | 'Route position uncertain';
+  distanceM: number;
+  streak: number;
+  start: Coordinate | null;
+  active: boolean;
+  detours: number;
+};
+
+export function assessRoutePoint(previous: RouteReading | null, point: Coordinate, accuracy: number, tolerance: number): RouteReading {
+  const distanceM = metresFromUsualRoute(point);
+  const detours = previous?.detours ?? 0;
+  if (distanceM + accuracy <= tolerance) {
+    return {status: 'On usual route', distanceM, streak: 0, start: null, active: false, detours};
+  }
+  const active = previous?.active ?? false;
+  if (distanceM - accuracy <= tolerance) {
+    return {status: 'Route position uncertain', distanceM, streak: 0,
+      start: active ? previous!.start : null, active, detours};
+  }
+  const streak = (previous?.streak ?? 0) + 1;
+  const confirmed = active || streak >= CONFIRM_READINGS;
+  return {status: confirmed ? 'Away from usual route' : 'Checking detour',
+    distanceM, streak, start: previous?.start ?? point, active: confirmed,
+    detours: detours + Number(confirmed && !active)};
+}
