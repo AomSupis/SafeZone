@@ -83,3 +83,20 @@ def test_window_schema_and_invalid_parameters(kind):
         contextual_windows(rows(60), reference, kind, stride=0)
     with pytest.raises(ValueError):
         contextual_windows(rows(3), reference, kind)
+
+
+def test_cohort_metrics_and_stress_loading(tmp_path):
+    from ml.compare import cohort_summary
+    from simulator.generate_stress import generate
+    scores = {'a':.8, 'b':.2, 'c':.8}
+    metadata = {'a':dict(cohort='noise',scenario='normal'),
+                'b':dict(cohort='noise',scenario='normal'),
+                'c':dict(cohort='repeated',scenario='wandering')}
+    result = cohort_summary(scores, metadata, .5)
+    assert result['noise']['false_alarm_rate'] == .5
+    assert result['noise']['recall'] is None
+    assert result['repeated']['recall'] == 1
+    assert result['repeated']['false_alarm_rate'] is None
+    generate(tmp_path/'stress', per_cohort=1)
+    data, metadata = load_dataset(tmp_path/'stress', splits=('test',))
+    assert len(data['test']) == 6

@@ -75,6 +75,23 @@ def fit(dataset, output, seed=42, false_alarm_target=.1):
     return report
 
 
+
+def cohort_summary(scores, metadata, threshold):
+    groups = {}
+    for key, score in scores.items():
+        cohort = metadata[key].get('cohort', metadata[key]['scenario'])
+        group = groups.setdefault(cohort, dict(journeys=0, normal_journeys=0,
+            anomalous_journeys=0, false_positives=0, true_positives=0))
+        normal = metadata[key]['scenario'] == 'normal'
+        group['journeys'] += 1
+        group['normal_journeys' if normal else 'anomalous_journeys'] += 1
+        if score > threshold:
+            group['false_positives' if normal else 'true_positives'] += 1
+    for group in groups.values():
+        group['false_alarm_rate'] = group['false_positives']/group['normal_journeys'] if group['normal_journeys'] else None
+        group['recall'] = group['true_positives']/group['anomalous_journeys'] if group['anomalous_journeys'] else None
+    return groups
+
 def evaluate(model_path, dataset, output):
     output = Path(output)
     if output.exists():
@@ -93,6 +110,8 @@ def evaluate(model_path, dataset, output):
         model_sha256=hashlib.sha256(Path(model_path).read_bytes()).hexdigest(),
         input_sha256=hashes(dataset, ('manifest.json','test.csv')),
         test=summarize(scores, metadata, bundle['threshold']),
+        by_cohort=cohort_summary(scores, metadata, bundle['threshold']),
+        dataset_version=manifest.get('version'), dataset_limitations=manifest.get('limitations'),
         limitations='Fresh randomized synthetic journeys, still shared route templates; not clinical validation or unseen-route generalization. Model and threshold were frozen before evaluation.')
     output.parent.mkdir(parents=True, exist_ok=True)
     with output.open('x') as stream:
@@ -120,7 +139,7 @@ def main():
                 for m in ('recall','false_alarm_rate')} for k,v in report['candidates'].items()}), indent=2))
         else:
             report = evaluate(args.model, args.dataset, args.output)
-            print(json.dumps({k:report['test'][k] for k in ('journeys','recall','false_alarm_rate','by_scenario')}, indent=2))
+            print(json.dumps(dict(test={k:report['test'][k] for k in ('journeys','recall','false_alarm_rate')}, by_cohort=report['by_cohort']), indent=2))
     except (ValueError, OSError, KeyError) as exc:
         parser.error(str(exc))
 

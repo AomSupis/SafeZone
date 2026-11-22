@@ -357,3 +357,62 @@ routes, or real movement patterns. Familiar-route distance can flag harmless nov
 The model remains offline and does not change live geofence risk or caregiver alerts.
 A useful next evaluation would add legitimate unfamiliar trips, overlapping normal
 and wandering routes, noisy GPS, and dropouts before considering live integration.
+
+## Frozen-model stress evaluation
+
+Test harder synthetic conditions without retraining or changing the selected model:
+
+```bash
+python simulator/generate_stress.py --output datasets/stress-evaluation --seed 20261123 --per-cohort 30
+python -m ml.compare evaluate --model ml/artifacts/route-context/model.joblib --dataset datasets/stress-evaluation --output ml/artifacts/route-context/stress-evaluation.json
+```
+
+This creates only `test.csv` and `manifest.json`. The stress dataset is evaluation-only,
+with six groups of 30 journeys by default. Group and scenario labels stay in the
+manifest and never become model inputs. Existing directories/files are not replaced.
+The evaluator adds `by_cohort` counts, false-alarm rates for normal journeys, and recall
+for anomaly-labelled journeys; inapplicable rates are null.
+
+| Group | Construction and intended label |
+|---|---|
+| Normal control | Ordinary synthetic familiar journey; normal |
+| Legitimate unfamiliar | A smooth eastward offset up to 300 m, returning to original endpoints; time stretched to constrain observed speed; stipulated legitimate/normal |
+| Noisy GPS | Normal route with added independent 20 m Gaussian coordinate noise; reported accuracy increased accordingly; normal movement |
+| GPS dropout | Remove the middle third of readings, preserving timestamps and coordinates of remaining samples; normal movement |
+| Familiar-route repetition | Three independently randomized circuits along familiar routes; labelled wandering for the experiment |
+| Deviation control | Original route-deviation scenario; labelled deviation |
+
+Groups sharing a base index use paired underlying normal journeys. They are correlated
+comparisons, not 180 independent real-world participants. The unfamiliar path is an
+illustrative warped trajectory, not a validated road route. Repeating a route can also
+be intentional: its label is a synthetic test convention, not a dementia diagnosis.
+Missing intervals remain unobserved; evaluating a full journey cannot establish that
+an online system handles signal loss safely.
+
+### Stress result and remaining weaknesses
+
+The checked-in `ml/reports/stress-evaluation-001.json` uses the **identical model-file
+SHA-256 and threshold** as the earlier standard evaluation. No training, feature, or
+threshold adjustment was made after observing these results.
+
+| Group | Flagged journeys | Interpretation under the stipulated labels |
+|---|---|---|
+| Normal control | 2/30 | Unwanted warnings |
+| Legitimate unfamiliar | 30/30 | Unwanted warnings for harmless novelty |
+| Noisy GPS | 30/30 | Sensor corruption mistaken for movement anomaly |
+| GPS dropout | 2/30 | Does not establish detection or safe handling of outages |
+| Familiar-route repetition | 7/30 | Missed 23/30 repetitive-route cases |
+| Deviation control | 30/30 | Detected the original easy deviation scenario |
+
+The overall false-alarm rate is 64/120 (53.3%) across the deliberately mixed normal
+stress groups; anomaly recall is 37/60 (61.7%). These aggregates depend on the chosen
+mix and are not deployment estimates. The previous 100% recall on easy shared-template
+scenarios did not generalize to repetition on familiar routes. Larger maximum scores
+on long repeated journeys may also reflect more opportunities to trigger a flag.
+
+**Keep the model offline.** Route novelty, sensor quality, and inferred movement risk
+need separate treatment. Next work should introduce explicit uncertain/insufficient
+GPS states, prevent features spanning large signal gaps, and evaluate repetition over
+longer histories. Harmless new trips require contextual knowledge; coordinates alone
+cannot determine whether a trip is intentional. Any future model changes should use
+new training/validation experiments and a fresh final evaluation set.
