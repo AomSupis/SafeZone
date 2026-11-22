@@ -503,3 +503,52 @@ python -m pytest backend/tests simulator/tests ml/tests -q
 Further work must distinguish harmless novelty from caregiver-relevant movement and
 improve repeated-route detection. Quality gating alone does not solve either problem,
 and it must not be presented as improved recall or clinical safety.
+
+## Interactive map simulator
+
+With the backend on port 8000 and frontend on port 3000, open
+[the route playground](http://localhost:3000/simulator), also linked from the tracking
+dashboard. No Python simulator process is needed for this view.
+
+1. Click map locations to add waypoints, or select **Freehand draw** and drag a route.
+   Every drawing starts at the fixed **H** home marker. **Undo** removes the last point;
+   **New drawing** stops playback and clears the current display.
+2. The faded purple route is the usual demo Home → Park → Shop → Home path. It is a
+   fixed reference, not a learned model output. Toggle it with **Show faded usual route**.
+3. Adjust safe-zone radius (100–600 m), reported GPS accuracy, and playback speed.
+   **Try usual route** and **Try leaving zone** provide quick examples. **Fit route**
+   keeps the drawing and zone in view.
+4. Press **Play my walk**. The orange draft remains visible while received GPS points
+   draw a solid green trail and move the marker. The response panel displays actual
+   backend geofence assessments, and the alert list supports acknowledgement.
+5. **Pause walk** stops after any request already in flight finishes; **Resume walk**
+   continues from the next unsent point. Each replay starts a fresh synthetic patient.
+
+The playground uses existing safe-zone, GPS ingestion, risk, and alert endpoints.
+Each run creates its own `sim_...` patient ID, leaving `patient_001` unchanged. Run
+history remains in SQLite; clearing the drawing does not delete stored observations
+or alerts. Reloading the page clears the playground's current drawing/session view.
+If the backend is unavailable, the page reports the error and lets you retry a new run.
+
+Drawings are limited to 250 vertices and resampled into at most 300 GPS observations,
+roughly 12 metres apart for short routes. Samples use current UTC timestamps and
+accelerated playback; they are not physically valid walking-speed datasets. The
+accuracy control changes reported uncertainty, not coordinate noise. All observations
+use the existing `normal` scenario payload for compatibility; the geofence engine
+uses coordinates and accuracy, never that scenario label, to assess zone membership.
+
+This playground shows live geofence rules only. ML and offline GPS-quality assessment
+are deliberately not loaded. Basemap tiles require internet access. Route sketches
+are straight-line paths rather than road-matched walking directions.
+
+Frontend sampling/geometry checks (Node.js 22.18+; run from the repository root):
+
+```bash
+node --experimental-strip-types --test frontend/tests/simulator.test.mjs
+cd frontend
+npm run build
+```
+
+Browser checks cover custom waypoint drawing, freehand drawing, the faded usual-route
+overlay, pause/resume, zone-exit alerts, and uncertain boundary readings. To reproduce
+an exit, use **Try leaving zone** with the default 300 m zone and 8 m accuracy.
