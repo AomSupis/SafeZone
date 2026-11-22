@@ -169,3 +169,51 @@ For a manual check, run the normal then deviation simulator. Confirm one alert,
 acknowledge it, and reload: acknowledgement should persist. Another normal trip
 followed by deviation should produce a new pending alert. Alerts are in-dashboard
 only; no SMS, email, push, or community messages are sent.
+
+## Offline datasets for ML experiments
+
+Generate independent synthetic journeys without starting the backend:
+
+```bash
+python simulator/generate_dataset.py --output datasets/experiment-001 --seed 42 --train 60 --validation 30 --test 30
+```
+
+This writes `train.csv`, `validation.csv`, `test.csv`, and `manifest.json` to a new
+directory. Existing directories are never overwritten. Generated `datasets/` files
+are ignored by Git. There are no new runtime dependencies or API calls.
+
+- Training contains only normal journeys for future Isolation Forest fitting.
+- Validation and test contain normal, deviation, and wandering journeys, balanced
+  to within one journey. Each split requires at least three journeys.
+- A whole journey belongs to exactly one split. Future feature windows must stay
+  within a journey; never randomly split individual GPS points across datasets.
+- Each journey varies nominal speed, GPS noise, intermediate waypoints, pauses,
+  and (where applicable) stop order or loop direction/count. The same seed and
+  configuration reproduce the same files. `--sample-seconds` accepts 1–60 seconds.
+- CSV observations contain `journey_id`, synthetic `patient_id`, latitude, longitude,
+  timezone-aware timestamp, and reported accuracy. Scenario labels, split membership,
+  generation seeds, and journey counts live in the manifest. Do not use IDs, scenario
+  labels, split names, or generation metadata as model input features.
+
+These are independent randomized journeys from **shared London route templates**,
+not independent real-world populations or unseen geographical routes. Paths are
+illustrative straight segments, not road-matched pedestrian routes. Nominal latent
+speed varies between 0.7 and 1.5 m/s; GPS noise can produce larger apparent speeds.
+Accuracy is approximately the 95% radial radius of the generator's Gaussian noise,
+not a real device guarantee. Fixed historical timestamps are for offline analysis;
+do not replay them as live readings without retiming.
+
+The scenario label applies to the entire journey, including its normal prefix. It
+is not a per-point anomaly label or proof of danger. This dataset does not provide
+onset annotations for evaluating alert lead time. Synthetic results cannot establish
+clinical performance. The original HTTP simulator commands remain unchanged.
+
+Run both backend and dataset tests from the repository root:
+
+```bash
+backend/.venv/bin/python -m pytest backend/tests simulator/tests -q
+```
+
+Next: implement windowed features, fit preprocessing and Isolation Forest on training
+journeys only, tune thresholds on validation journeys, then evaluate once on the
+held-out test journeys. Do not train or tune on the test split.
