@@ -416,3 +416,90 @@ GPS states, prevent features spanning large signal gaps, and evaluate repetition
 longer histories. Harmless new trips require contextual knowledge; coordinates alone
 cannot determine whether a trip is intentional. Any future model changes should use
 new training/validation experiments and a fresh final evaluation set.
+
+## GPS-quality-gated offline assessment
+
+Use `ml.assess` for quality-aware replay or an explicit latest-window assessment.
+The older `ml.compare evaluate` remains the **unguarded frozen baseline** for
+reproducing earlier reports. Neither command is connected to live caregiver alerts.
+
+```bash
+python -m ml.assess --model ml/artifacts/route-context/model.joblib --dataset datasets/stress-evaluation --output ml/artifacts/route-context/quality-replay.json
+```
+
+This replays observation arrival times and batches only eligible feature windows.
+For a current/as-of assessment of one recorded journey, specify the clock explicitly:
+
+```bash
+python -m ml.assess --model ml/artifacts/route-context/model.joblib --dataset datasets/stress-evaluation --journey normal_control_00000 --as-of 2026-06-02T00:00:00Z --output ml/artifacts/route-context/stale-example.json
+```
+
+That example intentionally assesses an old June 1 journey on June 2 and returns
+`stale`. For an arrival-time assessment use the actual last timestamp from its CSV;
+for a current assessment use the real current timezone-aware time. Do not substitute
+an old observation time to make stale data look current.
+
+### Quality states and recovery
+
+Default limits are experimental configuration, not validated device specifications:
+
+| State | Meaning |
+|---|---|
+| `usable` | Recent, valid data with enough consecutive reliable observations |
+| `low_accuracy` | Latest reported accuracy exceeds 25 metres |
+| `stale` | Latest reading is more than 30 seconds old at the supplied clock time |
+| `insufficient_data` | No readings, initial warmup, or too few reliable readings since an interruption |
+| `invalid_data` | Invalid coordinates/accuracy, unordered or duplicate timestamps, mixed journey/patient IDs, or a timestamp more than 5 seconds in the future |
+
+`--max-accuracy-m`, `--max-gap-seconds`, and `--stale-after-seconds` override the
+25 m, 30 s, and 30 s defaults respectively. Non-finite or invalid policies are rejected.
+Bad timestamps and mixed identities are rejected rather than silently reordered.
+
+A low-accuracy point or an interval **greater than 30 seconds** breaks the usable
+segment. Feature windows cannot span that break. Scoring resumes after 12 consecutive
+reliable readings for the selected short-window model (48 for the long-context model).
+A later low-accuracy point resets recovery again. Low accuracy does not become a
+movement anomaly. Reported accuracy can itself be wrong; high-confidence outliers
+are not yet detected by this policy.
+
+Latest-window results return `status: "unable_to_assess"`, human-readable quality
+reasons, and **null `score` and `flagged`** for withheld assessments. Unknown is not
+safe, low risk, or a negative anomaly prediction. For usable data, `status` becomes
+`assessed` with a raw model score; the threshold was calibrated on journey maxima,
+not validated for live per-reading alerts. The geofence backend and dashboard remain
+unchanged and do not use these offline scores or states.
+
+Replay restarts scoring stride within each reliable segment. It reports quality-state
+counts, scored-window counts, and observation coverage, plus assessed/withheld journey
+counts per cohort. A partially assessed journey is not fully observed: its maximum
+score describes eligible windows only. Metrics exclude wholly withheld journeys and
+use null rates when a cohort has no assessed cases. Always read coverage with metrics.
+Replay checks at arrivals only and cannot report elapsed-time staleness while no data
+arrives; the explicit as-of assessment handles that case. Coverage is the proportion
+of received observations eligible after warmup/recovery, not coverage of elapsed time.
+
+### Recorded quality replay
+
+`ml/reports/quality-replay-001.json` reuses the known stress dataset as **development
+evidence**, with the same frozen model hash and threshold. It is not a fresh held-out
+validation of the quality policy, which was introduced after inspecting stress failures.
+
+- All 30 noisy-GPS journeys were withheld (0% observation coverage). Their false-alarm
+  rate is unknown/null, not zero; no inference was attempted on those readings.
+- Dropout journeys had about 73% received-observation coverage after warmup and
+  recovery; no extracted feature window crossed the missing interval.
+- Normal controls retained about 91% coverage and 2/30 unwanted flags.
+- Legitimate unfamiliar trips still produced 30/30 unwanted flags.
+- Familiar-route repetition was still detected in only 7/30 journeys.
+
+Tests cover stale/future clocks, invalid readings, boundary thresholds, recovery after
+accuracy failures and signal gaps, model-call suppression, long-context recovery, and
+coverage accounting. All backend/simulator/ML tests run with the existing command:
+
+```bash
+python -m pytest backend/tests simulator/tests ml/tests -q
+```
+
+Further work must distinguish harmless novelty from caregiver-relevant movement and
+improve repeated-route detection. Quality gating alone does not solve either problem,
+and it must not be presented as improved recall or clinical safety.

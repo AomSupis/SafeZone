@@ -1,0 +1,3338 @@
+{
+  "version": "quality-replay-v1",
+  "policy": {
+    "max_accuracy_m": 25,
+    "max_gap_seconds": 30,
+    "stale_after_seconds": 30,
+    "future_tolerance_seconds": 5
+  },
+  "model_kind": "route_short",
+  "threshold": 0.6257957607988479,
+  "model_sha256": "a82d250fbd9626bcfda446558923aca024e96c127f254a46024a3094476808b4",
+  "input_sha256": {
+    "manifest.json": "24761f2533c09c3e80343b4c03388617b4a729d1a698f6ebdc78c03e2860746d",
+    "test.csv": "97a1497e2b2e2acce70c17314049d84784d0e4b105bcf1e449b75bd60b5ba0c4"
+  },
+  "by_cohort": {
+    "normal_control": {
+      "journeys": 30,
+      "assessed": 30,
+      "withheld": 0,
+      "normal_assessed": 30,
+      "anomalous_assessed": 0,
+      "false_positives": 2,
+      "true_positives": 0,
+      "observations": 3658,
+      "usable_observations": 3328,
+      "quality_counts": {
+        "insufficient_data": 330,
+        "usable": 3328
+      },
+      "observation_coverage": 0.9097867687260798,
+      "false_alarm_rate_assessed_only": 0.06666666666666667,
+      "recall_assessed_only": null
+    },
+    "legitimate_unfamiliar": {
+      "journeys": 30,
+      "assessed": 30,
+      "withheld": 0,
+      "normal_assessed": 30,
+      "anomalous_assessed": 0,
+      "false_positives": 30,
+      "true_positives": 0,
+      "observations": 3658,
+      "usable_observations": 3306,
+      "quality_counts": {
+        "insufficient_data": 352,
+        "usable": 3306
+      },
+      "observation_coverage": 0.9037725533078185,
+      "false_alarm_rate_assessed_only": 1.0,
+      "recall_assessed_only": null
+    },
+    "noisy_gps": {
+      "journeys": 30,
+      "assessed": 0,
+      "withheld": 30,
+      "normal_assessed": 0,
+      "anomalous_assessed": 0,
+      "false_positives": 0,
+      "true_positives": 0,
+      "observations": 3658,
+      "usable_observations": 0,
+      "quality_counts": {
+        "low_accuracy": 3658
+      },
+      "observation_coverage": 0.0,
+      "false_alarm_rate_assessed_only": null,
+      "recall_assessed_only": null
+    },
+    "gps_dropout": {
+      "journeys": 30,
+      "assessed": 30,
+      "withheld": 0,
+      "normal_assessed": 30,
+      "anomalous_assessed": 0,
+      "false_positives": 2,
+      "true_positives": 0,
+      "observations": 2440,
+      "usable_observations": 1780,
+      "quality_counts": {
+        "insufficient_data": 660,
+        "usable": 1780
+      },
+      "observation_coverage": 0.7295081967213115,
+      "false_alarm_rate_assessed_only": 0.06666666666666667,
+      "recall_assessed_only": null
+    },
+    "familiar_route_repetition": {
+      "journeys": 30,
+      "assessed": 30,
+      "withheld": 0,
+      "normal_assessed": 0,
+      "anomalous_assessed": 30,
+      "false_positives": 0,
+      "true_positives": 7,
+      "observations": 11435,
+      "usable_observations": 11105,
+      "quality_counts": {
+        "insufficient_data": 330,
+        "usable": 11105
+      },
+      "observation_coverage": 0.9711412330564058,
+      "false_alarm_rate_assessed_only": null,
+      "recall_assessed_only": 0.23333333333333334
+    },
+    "deviation_control": {
+      "journeys": 30,
+      "assessed": 30,
+      "withheld": 0,
+      "normal_assessed": 0,
+      "anomalous_assessed": 30,
+      "false_positives": 0,
+      "true_positives": 30,
+      "observations": 4607,
+      "usable_observations": 4277,
+      "quality_counts": {
+        "insufficient_data": 330,
+        "usable": 4277
+      },
+      "observation_coverage": 0.9283698719340134,
+      "false_alarm_rate_assessed_only": null,
+      "recall_assessed_only": 1.0
+    }
+  },
+  "predictions": [
+    {
+      "journey_id": "normal_control_00000",
+      "scenario": "normal",
+      "cohort": "normal_control",
+      "observations": 141,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 130
+      },
+      "scored_windows": 44,
+      "coverage": 0.9219858156028369,
+      "status": "assessed",
+      "score": 0.5639526938092007,
+      "flagged": false,
+      "first_scored_at": "2026-06-01T09:00:55+00:00",
+      "last_scored_at": "2026-06-01T09:11:40+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "normal_control_00001",
+      "scenario": "normal",
+      "cohort": "normal_control",
+      "observations": 106,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 95
+      },
+      "scored_windows": 32,
+      "coverage": 0.8962264150943396,
+      "status": "assessed",
+      "score": 0.4765856822285729,
+      "flagged": false,
+      "first_scored_at": "2026-06-02T09:00:55+00:00",
+      "last_scored_at": "2026-06-02T09:08:40+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "normal_control_00002",
+      "scenario": "normal",
+      "cohort": "normal_control",
+      "observations": 132,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 121
+      },
+      "scored_windows": 41,
+      "coverage": 0.9166666666666666,
+      "status": "assessed",
+      "score": 0.4903270033570364,
+      "flagged": false,
+      "first_scored_at": "2026-06-03T09:00:55+00:00",
+      "last_scored_at": "2026-06-03T09:10:55+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "normal_control_00003",
+      "scenario": "normal",
+      "cohort": "normal_control",
+      "observations": 107,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 96
+      },
+      "scored_windows": 32,
+      "coverage": 0.897196261682243,
+      "status": "assessed",
+      "score": 0.5804043381301912,
+      "flagged": false,
+      "first_scored_at": "2026-06-04T09:00:55+00:00",
+      "last_scored_at": "2026-06-04T09:08:40+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "normal_control_00004",
+      "scenario": "normal",
+      "cohort": "normal_control",
+      "observations": 132,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 121
+      },
+      "scored_windows": 41,
+      "coverage": 0.9166666666666666,
+      "status": "assessed",
+      "score": 0.5558173458956435,
+      "flagged": false,
+      "first_scored_at": "2026-06-05T09:00:55+00:00",
+      "last_scored_at": "2026-06-05T09:10:55+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "normal_control_00005",
+      "scenario": "normal",
+      "cohort": "normal_control",
+      "observations": 99,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 88
+      },
+      "scored_windows": 30,
+      "coverage": 0.8888888888888888,
+      "status": "assessed",
+      "score": 0.5701294979360899,
+      "flagged": false,
+      "first_scored_at": "2026-06-06T09:00:55+00:00",
+      "last_scored_at": "2026-06-06T09:08:10+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "normal_control_00006",
+      "scenario": "normal",
+      "cohort": "normal_control",
+      "observations": 122,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 111
+      },
+      "scored_windows": 37,
+      "coverage": 0.9098360655737705,
+      "status": "assessed",
+      "score": 0.5253279512762515,
+      "flagged": false,
+      "first_scored_at": "2026-06-07T09:00:55+00:00",
+      "last_scored_at": "2026-06-07T09:09:55+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "normal_control_00007",
+      "scenario": "normal",
+      "cohort": "normal_control",
+      "observations": 135,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 124
+      },
+      "scored_windows": 42,
+      "coverage": 0.9185185185185185,
+      "status": "assessed",
+      "score": 0.5073674096862585,
+      "flagged": false,
+      "first_scored_at": "2026-06-08T09:00:55+00:00",
+      "last_scored_at": "2026-06-08T09:11:10+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "normal_control_00008",
+      "scenario": "normal",
+      "cohort": "normal_control",
+      "observations": 175,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 164
+      },
+      "scored_windows": 55,
+      "coverage": 0.9371428571428572,
+      "status": "assessed",
+      "score": 0.6068909270464736,
+      "flagged": false,
+      "first_scored_at": "2026-06-09T09:00:55+00:00",
+      "last_scored_at": "2026-06-09T09:14:25+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "normal_control_00009",
+      "scenario": "normal",
+      "cohort": "normal_control",
+      "observations": 98,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 87
+      },
+      "scored_windows": 29,
+      "coverage": 0.8877551020408163,
+      "status": "assessed",
+      "score": 0.49973963221177703,
+      "flagged": false,
+      "first_scored_at": "2026-06-10T09:00:55+00:00",
+      "last_scored_at": "2026-06-10T09:07:55+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "normal_control_00010",
+      "scenario": "normal",
+      "cohort": "normal_control",
+      "observations": 124,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 113
+      },
+      "scored_windows": 38,
+      "coverage": 0.9112903225806451,
+      "status": "assessed",
+      "score": 0.5076295160171582,
+      "flagged": false,
+      "first_scored_at": "2026-06-11T09:00:55+00:00",
+      "last_scored_at": "2026-06-11T09:10:10+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "normal_control_00011",
+      "scenario": "normal",
+      "cohort": "normal_control",
+      "observations": 109,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 98
+      },
+      "scored_windows": 33,
+      "coverage": 0.8990825688073395,
+      "status": "assessed",
+      "score": 0.5322713653758151,
+      "flagged": false,
+      "first_scored_at": "2026-06-12T09:00:55+00:00",
+      "last_scored_at": "2026-06-12T09:08:55+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "normal_control_00012",
+      "scenario": "normal",
+      "cohort": "normal_control",
+      "observations": 122,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 111
+      },
+      "scored_windows": 37,
+      "coverage": 0.9098360655737705,
+      "status": "assessed",
+      "score": 0.508139844803049,
+      "flagged": false,
+      "first_scored_at": "2026-06-13T09:00:55+00:00",
+      "last_scored_at": "2026-06-13T09:09:55+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "normal_control_00013",
+      "scenario": "normal",
+      "cohort": "normal_control",
+      "observations": 153,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 142
+      },
+      "scored_windows": 48,
+      "coverage": 0.9281045751633987,
+      "status": "assessed",
+      "score": 0.642771917340823,
+      "flagged": true,
+      "first_scored_at": "2026-06-14T09:00:55+00:00",
+      "last_scored_at": "2026-06-14T09:12:40+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "normal_control_00014",
+      "scenario": "normal",
+      "cohort": "normal_control",
+      "observations": 100,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 89
+      },
+      "scored_windows": 30,
+      "coverage": 0.89,
+      "status": "assessed",
+      "score": 0.5719334269405351,
+      "flagged": false,
+      "first_scored_at": "2026-06-15T09:00:55+00:00",
+      "last_scored_at": "2026-06-15T09:08:10+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "normal_control_00015",
+      "scenario": "normal",
+      "cohort": "normal_control",
+      "observations": 123,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 112
+      },
+      "scored_windows": 38,
+      "coverage": 0.9105691056910569,
+      "status": "assessed",
+      "score": 0.5246238112668667,
+      "flagged": false,
+      "first_scored_at": "2026-06-16T09:00:55+00:00",
+      "last_scored_at": "2026-06-16T09:10:10+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "normal_control_00016",
+      "scenario": "normal",
+      "cohort": "normal_control",
+      "observations": 106,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 95
+      },
+      "scored_windows": 32,
+      "coverage": 0.8962264150943396,
+      "status": "assessed",
+      "score": 0.4835039127949435,
+      "flagged": false,
+      "first_scored_at": "2026-06-17T09:00:55+00:00",
+      "last_scored_at": "2026-06-17T09:08:40+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "normal_control_00017",
+      "scenario": "normal",
+      "cohort": "normal_control",
+      "observations": 103,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 92
+      },
+      "scored_windows": 31,
+      "coverage": 0.8932038834951457,
+      "status": "assessed",
+      "score": 0.5806642474251414,
+      "flagged": false,
+      "first_scored_at": "2026-06-18T09:00:55+00:00",
+      "last_scored_at": "2026-06-18T09:08:25+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "normal_control_00018",
+      "scenario": "normal",
+      "cohort": "normal_control",
+      "observations": 129,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 118
+      },
+      "scored_windows": 40,
+      "coverage": 0.9147286821705426,
+      "status": "assessed",
+      "score": 0.5931046713733253,
+      "flagged": false,
+      "first_scored_at": "2026-06-19T09:00:55+00:00",
+      "last_scored_at": "2026-06-19T09:10:40+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "normal_control_00019",
+      "scenario": "normal",
+      "cohort": "normal_control",
+      "observations": 151,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 140
+      },
+      "scored_windows": 47,
+      "coverage": 0.9271523178807947,
+      "status": "assessed",
+      "score": 0.6201666222688208,
+      "flagged": false,
+      "first_scored_at": "2026-06-20T09:00:55+00:00",
+      "last_scored_at": "2026-06-20T09:12:25+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "normal_control_00020",
+      "scenario": "normal",
+      "cohort": "normal_control",
+      "observations": 109,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 98
+      },
+      "scored_windows": 33,
+      "coverage": 0.8990825688073395,
+      "status": "assessed",
+      "score": 0.5207256925246991,
+      "flagged": false,
+      "first_scored_at": "2026-06-21T09:00:55+00:00",
+      "last_scored_at": "2026-06-21T09:08:55+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "normal_control_00021",
+      "scenario": "normal",
+      "cohort": "normal_control",
+      "observations": 90,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 79
+      },
+      "scored_windows": 27,
+      "coverage": 0.8777777777777778,
+      "status": "assessed",
+      "score": 0.5603064451397529,
+      "flagged": false,
+      "first_scored_at": "2026-06-22T09:00:55+00:00",
+      "last_scored_at": "2026-06-22T09:07:25+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "normal_control_00022",
+      "scenario": "normal",
+      "cohort": "normal_control",
+      "observations": 93,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 82
+      },
+      "scored_windows": 28,
+      "coverage": 0.8817204301075269,
+      "status": "assessed",
+      "score": 0.599853434816212,
+      "flagged": false,
+      "first_scored_at": "2026-06-23T09:00:55+00:00",
+      "last_scored_at": "2026-06-23T09:07:40+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "normal_control_00023",
+      "scenario": "normal",
+      "cohort": "normal_control",
+      "observations": 100,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 89
+      },
+      "scored_windows": 30,
+      "coverage": 0.89,
+      "status": "assessed",
+      "score": 0.4929861500544356,
+      "flagged": false,
+      "first_scored_at": "2026-06-24T09:00:55+00:00",
+      "last_scored_at": "2026-06-24T09:08:10+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "normal_control_00024",
+      "scenario": "normal",
+      "cohort": "normal_control",
+      "observations": 111,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 100
+      },
+      "scored_windows": 34,
+      "coverage": 0.9009009009009009,
+      "status": "assessed",
+      "score": 0.5624622125293123,
+      "flagged": false,
+      "first_scored_at": "2026-06-25T09:00:55+00:00",
+      "last_scored_at": "2026-06-25T09:09:10+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "normal_control_00025",
+      "scenario": "normal",
+      "cohort": "normal_control",
+      "observations": 164,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 153
+      },
+      "scored_windows": 51,
+      "coverage": 0.9329268292682927,
+      "status": "assessed",
+      "score": 0.5988805399033845,
+      "flagged": false,
+      "first_scored_at": "2026-06-26T09:00:55+00:00",
+      "last_scored_at": "2026-06-26T09:13:25+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "normal_control_00026",
+      "scenario": "normal",
+      "cohort": "normal_control",
+      "observations": 99,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 88
+      },
+      "scored_windows": 30,
+      "coverage": 0.8888888888888888,
+      "status": "assessed",
+      "score": 0.49688275633207313,
+      "flagged": false,
+      "first_scored_at": "2026-06-27T09:00:55+00:00",
+      "last_scored_at": "2026-06-27T09:08:10+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "normal_control_00027",
+      "scenario": "normal",
+      "cohort": "normal_control",
+      "observations": 150,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 139
+      },
+      "scored_windows": 47,
+      "coverage": 0.9266666666666666,
+      "status": "assessed",
+      "score": 0.6031634730729134,
+      "flagged": false,
+      "first_scored_at": "2026-06-28T09:00:55+00:00",
+      "last_scored_at": "2026-06-28T09:12:25+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "normal_control_00028",
+      "scenario": "normal",
+      "cohort": "normal_control",
+      "observations": 132,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 121
+      },
+      "scored_windows": 41,
+      "coverage": 0.9166666666666666,
+      "status": "assessed",
+      "score": 0.6268447193232296,
+      "flagged": true,
+      "first_scored_at": "2026-06-29T09:00:55+00:00",
+      "last_scored_at": "2026-06-29T09:10:55+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "normal_control_00029",
+      "scenario": "normal",
+      "cohort": "normal_control",
+      "observations": 143,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 132
+      },
+      "scored_windows": 44,
+      "coverage": 0.9230769230769231,
+      "status": "assessed",
+      "score": 0.511788778625775,
+      "flagged": false,
+      "first_scored_at": "2026-06-30T09:00:55+00:00",
+      "last_scored_at": "2026-06-30T09:11:40+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "legitimate_unfamiliar_00000",
+      "scenario": "normal",
+      "cohort": "legitimate_unfamiliar",
+      "observations": 141,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 130
+      },
+      "scored_windows": 44,
+      "coverage": 0.9219858156028369,
+      "status": "assessed",
+      "score": 0.6990231969766268,
+      "flagged": true,
+      "first_scored_at": "2026-06-01T09:01:48+00:00",
+      "last_scored_at": "2026-06-01T09:22:50+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "legitimate_unfamiliar_00001",
+      "scenario": "normal",
+      "cohort": "legitimate_unfamiliar",
+      "observations": 106,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 95
+      },
+      "scored_windows": 32,
+      "coverage": 0.8962264150943396,
+      "status": "assessed",
+      "score": 0.700227273697688,
+      "flagged": true,
+      "first_scored_at": "2026-06-02T09:01:27+00:00",
+      "last_scored_at": "2026-06-02T09:14:58+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "legitimate_unfamiliar_00002",
+      "scenario": "normal",
+      "cohort": "legitimate_unfamiliar",
+      "observations": 132,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 121
+      },
+      "scored_windows": 41,
+      "coverage": 0.9166666666666666,
+      "status": "assessed",
+      "score": 0.7048682296621174,
+      "flagged": true,
+      "first_scored_at": "2026-06-03T09:02:10+00:00",
+      "last_scored_at": "2026-06-03T09:19:07+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "legitimate_unfamiliar_00003",
+      "scenario": "normal",
+      "cohort": "legitimate_unfamiliar",
+      "observations": 107,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 96
+      },
+      "scored_windows": 32,
+      "coverage": 0.897196261682243,
+      "status": "assessed",
+      "score": 0.7017979276760679,
+      "flagged": true,
+      "first_scored_at": "2026-06-04T09:01:37+00:00",
+      "last_scored_at": "2026-06-04T09:16:24+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "legitimate_unfamiliar_00004",
+      "scenario": "normal",
+      "cohort": "legitimate_unfamiliar",
+      "observations": 132,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 121
+      },
+      "scored_windows": 41,
+      "coverage": 0.9166666666666666,
+      "status": "assessed",
+      "score": 0.7022566495372846,
+      "flagged": true,
+      "first_scored_at": "2026-06-05T09:01:23+00:00",
+      "last_scored_at": "2026-06-05T09:18:30+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "legitimate_unfamiliar_00005",
+      "scenario": "normal",
+      "cohort": "legitimate_unfamiliar",
+      "observations": 99,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 88
+      },
+      "scored_windows": 30,
+      "coverage": 0.8888888888888888,
+      "status": "assessed",
+      "score": 0.7058038277320565,
+      "flagged": true,
+      "first_scored_at": "2026-06-06T09:01:59+00:00",
+      "last_scored_at": "2026-06-06T09:14:10+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "legitimate_unfamiliar_00006",
+      "scenario": "normal",
+      "cohort": "legitimate_unfamiliar",
+      "observations": 122,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 111
+      },
+      "scored_windows": 37,
+      "coverage": 0.9098360655737705,
+      "status": "assessed",
+      "score": 0.7069067883146334,
+      "flagged": true,
+      "first_scored_at": "2026-06-07T09:02:04+00:00",
+      "last_scored_at": "2026-06-07T09:16:44+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "legitimate_unfamiliar_00007",
+      "scenario": "normal",
+      "cohort": "legitimate_unfamiliar",
+      "observations": 135,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 124
+      },
+      "scored_windows": 42,
+      "coverage": 0.9185185185185185,
+      "status": "assessed",
+      "score": 0.7014323651331682,
+      "flagged": true,
+      "first_scored_at": "2026-06-08T09:02:15+00:00",
+      "last_scored_at": "2026-06-08T09:20:50+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "legitimate_unfamiliar_00008",
+      "scenario": "normal",
+      "cohort": "legitimate_unfamiliar",
+      "observations": 175,
+      "quality_counts": {
+        "insufficient_data": 33,
+        "usable": 142
+      },
+      "scored_windows": 48,
+      "coverage": 0.8114285714285714,
+      "status": "assessed",
+      "score": 0.7081435203857048,
+      "flagged": true,
+      "first_scored_at": "2026-06-09T09:02:50+00:00",
+      "last_scored_at": "2026-06-09T09:38:00+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "legitimate_unfamiliar_00009",
+      "scenario": "normal",
+      "cohort": "legitimate_unfamiliar",
+      "observations": 98,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 87
+      },
+      "scored_windows": 29,
+      "coverage": 0.8877551020408163,
+      "status": "assessed",
+      "score": 0.7095209715611829,
+      "flagged": true,
+      "first_scored_at": "2026-06-10T09:01:18+00:00",
+      "last_scored_at": "2026-06-10T09:12:30+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "legitimate_unfamiliar_00010",
+      "scenario": "normal",
+      "cohort": "legitimate_unfamiliar",
+      "observations": 124,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 113
+      },
+      "scored_windows": 38,
+      "coverage": 0.9112903225806451,
+      "status": "assessed",
+      "score": 0.7141620081157998,
+      "flagged": true,
+      "first_scored_at": "2026-06-11T09:02:06+00:00",
+      "last_scored_at": "2026-06-11T09:17:10+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "legitimate_unfamiliar_00011",
+      "scenario": "normal",
+      "cohort": "legitimate_unfamiliar",
+      "observations": 109,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 98
+      },
+      "scored_windows": 33,
+      "coverage": 0.8990825688073395,
+      "status": "assessed",
+      "score": 0.7070088962702187,
+      "flagged": true,
+      "first_scored_at": "2026-06-12T09:02:08+00:00",
+      "last_scored_at": "2026-06-12T09:15:08+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "legitimate_unfamiliar_00012",
+      "scenario": "normal",
+      "cohort": "legitimate_unfamiliar",
+      "observations": 122,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 111
+      },
+      "scored_windows": 37,
+      "coverage": 0.9098360655737705,
+      "status": "assessed",
+      "score": 0.7011614895538464,
+      "flagged": true,
+      "first_scored_at": "2026-06-13T09:01:30+00:00",
+      "last_scored_at": "2026-06-13T09:18:08+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "legitimate_unfamiliar_00013",
+      "scenario": "normal",
+      "cohort": "legitimate_unfamiliar",
+      "observations": 153,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 142
+      },
+      "scored_windows": 48,
+      "coverage": 0.9281045751633987,
+      "status": "assessed",
+      "score": 0.7022577798349267,
+      "flagged": true,
+      "first_scored_at": "2026-06-14T09:01:44+00:00",
+      "last_scored_at": "2026-06-14T09:28:20+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "legitimate_unfamiliar_00014",
+      "scenario": "normal",
+      "cohort": "legitimate_unfamiliar",
+      "observations": 100,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 89
+      },
+      "scored_windows": 30,
+      "coverage": 0.89,
+      "status": "assessed",
+      "score": 0.7006277836601271,
+      "flagged": true,
+      "first_scored_at": "2026-06-15T09:02:10+00:00",
+      "last_scored_at": "2026-06-15T09:15:04+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "legitimate_unfamiliar_00015",
+      "scenario": "normal",
+      "cohort": "legitimate_unfamiliar",
+      "observations": 123,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 112
+      },
+      "scored_windows": 38,
+      "coverage": 0.9105691056910569,
+      "status": "assessed",
+      "score": 0.7080061177073776,
+      "flagged": true,
+      "first_scored_at": "2026-06-16T09:02:04+00:00",
+      "last_scored_at": "2026-06-16T09:17:16+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "legitimate_unfamiliar_00016",
+      "scenario": "normal",
+      "cohort": "legitimate_unfamiliar",
+      "observations": 106,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 95
+      },
+      "scored_windows": 32,
+      "coverage": 0.8962264150943396,
+      "status": "assessed",
+      "score": 0.7036419581185116,
+      "flagged": true,
+      "first_scored_at": "2026-06-17T09:01:23+00:00",
+      "last_scored_at": "2026-06-17T09:14:39+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "legitimate_unfamiliar_00017",
+      "scenario": "normal",
+      "cohort": "legitimate_unfamiliar",
+      "observations": 103,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 92
+      },
+      "scored_windows": 31,
+      "coverage": 0.8932038834951457,
+      "status": "assessed",
+      "score": 0.7053888675754171,
+      "flagged": true,
+      "first_scored_at": "2026-06-18T09:02:09+00:00",
+      "last_scored_at": "2026-06-18T09:16:06+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "legitimate_unfamiliar_00018",
+      "scenario": "normal",
+      "cohort": "legitimate_unfamiliar",
+      "observations": 129,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 118
+      },
+      "scored_windows": 40,
+      "coverage": 0.9147286821705426,
+      "status": "assessed",
+      "score": 0.7040143472319322,
+      "flagged": true,
+      "first_scored_at": "2026-06-19T09:02:06+00:00",
+      "last_scored_at": "2026-06-19T09:18:10+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "legitimate_unfamiliar_00019",
+      "scenario": "normal",
+      "cohort": "legitimate_unfamiliar",
+      "observations": 151,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 140
+      },
+      "scored_windows": 47,
+      "coverage": 0.9271523178807947,
+      "status": "assessed",
+      "score": 0.7057711994813546,
+      "flagged": true,
+      "first_scored_at": "2026-06-20T09:02:07+00:00",
+      "last_scored_at": "2026-06-20T09:28:12+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "legitimate_unfamiliar_00020",
+      "scenario": "normal",
+      "cohort": "legitimate_unfamiliar",
+      "observations": 109,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 98
+      },
+      "scored_windows": 33,
+      "coverage": 0.8990825688073395,
+      "status": "assessed",
+      "score": 0.7029566561245978,
+      "flagged": true,
+      "first_scored_at": "2026-06-21T09:01:22+00:00",
+      "last_scored_at": "2026-06-21T09:15:20+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "legitimate_unfamiliar_00021",
+      "scenario": "normal",
+      "cohort": "legitimate_unfamiliar",
+      "observations": 90,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 79
+      },
+      "scored_windows": 27,
+      "coverage": 0.8777777777777778,
+      "status": "assessed",
+      "score": 0.6965791466197695,
+      "flagged": true,
+      "first_scored_at": "2026-06-22T09:01:31+00:00",
+      "last_scored_at": "2026-06-22T09:13:31+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "legitimate_unfamiliar_00022",
+      "scenario": "normal",
+      "cohort": "legitimate_unfamiliar",
+      "observations": 93,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 82
+      },
+      "scored_windows": 28,
+      "coverage": 0.8817204301075269,
+      "status": "assessed",
+      "score": 0.6986155220733722,
+      "flagged": true,
+      "first_scored_at": "2026-06-23T09:02:00+00:00",
+      "last_scored_at": "2026-06-23T09:13:18+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "legitimate_unfamiliar_00023",
+      "scenario": "normal",
+      "cohort": "legitimate_unfamiliar",
+      "observations": 100,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 89
+      },
+      "scored_windows": 30,
+      "coverage": 0.89,
+      "status": "assessed",
+      "score": 0.7039225828581691,
+      "flagged": true,
+      "first_scored_at": "2026-06-24T09:01:32+00:00",
+      "last_scored_at": "2026-06-24T09:14:00+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "legitimate_unfamiliar_00024",
+      "scenario": "normal",
+      "cohort": "legitimate_unfamiliar",
+      "observations": 111,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 100
+      },
+      "scored_windows": 34,
+      "coverage": 0.9009009009009009,
+      "status": "assessed",
+      "score": 0.7121489428695423,
+      "flagged": true,
+      "first_scored_at": "2026-06-25T09:01:46+00:00",
+      "last_scored_at": "2026-06-25T09:17:37+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "legitimate_unfamiliar_00025",
+      "scenario": "normal",
+      "cohort": "legitimate_unfamiliar",
+      "observations": 164,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 153
+      },
+      "scored_windows": 51,
+      "coverage": 0.9329268292682927,
+      "status": "assessed",
+      "score": 0.689024774815382,
+      "flagged": true,
+      "first_scored_at": "2026-06-26T09:02:14+00:00",
+      "last_scored_at": "2026-06-26T09:28:11+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "legitimate_unfamiliar_00026",
+      "scenario": "normal",
+      "cohort": "legitimate_unfamiliar",
+      "observations": 99,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 88
+      },
+      "scored_windows": 30,
+      "coverage": 0.8888888888888888,
+      "status": "assessed",
+      "score": 0.7073646091518924,
+      "flagged": true,
+      "first_scored_at": "2026-06-27T09:01:24+00:00",
+      "last_scored_at": "2026-06-27T09:13:38+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "legitimate_unfamiliar_00027",
+      "scenario": "normal",
+      "cohort": "legitimate_unfamiliar",
+      "observations": 150,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 139
+      },
+      "scored_windows": 47,
+      "coverage": 0.9266666666666666,
+      "status": "assessed",
+      "score": 0.7079074570732081,
+      "flagged": true,
+      "first_scored_at": "2026-06-28T09:02:22+00:00",
+      "last_scored_at": "2026-06-28T09:27:42+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "legitimate_unfamiliar_00028",
+      "scenario": "normal",
+      "cohort": "legitimate_unfamiliar",
+      "observations": 132,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 121
+      },
+      "scored_windows": 41,
+      "coverage": 0.9166666666666666,
+      "status": "assessed",
+      "score": 0.7062726440018319,
+      "flagged": true,
+      "first_scored_at": "2026-06-29T09:01:55+00:00",
+      "last_scored_at": "2026-06-29T09:22:24+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "legitimate_unfamiliar_00029",
+      "scenario": "normal",
+      "cohort": "legitimate_unfamiliar",
+      "observations": 143,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 132
+      },
+      "scored_windows": 44,
+      "coverage": 0.9230769230769231,
+      "status": "assessed",
+      "score": 0.7017975868755458,
+      "flagged": true,
+      "first_scored_at": "2026-06-30T09:02:07+00:00",
+      "last_scored_at": "2026-06-30T09:21:29+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "noisy_gps_00000",
+      "scenario": "normal",
+      "cohort": "noisy_gps",
+      "observations": 141,
+      "quality_counts": {
+        "low_accuracy": 141
+      },
+      "scored_windows": 0,
+      "coverage": 0.0,
+      "status": "unable_to_assess",
+      "score": null,
+      "flagged": null,
+      "first_scored_at": null,
+      "last_scored_at": null,
+      "latest_quality": "low_accuracy"
+    },
+    {
+      "journey_id": "noisy_gps_00001",
+      "scenario": "normal",
+      "cohort": "noisy_gps",
+      "observations": 106,
+      "quality_counts": {
+        "low_accuracy": 106
+      },
+      "scored_windows": 0,
+      "coverage": 0.0,
+      "status": "unable_to_assess",
+      "score": null,
+      "flagged": null,
+      "first_scored_at": null,
+      "last_scored_at": null,
+      "latest_quality": "low_accuracy"
+    },
+    {
+      "journey_id": "noisy_gps_00002",
+      "scenario": "normal",
+      "cohort": "noisy_gps",
+      "observations": 132,
+      "quality_counts": {
+        "low_accuracy": 132
+      },
+      "scored_windows": 0,
+      "coverage": 0.0,
+      "status": "unable_to_assess",
+      "score": null,
+      "flagged": null,
+      "first_scored_at": null,
+      "last_scored_at": null,
+      "latest_quality": "low_accuracy"
+    },
+    {
+      "journey_id": "noisy_gps_00003",
+      "scenario": "normal",
+      "cohort": "noisy_gps",
+      "observations": 107,
+      "quality_counts": {
+        "low_accuracy": 107
+      },
+      "scored_windows": 0,
+      "coverage": 0.0,
+      "status": "unable_to_assess",
+      "score": null,
+      "flagged": null,
+      "first_scored_at": null,
+      "last_scored_at": null,
+      "latest_quality": "low_accuracy"
+    },
+    {
+      "journey_id": "noisy_gps_00004",
+      "scenario": "normal",
+      "cohort": "noisy_gps",
+      "observations": 132,
+      "quality_counts": {
+        "low_accuracy": 132
+      },
+      "scored_windows": 0,
+      "coverage": 0.0,
+      "status": "unable_to_assess",
+      "score": null,
+      "flagged": null,
+      "first_scored_at": null,
+      "last_scored_at": null,
+      "latest_quality": "low_accuracy"
+    },
+    {
+      "journey_id": "noisy_gps_00005",
+      "scenario": "normal",
+      "cohort": "noisy_gps",
+      "observations": 99,
+      "quality_counts": {
+        "low_accuracy": 99
+      },
+      "scored_windows": 0,
+      "coverage": 0.0,
+      "status": "unable_to_assess",
+      "score": null,
+      "flagged": null,
+      "first_scored_at": null,
+      "last_scored_at": null,
+      "latest_quality": "low_accuracy"
+    },
+    {
+      "journey_id": "noisy_gps_00006",
+      "scenario": "normal",
+      "cohort": "noisy_gps",
+      "observations": 122,
+      "quality_counts": {
+        "low_accuracy": 122
+      },
+      "scored_windows": 0,
+      "coverage": 0.0,
+      "status": "unable_to_assess",
+      "score": null,
+      "flagged": null,
+      "first_scored_at": null,
+      "last_scored_at": null,
+      "latest_quality": "low_accuracy"
+    },
+    {
+      "journey_id": "noisy_gps_00007",
+      "scenario": "normal",
+      "cohort": "noisy_gps",
+      "observations": 135,
+      "quality_counts": {
+        "low_accuracy": 135
+      },
+      "scored_windows": 0,
+      "coverage": 0.0,
+      "status": "unable_to_assess",
+      "score": null,
+      "flagged": null,
+      "first_scored_at": null,
+      "last_scored_at": null,
+      "latest_quality": "low_accuracy"
+    },
+    {
+      "journey_id": "noisy_gps_00008",
+      "scenario": "normal",
+      "cohort": "noisy_gps",
+      "observations": 175,
+      "quality_counts": {
+        "low_accuracy": 175
+      },
+      "scored_windows": 0,
+      "coverage": 0.0,
+      "status": "unable_to_assess",
+      "score": null,
+      "flagged": null,
+      "first_scored_at": null,
+      "last_scored_at": null,
+      "latest_quality": "low_accuracy"
+    },
+    {
+      "journey_id": "noisy_gps_00009",
+      "scenario": "normal",
+      "cohort": "noisy_gps",
+      "observations": 98,
+      "quality_counts": {
+        "low_accuracy": 98
+      },
+      "scored_windows": 0,
+      "coverage": 0.0,
+      "status": "unable_to_assess",
+      "score": null,
+      "flagged": null,
+      "first_scored_at": null,
+      "last_scored_at": null,
+      "latest_quality": "low_accuracy"
+    },
+    {
+      "journey_id": "noisy_gps_00010",
+      "scenario": "normal",
+      "cohort": "noisy_gps",
+      "observations": 124,
+      "quality_counts": {
+        "low_accuracy": 124
+      },
+      "scored_windows": 0,
+      "coverage": 0.0,
+      "status": "unable_to_assess",
+      "score": null,
+      "flagged": null,
+      "first_scored_at": null,
+      "last_scored_at": null,
+      "latest_quality": "low_accuracy"
+    },
+    {
+      "journey_id": "noisy_gps_00011",
+      "scenario": "normal",
+      "cohort": "noisy_gps",
+      "observations": 109,
+      "quality_counts": {
+        "low_accuracy": 109
+      },
+      "scored_windows": 0,
+      "coverage": 0.0,
+      "status": "unable_to_assess",
+      "score": null,
+      "flagged": null,
+      "first_scored_at": null,
+      "last_scored_at": null,
+      "latest_quality": "low_accuracy"
+    },
+    {
+      "journey_id": "noisy_gps_00012",
+      "scenario": "normal",
+      "cohort": "noisy_gps",
+      "observations": 122,
+      "quality_counts": {
+        "low_accuracy": 122
+      },
+      "scored_windows": 0,
+      "coverage": 0.0,
+      "status": "unable_to_assess",
+      "score": null,
+      "flagged": null,
+      "first_scored_at": null,
+      "last_scored_at": null,
+      "latest_quality": "low_accuracy"
+    },
+    {
+      "journey_id": "noisy_gps_00013",
+      "scenario": "normal",
+      "cohort": "noisy_gps",
+      "observations": 153,
+      "quality_counts": {
+        "low_accuracy": 153
+      },
+      "scored_windows": 0,
+      "coverage": 0.0,
+      "status": "unable_to_assess",
+      "score": null,
+      "flagged": null,
+      "first_scored_at": null,
+      "last_scored_at": null,
+      "latest_quality": "low_accuracy"
+    },
+    {
+      "journey_id": "noisy_gps_00014",
+      "scenario": "normal",
+      "cohort": "noisy_gps",
+      "observations": 100,
+      "quality_counts": {
+        "low_accuracy": 100
+      },
+      "scored_windows": 0,
+      "coverage": 0.0,
+      "status": "unable_to_assess",
+      "score": null,
+      "flagged": null,
+      "first_scored_at": null,
+      "last_scored_at": null,
+      "latest_quality": "low_accuracy"
+    },
+    {
+      "journey_id": "noisy_gps_00015",
+      "scenario": "normal",
+      "cohort": "noisy_gps",
+      "observations": 123,
+      "quality_counts": {
+        "low_accuracy": 123
+      },
+      "scored_windows": 0,
+      "coverage": 0.0,
+      "status": "unable_to_assess",
+      "score": null,
+      "flagged": null,
+      "first_scored_at": null,
+      "last_scored_at": null,
+      "latest_quality": "low_accuracy"
+    },
+    {
+      "journey_id": "noisy_gps_00016",
+      "scenario": "normal",
+      "cohort": "noisy_gps",
+      "observations": 106,
+      "quality_counts": {
+        "low_accuracy": 106
+      },
+      "scored_windows": 0,
+      "coverage": 0.0,
+      "status": "unable_to_assess",
+      "score": null,
+      "flagged": null,
+      "first_scored_at": null,
+      "last_scored_at": null,
+      "latest_quality": "low_accuracy"
+    },
+    {
+      "journey_id": "noisy_gps_00017",
+      "scenario": "normal",
+      "cohort": "noisy_gps",
+      "observations": 103,
+      "quality_counts": {
+        "low_accuracy": 103
+      },
+      "scored_windows": 0,
+      "coverage": 0.0,
+      "status": "unable_to_assess",
+      "score": null,
+      "flagged": null,
+      "first_scored_at": null,
+      "last_scored_at": null,
+      "latest_quality": "low_accuracy"
+    },
+    {
+      "journey_id": "noisy_gps_00018",
+      "scenario": "normal",
+      "cohort": "noisy_gps",
+      "observations": 129,
+      "quality_counts": {
+        "low_accuracy": 129
+      },
+      "scored_windows": 0,
+      "coverage": 0.0,
+      "status": "unable_to_assess",
+      "score": null,
+      "flagged": null,
+      "first_scored_at": null,
+      "last_scored_at": null,
+      "latest_quality": "low_accuracy"
+    },
+    {
+      "journey_id": "noisy_gps_00019",
+      "scenario": "normal",
+      "cohort": "noisy_gps",
+      "observations": 151,
+      "quality_counts": {
+        "low_accuracy": 151
+      },
+      "scored_windows": 0,
+      "coverage": 0.0,
+      "status": "unable_to_assess",
+      "score": null,
+      "flagged": null,
+      "first_scored_at": null,
+      "last_scored_at": null,
+      "latest_quality": "low_accuracy"
+    },
+    {
+      "journey_id": "noisy_gps_00020",
+      "scenario": "normal",
+      "cohort": "noisy_gps",
+      "observations": 109,
+      "quality_counts": {
+        "low_accuracy": 109
+      },
+      "scored_windows": 0,
+      "coverage": 0.0,
+      "status": "unable_to_assess",
+      "score": null,
+      "flagged": null,
+      "first_scored_at": null,
+      "last_scored_at": null,
+      "latest_quality": "low_accuracy"
+    },
+    {
+      "journey_id": "noisy_gps_00021",
+      "scenario": "normal",
+      "cohort": "noisy_gps",
+      "observations": 90,
+      "quality_counts": {
+        "low_accuracy": 90
+      },
+      "scored_windows": 0,
+      "coverage": 0.0,
+      "status": "unable_to_assess",
+      "score": null,
+      "flagged": null,
+      "first_scored_at": null,
+      "last_scored_at": null,
+      "latest_quality": "low_accuracy"
+    },
+    {
+      "journey_id": "noisy_gps_00022",
+      "scenario": "normal",
+      "cohort": "noisy_gps",
+      "observations": 93,
+      "quality_counts": {
+        "low_accuracy": 93
+      },
+      "scored_windows": 0,
+      "coverage": 0.0,
+      "status": "unable_to_assess",
+      "score": null,
+      "flagged": null,
+      "first_scored_at": null,
+      "last_scored_at": null,
+      "latest_quality": "low_accuracy"
+    },
+    {
+      "journey_id": "noisy_gps_00023",
+      "scenario": "normal",
+      "cohort": "noisy_gps",
+      "observations": 100,
+      "quality_counts": {
+        "low_accuracy": 100
+      },
+      "scored_windows": 0,
+      "coverage": 0.0,
+      "status": "unable_to_assess",
+      "score": null,
+      "flagged": null,
+      "first_scored_at": null,
+      "last_scored_at": null,
+      "latest_quality": "low_accuracy"
+    },
+    {
+      "journey_id": "noisy_gps_00024",
+      "scenario": "normal",
+      "cohort": "noisy_gps",
+      "observations": 111,
+      "quality_counts": {
+        "low_accuracy": 111
+      },
+      "scored_windows": 0,
+      "coverage": 0.0,
+      "status": "unable_to_assess",
+      "score": null,
+      "flagged": null,
+      "first_scored_at": null,
+      "last_scored_at": null,
+      "latest_quality": "low_accuracy"
+    },
+    {
+      "journey_id": "noisy_gps_00025",
+      "scenario": "normal",
+      "cohort": "noisy_gps",
+      "observations": 164,
+      "quality_counts": {
+        "low_accuracy": 164
+      },
+      "scored_windows": 0,
+      "coverage": 0.0,
+      "status": "unable_to_assess",
+      "score": null,
+      "flagged": null,
+      "first_scored_at": null,
+      "last_scored_at": null,
+      "latest_quality": "low_accuracy"
+    },
+    {
+      "journey_id": "noisy_gps_00026",
+      "scenario": "normal",
+      "cohort": "noisy_gps",
+      "observations": 99,
+      "quality_counts": {
+        "low_accuracy": 99
+      },
+      "scored_windows": 0,
+      "coverage": 0.0,
+      "status": "unable_to_assess",
+      "score": null,
+      "flagged": null,
+      "first_scored_at": null,
+      "last_scored_at": null,
+      "latest_quality": "low_accuracy"
+    },
+    {
+      "journey_id": "noisy_gps_00027",
+      "scenario": "normal",
+      "cohort": "noisy_gps",
+      "observations": 150,
+      "quality_counts": {
+        "low_accuracy": 150
+      },
+      "scored_windows": 0,
+      "coverage": 0.0,
+      "status": "unable_to_assess",
+      "score": null,
+      "flagged": null,
+      "first_scored_at": null,
+      "last_scored_at": null,
+      "latest_quality": "low_accuracy"
+    },
+    {
+      "journey_id": "noisy_gps_00028",
+      "scenario": "normal",
+      "cohort": "noisy_gps",
+      "observations": 132,
+      "quality_counts": {
+        "low_accuracy": 132
+      },
+      "scored_windows": 0,
+      "coverage": 0.0,
+      "status": "unable_to_assess",
+      "score": null,
+      "flagged": null,
+      "first_scored_at": null,
+      "last_scored_at": null,
+      "latest_quality": "low_accuracy"
+    },
+    {
+      "journey_id": "noisy_gps_00029",
+      "scenario": "normal",
+      "cohort": "noisy_gps",
+      "observations": 143,
+      "quality_counts": {
+        "low_accuracy": 143
+      },
+      "scored_windows": 0,
+      "coverage": 0.0,
+      "status": "unable_to_assess",
+      "score": null,
+      "flagged": null,
+      "first_scored_at": null,
+      "last_scored_at": null,
+      "latest_quality": "low_accuracy"
+    },
+    {
+      "journey_id": "gps_dropout_00000",
+      "scenario": "normal",
+      "cohort": "gps_dropout",
+      "observations": 94,
+      "quality_counts": {
+        "insufficient_data": 22,
+        "usable": 72
+      },
+      "scored_windows": 24,
+      "coverage": 0.7659574468085106,
+      "status": "assessed",
+      "score": 0.5442227890138184,
+      "flagged": false,
+      "first_scored_at": "2026-06-01T09:00:55+00:00",
+      "last_scored_at": "2026-06-01T09:11:30+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "gps_dropout_00001",
+      "scenario": "normal",
+      "cohort": "gps_dropout",
+      "observations": 71,
+      "quality_counts": {
+        "insufficient_data": 22,
+        "usable": 49
+      },
+      "scored_windows": 17,
+      "coverage": 0.6901408450704225,
+      "status": "assessed",
+      "score": 0.4707926007615809,
+      "flagged": false,
+      "first_scored_at": "2026-06-02T09:00:55+00:00",
+      "last_scored_at": "2026-06-02T09:08:45+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "gps_dropout_00002",
+      "scenario": "normal",
+      "cohort": "gps_dropout",
+      "observations": 88,
+      "quality_counts": {
+        "insufficient_data": 22,
+        "usable": 66
+      },
+      "scored_windows": 22,
+      "coverage": 0.75,
+      "status": "assessed",
+      "score": 0.4903270033570364,
+      "flagged": false,
+      "first_scored_at": "2026-06-03T09:00:55+00:00",
+      "last_scored_at": "2026-06-03T09:10:45+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "gps_dropout_00003",
+      "scenario": "normal",
+      "cohort": "gps_dropout",
+      "observations": 71,
+      "quality_counts": {
+        "insufficient_data": 22,
+        "usable": 49
+      },
+      "scored_windows": 17,
+      "coverage": 0.6901408450704225,
+      "status": "assessed",
+      "score": 0.5544791644534973,
+      "flagged": false,
+      "first_scored_at": "2026-06-04T09:00:55+00:00",
+      "last_scored_at": "2026-06-04T09:08:50+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "gps_dropout_00004",
+      "scenario": "normal",
+      "cohort": "gps_dropout",
+      "observations": 88,
+      "quality_counts": {
+        "insufficient_data": 22,
+        "usable": 66
+      },
+      "scored_windows": 22,
+      "coverage": 0.75,
+      "status": "assessed",
+      "score": 0.4701545965280066,
+      "flagged": false,
+      "first_scored_at": "2026-06-05T09:00:55+00:00",
+      "last_scored_at": "2026-06-05T09:10:45+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "gps_dropout_00005",
+      "scenario": "normal",
+      "cohort": "gps_dropout",
+      "observations": 66,
+      "quality_counts": {
+        "insufficient_data": 22,
+        "usable": 44
+      },
+      "scored_windows": 16,
+      "coverage": 0.6666666666666666,
+      "status": "assessed",
+      "score": 0.5227819723214446,
+      "flagged": false,
+      "first_scored_at": "2026-06-06T09:00:55+00:00",
+      "last_scored_at": "2026-06-06T09:08:10+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "gps_dropout_00006",
+      "scenario": "normal",
+      "cohort": "gps_dropout",
+      "observations": 81,
+      "quality_counts": {
+        "insufficient_data": 22,
+        "usable": 59
+      },
+      "scored_windows": 20,
+      "coverage": 0.7283950617283951,
+      "status": "assessed",
+      "score": 0.4820002583222835,
+      "flagged": false,
+      "first_scored_at": "2026-06-07T09:00:55+00:00",
+      "last_scored_at": "2026-06-07T09:09:55+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "gps_dropout_00007",
+      "scenario": "normal",
+      "cohort": "gps_dropout",
+      "observations": 90,
+      "quality_counts": {
+        "insufficient_data": 22,
+        "usable": 68
+      },
+      "scored_windows": 24,
+      "coverage": 0.7555555555555555,
+      "status": "assessed",
+      "score": 0.5073674096862585,
+      "flagged": false,
+      "first_scored_at": "2026-06-08T09:00:55+00:00",
+      "last_scored_at": "2026-06-08T09:11:10+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "gps_dropout_00008",
+      "scenario": "normal",
+      "cohort": "gps_dropout",
+      "observations": 117,
+      "quality_counts": {
+        "insufficient_data": 22,
+        "usable": 95
+      },
+      "scored_windows": 32,
+      "coverage": 0.811965811965812,
+      "status": "assessed",
+      "score": 0.6068909270464736,
+      "flagged": false,
+      "first_scored_at": "2026-06-09T09:00:55+00:00",
+      "last_scored_at": "2026-06-09T09:14:20+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "gps_dropout_00009",
+      "scenario": "normal",
+      "cohort": "gps_dropout",
+      "observations": 65,
+      "quality_counts": {
+        "insufficient_data": 22,
+        "usable": 43
+      },
+      "scored_windows": 15,
+      "coverage": 0.6615384615384615,
+      "status": "assessed",
+      "score": 0.47609388166979616,
+      "flagged": false,
+      "first_scored_at": "2026-06-10T09:00:55+00:00",
+      "last_scored_at": "2026-06-10T09:08:05+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "gps_dropout_00010",
+      "scenario": "normal",
+      "cohort": "gps_dropout",
+      "observations": 83,
+      "quality_counts": {
+        "insufficient_data": 22,
+        "usable": 61
+      },
+      "scored_windows": 21,
+      "coverage": 0.7349397590361446,
+      "status": "assessed",
+      "score": 0.5006305908289316,
+      "flagged": false,
+      "first_scored_at": "2026-06-11T09:00:55+00:00",
+      "last_scored_at": "2026-06-11T09:10:15+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "gps_dropout_00011",
+      "scenario": "normal",
+      "cohort": "gps_dropout",
+      "observations": 73,
+      "quality_counts": {
+        "insufficient_data": 22,
+        "usable": 51
+      },
+      "scored_windows": 18,
+      "coverage": 0.6986301369863014,
+      "status": "assessed",
+      "score": 0.47194785819110474,
+      "flagged": false,
+      "first_scored_at": "2026-06-12T09:00:55+00:00",
+      "last_scored_at": "2026-06-12T09:08:55+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "gps_dropout_00012",
+      "scenario": "normal",
+      "cohort": "gps_dropout",
+      "observations": 81,
+      "quality_counts": {
+        "insufficient_data": 22,
+        "usable": 59
+      },
+      "scored_windows": 20,
+      "coverage": 0.7283950617283951,
+      "status": "assessed",
+      "score": 0.508139844803049,
+      "flagged": false,
+      "first_scored_at": "2026-06-13T09:00:55+00:00",
+      "last_scored_at": "2026-06-13T09:09:55+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "gps_dropout_00013",
+      "scenario": "normal",
+      "cohort": "gps_dropout",
+      "observations": 102,
+      "quality_counts": {
+        "insufficient_data": 22,
+        "usable": 80
+      },
+      "scored_windows": 28,
+      "coverage": 0.7843137254901961,
+      "status": "assessed",
+      "score": 0.642771917340823,
+      "flagged": true,
+      "first_scored_at": "2026-06-14T09:00:55+00:00",
+      "last_scored_at": "2026-06-14T09:12:40+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "gps_dropout_00014",
+      "scenario": "normal",
+      "cohort": "gps_dropout",
+      "observations": 67,
+      "quality_counts": {
+        "insufficient_data": 22,
+        "usable": 45
+      },
+      "scored_windows": 16,
+      "coverage": 0.6716417910447762,
+      "status": "assessed",
+      "score": 0.5719334269405351,
+      "flagged": false,
+      "first_scored_at": "2026-06-15T09:00:55+00:00",
+      "last_scored_at": "2026-06-15T09:08:10+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "gps_dropout_00015",
+      "scenario": "normal",
+      "cohort": "gps_dropout",
+      "observations": 82,
+      "quality_counts": {
+        "insufficient_data": 22,
+        "usable": 60
+      },
+      "scored_windows": 20,
+      "coverage": 0.7317073170731707,
+      "status": "assessed",
+      "score": 0.4650471812969677,
+      "flagged": false,
+      "first_scored_at": "2026-06-16T09:00:55+00:00",
+      "last_scored_at": "2026-06-16T09:10:00+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "gps_dropout_00016",
+      "scenario": "normal",
+      "cohort": "gps_dropout",
+      "observations": 71,
+      "quality_counts": {
+        "insufficient_data": 22,
+        "usable": 49
+      },
+      "scored_windows": 17,
+      "coverage": 0.6901408450704225,
+      "status": "assessed",
+      "score": 0.4835039127949435,
+      "flagged": false,
+      "first_scored_at": "2026-06-17T09:00:55+00:00",
+      "last_scored_at": "2026-06-17T09:08:45+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "gps_dropout_00017",
+      "scenario": "normal",
+      "cohort": "gps_dropout",
+      "observations": 69,
+      "quality_counts": {
+        "insufficient_data": 22,
+        "usable": 47
+      },
+      "scored_windows": 16,
+      "coverage": 0.6811594202898551,
+      "status": "assessed",
+      "score": 0.5074075555560645,
+      "flagged": false,
+      "first_scored_at": "2026-06-18T09:00:55+00:00",
+      "last_scored_at": "2026-06-18T09:08:20+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "gps_dropout_00018",
+      "scenario": "normal",
+      "cohort": "gps_dropout",
+      "observations": 86,
+      "quality_counts": {
+        "insufficient_data": 22,
+        "usable": 64
+      },
+      "scored_windows": 22,
+      "coverage": 0.7441860465116279,
+      "status": "assessed",
+      "score": 0.4776590134901467,
+      "flagged": false,
+      "first_scored_at": "2026-06-19T09:00:55+00:00",
+      "last_scored_at": "2026-06-19T09:10:35+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "gps_dropout_00019",
+      "scenario": "normal",
+      "cohort": "gps_dropout",
+      "observations": 101,
+      "quality_counts": {
+        "insufficient_data": 22,
+        "usable": 79
+      },
+      "scored_windows": 27,
+      "coverage": 0.7821782178217822,
+      "status": "assessed",
+      "score": 0.657762949400698,
+      "flagged": true,
+      "first_scored_at": "2026-06-20T09:00:55+00:00",
+      "last_scored_at": "2026-06-20T09:12:30+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "gps_dropout_00020",
+      "scenario": "normal",
+      "cohort": "gps_dropout",
+      "observations": 73,
+      "quality_counts": {
+        "insufficient_data": 22,
+        "usable": 51
+      },
+      "scored_windows": 18,
+      "coverage": 0.6986301369863014,
+      "status": "assessed",
+      "score": 0.5207256925246991,
+      "flagged": false,
+      "first_scored_at": "2026-06-21T09:00:55+00:00",
+      "last_scored_at": "2026-06-21T09:08:55+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "gps_dropout_00021",
+      "scenario": "normal",
+      "cohort": "gps_dropout",
+      "observations": 60,
+      "quality_counts": {
+        "insufficient_data": 22,
+        "usable": 38
+      },
+      "scored_windows": 14,
+      "coverage": 0.6333333333333333,
+      "status": "assessed",
+      "score": 0.5603064451397529,
+      "flagged": false,
+      "first_scored_at": "2026-06-22T09:00:55+00:00",
+      "last_scored_at": "2026-06-22T09:07:25+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "gps_dropout_00022",
+      "scenario": "normal",
+      "cohort": "gps_dropout",
+      "observations": 62,
+      "quality_counts": {
+        "insufficient_data": 22,
+        "usable": 40
+      },
+      "scored_windows": 14,
+      "coverage": 0.6451612903225806,
+      "status": "assessed",
+      "score": 0.5888879815647368,
+      "flagged": false,
+      "first_scored_at": "2026-06-23T09:00:55+00:00",
+      "last_scored_at": "2026-06-23T09:07:35+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "gps_dropout_00023",
+      "scenario": "normal",
+      "cohort": "gps_dropout",
+      "observations": 67,
+      "quality_counts": {
+        "insufficient_data": 22,
+        "usable": 45
+      },
+      "scored_windows": 16,
+      "coverage": 0.6716417910447762,
+      "status": "assessed",
+      "score": 0.49136194694632884,
+      "flagged": false,
+      "first_scored_at": "2026-06-24T09:00:55+00:00",
+      "last_scored_at": "2026-06-24T09:08:10+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "gps_dropout_00024",
+      "scenario": "normal",
+      "cohort": "gps_dropout",
+      "observations": 74,
+      "quality_counts": {
+        "insufficient_data": 22,
+        "usable": 52
+      },
+      "scored_windows": 18,
+      "coverage": 0.7027027027027027,
+      "status": "assessed",
+      "score": 0.5556680688587855,
+      "flagged": false,
+      "first_scored_at": "2026-06-25T09:00:55+00:00",
+      "last_scored_at": "2026-06-25T09:09:05+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "gps_dropout_00025",
+      "scenario": "normal",
+      "cohort": "gps_dropout",
+      "observations": 109,
+      "quality_counts": {
+        "insufficient_data": 22,
+        "usable": 87
+      },
+      "scored_windows": 30,
+      "coverage": 0.7981651376146789,
+      "status": "assessed",
+      "score": 0.6051783990366058,
+      "flagged": false,
+      "first_scored_at": "2026-06-26T09:00:55+00:00",
+      "last_scored_at": "2026-06-26T09:13:30+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "gps_dropout_00026",
+      "scenario": "normal",
+      "cohort": "gps_dropout",
+      "observations": 66,
+      "quality_counts": {
+        "insufficient_data": 22,
+        "usable": 44
+      },
+      "scored_windows": 16,
+      "coverage": 0.6666666666666666,
+      "status": "assessed",
+      "score": 0.49688275633207313,
+      "flagged": false,
+      "first_scored_at": "2026-06-27T09:00:55+00:00",
+      "last_scored_at": "2026-06-27T09:08:10+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "gps_dropout_00027",
+      "scenario": "normal",
+      "cohort": "gps_dropout",
+      "observations": 100,
+      "quality_counts": {
+        "insufficient_data": 22,
+        "usable": 78
+      },
+      "scored_windows": 26,
+      "coverage": 0.78,
+      "status": "assessed",
+      "score": 0.5603286203450426,
+      "flagged": false,
+      "first_scored_at": "2026-06-28T09:00:55+00:00",
+      "last_scored_at": "2026-06-28T09:12:15+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "gps_dropout_00028",
+      "scenario": "normal",
+      "cohort": "gps_dropout",
+      "observations": 88,
+      "quality_counts": {
+        "insufficient_data": 22,
+        "usable": 66
+      },
+      "scored_windows": 22,
+      "coverage": 0.75,
+      "status": "assessed",
+      "score": 0.5393702088226682,
+      "flagged": false,
+      "first_scored_at": "2026-06-29T09:00:55+00:00",
+      "last_scored_at": "2026-06-29T09:10:45+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "gps_dropout_00029",
+      "scenario": "normal",
+      "cohort": "gps_dropout",
+      "observations": 95,
+      "quality_counts": {
+        "insufficient_data": 22,
+        "usable": 73
+      },
+      "scored_windows": 25,
+      "coverage": 0.7684210526315789,
+      "status": "assessed",
+      "score": 0.5196574578930948,
+      "flagged": false,
+      "first_scored_at": "2026-06-30T09:00:55+00:00",
+      "last_scored_at": "2026-06-30T09:11:50+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "familiar_route_repetition_00000",
+      "scenario": "wandering",
+      "cohort": "familiar_route_repetition",
+      "observations": 384,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 373
+      },
+      "scored_windows": 125,
+      "coverage": 0.9713541666666666,
+      "status": "assessed",
+      "score": 0.5707765123696635,
+      "flagged": false,
+      "first_scored_at": "2026-06-01T09:00:55+00:00",
+      "last_scored_at": "2026-06-01T09:31:55+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "familiar_route_repetition_00001",
+      "scenario": "wandering",
+      "cohort": "familiar_route_repetition",
+      "observations": 304,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 293
+      },
+      "scored_windows": 98,
+      "coverage": 0.9638157894736842,
+      "status": "assessed",
+      "score": 0.5752193263507434,
+      "flagged": false,
+      "first_scored_at": "2026-06-02T09:00:55+00:00",
+      "last_scored_at": "2026-06-02T09:25:10+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "familiar_route_repetition_00002",
+      "scenario": "wandering",
+      "cohort": "familiar_route_repetition",
+      "observations": 365,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 354
+      },
+      "scored_windows": 118,
+      "coverage": 0.9698630136986301,
+      "status": "assessed",
+      "score": 0.5709835637512445,
+      "flagged": false,
+      "first_scored_at": "2026-06-03T09:00:55+00:00",
+      "last_scored_at": "2026-06-03T09:30:10+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "familiar_route_repetition_00003",
+      "scenario": "wandering",
+      "cohort": "familiar_route_repetition",
+      "observations": 349,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 338
+      },
+      "scored_windows": 113,
+      "coverage": 0.9684813753581661,
+      "status": "assessed",
+      "score": 0.5804043381301912,
+      "flagged": false,
+      "first_scored_at": "2026-06-04T09:00:55+00:00",
+      "last_scored_at": "2026-06-04T09:28:55+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "familiar_route_repetition_00004",
+      "scenario": "wandering",
+      "cohort": "familiar_route_repetition",
+      "observations": 453,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 442
+      },
+      "scored_windows": 148,
+      "coverage": 0.9757174392935982,
+      "status": "assessed",
+      "score": 0.6403590477649942,
+      "flagged": true,
+      "first_scored_at": "2026-06-05T09:00:55+00:00",
+      "last_scored_at": "2026-06-05T09:37:40+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "familiar_route_repetition_00005",
+      "scenario": "wandering",
+      "cohort": "familiar_route_repetition",
+      "observations": 364,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 353
+      },
+      "scored_windows": 118,
+      "coverage": 0.9697802197802198,
+      "status": "assessed",
+      "score": 0.5701294979360899,
+      "flagged": false,
+      "first_scored_at": "2026-06-06T09:00:55+00:00",
+      "last_scored_at": "2026-06-06T09:30:10+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "familiar_route_repetition_00006",
+      "scenario": "wandering",
+      "cohort": "familiar_route_repetition",
+      "observations": 400,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 389
+      },
+      "scored_windows": 130,
+      "coverage": 0.9725,
+      "status": "assessed",
+      "score": 0.6415062697102293,
+      "flagged": true,
+      "first_scored_at": "2026-06-07T09:00:55+00:00",
+      "last_scored_at": "2026-06-07T09:33:10+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "familiar_route_repetition_00007",
+      "scenario": "wandering",
+      "cohort": "familiar_route_repetition",
+      "observations": 349,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 338
+      },
+      "scored_windows": 113,
+      "coverage": 0.9684813753581661,
+      "status": "assessed",
+      "score": 0.5908172252652076,
+      "flagged": false,
+      "first_scored_at": "2026-06-08T09:00:55+00:00",
+      "last_scored_at": "2026-06-08T09:28:55+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "familiar_route_repetition_00008",
+      "scenario": "wandering",
+      "cohort": "familiar_route_repetition",
+      "observations": 429,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 418
+      },
+      "scored_windows": 140,
+      "coverage": 0.9743589743589743,
+      "status": "assessed",
+      "score": 0.6068909270464736,
+      "flagged": false,
+      "first_scored_at": "2026-06-09T09:00:55+00:00",
+      "last_scored_at": "2026-06-09T09:35:40+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "familiar_route_repetition_00009",
+      "scenario": "wandering",
+      "cohort": "familiar_route_repetition",
+      "observations": 305,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 294
+      },
+      "scored_windows": 98,
+      "coverage": 0.9639344262295082,
+      "status": "assessed",
+      "score": 0.645164991885854,
+      "flagged": true,
+      "first_scored_at": "2026-06-10T09:00:55+00:00",
+      "last_scored_at": "2026-06-10T09:25:10+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "familiar_route_repetition_00010",
+      "scenario": "wandering",
+      "cohort": "familiar_route_repetition",
+      "observations": 396,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 385
+      },
+      "scored_windows": 129,
+      "coverage": 0.9722222222222222,
+      "status": "assessed",
+      "score": 0.5419413463917608,
+      "flagged": false,
+      "first_scored_at": "2026-06-11T09:00:55+00:00",
+      "last_scored_at": "2026-06-11T09:32:55+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "familiar_route_repetition_00011",
+      "scenario": "wandering",
+      "cohort": "familiar_route_repetition",
+      "observations": 361,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 350
+      },
+      "scored_windows": 117,
+      "coverage": 0.9695290858725761,
+      "status": "assessed",
+      "score": 0.5935508649030232,
+      "flagged": false,
+      "first_scored_at": "2026-06-12T09:00:55+00:00",
+      "last_scored_at": "2026-06-12T09:29:55+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "familiar_route_repetition_00012",
+      "scenario": "wandering",
+      "cohort": "familiar_route_repetition",
+      "observations": 401,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 390
+      },
+      "scored_windows": 130,
+      "coverage": 0.972568578553616,
+      "status": "assessed",
+      "score": 0.5368387753785513,
+      "flagged": false,
+      "first_scored_at": "2026-06-13T09:00:55+00:00",
+      "last_scored_at": "2026-06-13T09:33:10+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "familiar_route_repetition_00013",
+      "scenario": "wandering",
+      "cohort": "familiar_route_repetition",
+      "observations": 483,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 472
+      },
+      "scored_windows": 158,
+      "coverage": 0.9772256728778468,
+      "status": "assessed",
+      "score": 0.642771917340823,
+      "flagged": true,
+      "first_scored_at": "2026-06-14T09:00:55+00:00",
+      "last_scored_at": "2026-06-14T09:40:10+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "familiar_route_repetition_00014",
+      "scenario": "wandering",
+      "cohort": "familiar_route_repetition",
+      "observations": 389,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 378
+      },
+      "scored_windows": 126,
+      "coverage": 0.9717223650385605,
+      "status": "assessed",
+      "score": 0.5719334269405351,
+      "flagged": false,
+      "first_scored_at": "2026-06-15T09:00:55+00:00",
+      "last_scored_at": "2026-06-15T09:32:10+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "familiar_route_repetition_00015",
+      "scenario": "wandering",
+      "cohort": "familiar_route_repetition",
+      "observations": 389,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 378
+      },
+      "scored_windows": 126,
+      "coverage": 0.9717223650385605,
+      "status": "assessed",
+      "score": 0.5996628935850936,
+      "flagged": false,
+      "first_scored_at": "2026-06-16T09:00:55+00:00",
+      "last_scored_at": "2026-06-16T09:32:10+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "familiar_route_repetition_00016",
+      "scenario": "wandering",
+      "cohort": "familiar_route_repetition",
+      "observations": 358,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 347
+      },
+      "scored_windows": 116,
+      "coverage": 0.9692737430167597,
+      "status": "assessed",
+      "score": 0.576821515272201,
+      "flagged": false,
+      "first_scored_at": "2026-06-17T09:00:55+00:00",
+      "last_scored_at": "2026-06-17T09:29:40+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "familiar_route_repetition_00017",
+      "scenario": "wandering",
+      "cohort": "familiar_route_repetition",
+      "observations": 427,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 416
+      },
+      "scored_windows": 139,
+      "coverage": 0.9742388758782201,
+      "status": "assessed",
+      "score": 0.5890605749350815,
+      "flagged": false,
+      "first_scored_at": "2026-06-18T09:00:55+00:00",
+      "last_scored_at": "2026-06-18T09:35:25+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "familiar_route_repetition_00018",
+      "scenario": "wandering",
+      "cohort": "familiar_route_repetition",
+      "observations": 407,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 396
+      },
+      "scored_windows": 132,
+      "coverage": 0.972972972972973,
+      "status": "assessed",
+      "score": 0.5931046713733253,
+      "flagged": false,
+      "first_scored_at": "2026-06-19T09:00:55+00:00",
+      "last_scored_at": "2026-06-19T09:33:40+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "familiar_route_repetition_00019",
+      "scenario": "wandering",
+      "cohort": "familiar_route_repetition",
+      "observations": 343,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 332
+      },
+      "scored_windows": 111,
+      "coverage": 0.967930029154519,
+      "status": "assessed",
+      "score": 0.6201666222688208,
+      "flagged": false,
+      "first_scored_at": "2026-06-20T09:00:55+00:00",
+      "last_scored_at": "2026-06-20T09:28:25+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "familiar_route_repetition_00020",
+      "scenario": "wandering",
+      "cohort": "familiar_route_repetition",
+      "observations": 346,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 335
+      },
+      "scored_windows": 112,
+      "coverage": 0.9682080924855492,
+      "status": "assessed",
+      "score": 0.6305353694288881,
+      "flagged": true,
+      "first_scored_at": "2026-06-21T09:00:55+00:00",
+      "last_scored_at": "2026-06-21T09:28:40+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "familiar_route_repetition_00021",
+      "scenario": "wandering",
+      "cohort": "familiar_route_repetition",
+      "observations": 366,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 355
+      },
+      "scored_windows": 119,
+      "coverage": 0.9699453551912568,
+      "status": "assessed",
+      "score": 0.5603064451397529,
+      "flagged": false,
+      "first_scored_at": "2026-06-22T09:00:55+00:00",
+      "last_scored_at": "2026-06-22T09:30:25+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "familiar_route_repetition_00022",
+      "scenario": "wandering",
+      "cohort": "familiar_route_repetition",
+      "observations": 400,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 389
+      },
+      "scored_windows": 130,
+      "coverage": 0.9725,
+      "status": "assessed",
+      "score": 0.599853434816212,
+      "flagged": false,
+      "first_scored_at": "2026-06-23T09:00:55+00:00",
+      "last_scored_at": "2026-06-23T09:33:10+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "familiar_route_repetition_00023",
+      "scenario": "wandering",
+      "cohort": "familiar_route_repetition",
+      "observations": 406,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 395
+      },
+      "scored_windows": 132,
+      "coverage": 0.9729064039408867,
+      "status": "assessed",
+      "score": 0.607694981075722,
+      "flagged": false,
+      "first_scored_at": "2026-06-24T09:00:55+00:00",
+      "last_scored_at": "2026-06-24T09:33:40+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "familiar_route_repetition_00024",
+      "scenario": "wandering",
+      "cohort": "familiar_route_repetition",
+      "observations": 386,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 375
+      },
+      "scored_windows": 125,
+      "coverage": 0.9715025906735751,
+      "status": "assessed",
+      "score": 0.5633644659086815,
+      "flagged": false,
+      "first_scored_at": "2026-06-25T09:00:55+00:00",
+      "last_scored_at": "2026-06-25T09:31:55+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "familiar_route_repetition_00025",
+      "scenario": "wandering",
+      "cohort": "familiar_route_repetition",
+      "observations": 369,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 358
+      },
+      "scored_windows": 120,
+      "coverage": 0.9701897018970189,
+      "status": "assessed",
+      "score": 0.5988805399033845,
+      "flagged": false,
+      "first_scored_at": "2026-06-26T09:00:55+00:00",
+      "last_scored_at": "2026-06-26T09:30:40+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "familiar_route_repetition_00026",
+      "scenario": "wandering",
+      "cohort": "familiar_route_repetition",
+      "observations": 346,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 335
+      },
+      "scored_windows": 112,
+      "coverage": 0.9682080924855492,
+      "status": "assessed",
+      "score": 0.6264789067664561,
+      "flagged": true,
+      "first_scored_at": "2026-06-27T09:00:55+00:00",
+      "last_scored_at": "2026-06-27T09:28:40+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "familiar_route_repetition_00027",
+      "scenario": "wandering",
+      "cohort": "familiar_route_repetition",
+      "observations": 394,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 383
+      },
+      "scored_windows": 128,
+      "coverage": 0.9720812182741116,
+      "status": "assessed",
+      "score": 0.6031634730729134,
+      "flagged": false,
+      "first_scored_at": "2026-06-28T09:00:55+00:00",
+      "last_scored_at": "2026-06-28T09:32:40+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "familiar_route_repetition_00028",
+      "scenario": "wandering",
+      "cohort": "familiar_route_repetition",
+      "observations": 393,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 382
+      },
+      "scored_windows": 128,
+      "coverage": 0.9720101781170484,
+      "status": "assessed",
+      "score": 0.6268447193232296,
+      "flagged": true,
+      "first_scored_at": "2026-06-29T09:00:55+00:00",
+      "last_scored_at": "2026-06-29T09:32:40+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "familiar_route_repetition_00029",
+      "scenario": "wandering",
+      "cohort": "familiar_route_repetition",
+      "observations": 373,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 362
+      },
+      "scored_windows": 121,
+      "coverage": 0.9705093833780161,
+      "status": "assessed",
+      "score": 0.5494712948656515,
+      "flagged": false,
+      "first_scored_at": "2026-06-30T09:00:55+00:00",
+      "last_scored_at": "2026-06-30T09:30:55+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "deviation_control_00000",
+      "scenario": "deviation",
+      "cohort": "deviation_control",
+      "observations": 120,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 109
+      },
+      "scored_windows": 37,
+      "coverage": 0.9083333333333333,
+      "status": "assessed",
+      "score": 0.6828688049728536,
+      "flagged": true,
+      "first_scored_at": "2026-06-01T09:00:55+00:00",
+      "last_scored_at": "2026-06-01T09:09:55+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "deviation_control_00001",
+      "scenario": "deviation",
+      "cohort": "deviation_control",
+      "observations": 145,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 134
+      },
+      "scored_windows": 45,
+      "coverage": 0.9241379310344827,
+      "status": "assessed",
+      "score": 0.657688979250558,
+      "flagged": true,
+      "first_scored_at": "2026-06-02T09:00:55+00:00",
+      "last_scored_at": "2026-06-02T09:11:55+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "deviation_control_00002",
+      "scenario": "deviation",
+      "cohort": "deviation_control",
+      "observations": 163,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 152
+      },
+      "scored_windows": 51,
+      "coverage": 0.9325153374233128,
+      "status": "assessed",
+      "score": 0.7041712787303139,
+      "flagged": true,
+      "first_scored_at": "2026-06-03T09:00:55+00:00",
+      "last_scored_at": "2026-06-03T09:13:25+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "deviation_control_00003",
+      "scenario": "deviation",
+      "cohort": "deviation_control",
+      "observations": 126,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 115
+      },
+      "scored_windows": 39,
+      "coverage": 0.9126984126984127,
+      "status": "assessed",
+      "score": 0.6876470881403941,
+      "flagged": true,
+      "first_scored_at": "2026-06-04T09:00:55+00:00",
+      "last_scored_at": "2026-06-04T09:10:25+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "deviation_control_00004",
+      "scenario": "deviation",
+      "cohort": "deviation_control",
+      "observations": 118,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 107
+      },
+      "scored_windows": 36,
+      "coverage": 0.9067796610169492,
+      "status": "assessed",
+      "score": 0.679048912637156,
+      "flagged": true,
+      "first_scored_at": "2026-06-05T09:00:55+00:00",
+      "last_scored_at": "2026-06-05T09:09:40+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "deviation_control_00005",
+      "scenario": "deviation",
+      "cohort": "deviation_control",
+      "observations": 122,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 111
+      },
+      "scored_windows": 37,
+      "coverage": 0.9098360655737705,
+      "status": "assessed",
+      "score": 0.7115893228542297,
+      "flagged": true,
+      "first_scored_at": "2026-06-06T09:00:55+00:00",
+      "last_scored_at": "2026-06-06T09:09:55+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "deviation_control_00006",
+      "scenario": "deviation",
+      "cohort": "deviation_control",
+      "observations": 155,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 144
+      },
+      "scored_windows": 48,
+      "coverage": 0.9290322580645162,
+      "status": "assessed",
+      "score": 0.683450476061517,
+      "flagged": true,
+      "first_scored_at": "2026-06-07T09:00:55+00:00",
+      "last_scored_at": "2026-06-07T09:12:40+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "deviation_control_00007",
+      "scenario": "deviation",
+      "cohort": "deviation_control",
+      "observations": 136,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 125
+      },
+      "scored_windows": 42,
+      "coverage": 0.9191176470588235,
+      "status": "assessed",
+      "score": 0.6615319012229218,
+      "flagged": true,
+      "first_scored_at": "2026-06-08T09:00:55+00:00",
+      "last_scored_at": "2026-06-08T09:11:10+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "deviation_control_00008",
+      "scenario": "deviation",
+      "cohort": "deviation_control",
+      "observations": 128,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 117
+      },
+      "scored_windows": 39,
+      "coverage": 0.9140625,
+      "status": "assessed",
+      "score": 0.6929865162652501,
+      "flagged": true,
+      "first_scored_at": "2026-06-09T09:00:55+00:00",
+      "last_scored_at": "2026-06-09T09:10:25+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "deviation_control_00009",
+      "scenario": "deviation",
+      "cohort": "deviation_control",
+      "observations": 245,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 234
+      },
+      "scored_windows": 78,
+      "coverage": 0.9551020408163265,
+      "status": "assessed",
+      "score": 0.723446286259437,
+      "flagged": true,
+      "first_scored_at": "2026-06-10T09:00:55+00:00",
+      "last_scored_at": "2026-06-10T09:20:10+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "deviation_control_00010",
+      "scenario": "deviation",
+      "cohort": "deviation_control",
+      "observations": 175,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 164
+      },
+      "scored_windows": 55,
+      "coverage": 0.9371428571428572,
+      "status": "assessed",
+      "score": 0.6822005543663686,
+      "flagged": true,
+      "first_scored_at": "2026-06-11T09:00:55+00:00",
+      "last_scored_at": "2026-06-11T09:14:25+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "deviation_control_00011",
+      "scenario": "deviation",
+      "cohort": "deviation_control",
+      "observations": 167,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 156
+      },
+      "scored_windows": 52,
+      "coverage": 0.9341317365269461,
+      "status": "assessed",
+      "score": 0.6957366693712829,
+      "flagged": true,
+      "first_scored_at": "2026-06-12T09:00:55+00:00",
+      "last_scored_at": "2026-06-12T09:13:40+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "deviation_control_00012",
+      "scenario": "deviation",
+      "cohort": "deviation_control",
+      "observations": 122,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 111
+      },
+      "scored_windows": 37,
+      "coverage": 0.9098360655737705,
+      "status": "assessed",
+      "score": 0.6724474053739713,
+      "flagged": true,
+      "first_scored_at": "2026-06-13T09:00:55+00:00",
+      "last_scored_at": "2026-06-13T09:09:55+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "deviation_control_00013",
+      "scenario": "deviation",
+      "cohort": "deviation_control",
+      "observations": 177,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 166
+      },
+      "scored_windows": 56,
+      "coverage": 0.9378531073446328,
+      "status": "assessed",
+      "score": 0.6866425590591463,
+      "flagged": true,
+      "first_scored_at": "2026-06-14T09:00:55+00:00",
+      "last_scored_at": "2026-06-14T09:14:40+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "deviation_control_00014",
+      "scenario": "deviation",
+      "cohort": "deviation_control",
+      "observations": 133,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 122
+      },
+      "scored_windows": 41,
+      "coverage": 0.9172932330827067,
+      "status": "assessed",
+      "score": 0.6949590194703642,
+      "flagged": true,
+      "first_scored_at": "2026-06-15T09:00:55+00:00",
+      "last_scored_at": "2026-06-15T09:10:55+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "deviation_control_00015",
+      "scenario": "deviation",
+      "cohort": "deviation_control",
+      "observations": 133,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 122
+      },
+      "scored_windows": 41,
+      "coverage": 0.9172932330827067,
+      "status": "assessed",
+      "score": 0.6668490272977309,
+      "flagged": true,
+      "first_scored_at": "2026-06-16T09:00:55+00:00",
+      "last_scored_at": "2026-06-16T09:10:55+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "deviation_control_00016",
+      "scenario": "deviation",
+      "cohort": "deviation_control",
+      "observations": 141,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 130
+      },
+      "scored_windows": 44,
+      "coverage": 0.9219858156028369,
+      "status": "assessed",
+      "score": 0.6912820665421013,
+      "flagged": true,
+      "first_scored_at": "2026-06-17T09:00:55+00:00",
+      "last_scored_at": "2026-06-17T09:11:40+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "deviation_control_00017",
+      "scenario": "deviation",
+      "cohort": "deviation_control",
+      "observations": 194,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 183
+      },
+      "scored_windows": 61,
+      "coverage": 0.9432989690721649,
+      "status": "assessed",
+      "score": 0.6796661076855967,
+      "flagged": true,
+      "first_scored_at": "2026-06-18T09:00:55+00:00",
+      "last_scored_at": "2026-06-18T09:15:55+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "deviation_control_00018",
+      "scenario": "deviation",
+      "cohort": "deviation_control",
+      "observations": 148,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 137
+      },
+      "scored_windows": 46,
+      "coverage": 0.9256756756756757,
+      "status": "assessed",
+      "score": 0.6573069686542166,
+      "flagged": true,
+      "first_scored_at": "2026-06-19T09:00:55+00:00",
+      "last_scored_at": "2026-06-19T09:12:10+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "deviation_control_00019",
+      "scenario": "deviation",
+      "cohort": "deviation_control",
+      "observations": 162,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 151
+      },
+      "scored_windows": 51,
+      "coverage": 0.9320987654320988,
+      "status": "assessed",
+      "score": 0.6832369613628686,
+      "flagged": true,
+      "first_scored_at": "2026-06-20T09:00:55+00:00",
+      "last_scored_at": "2026-06-20T09:13:25+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "deviation_control_00020",
+      "scenario": "deviation",
+      "cohort": "deviation_control",
+      "observations": 222,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 211
+      },
+      "scored_windows": 71,
+      "coverage": 0.9504504504504504,
+      "status": "assessed",
+      "score": 0.6797611825081762,
+      "flagged": true,
+      "first_scored_at": "2026-06-21T09:00:55+00:00",
+      "last_scored_at": "2026-06-21T09:18:25+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "deviation_control_00021",
+      "scenario": "deviation",
+      "cohort": "deviation_control",
+      "observations": 241,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 230
+      },
+      "scored_windows": 77,
+      "coverage": 0.9543568464730291,
+      "status": "assessed",
+      "score": 0.6899100114974824,
+      "flagged": true,
+      "first_scored_at": "2026-06-22T09:00:55+00:00",
+      "last_scored_at": "2026-06-22T09:19:55+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "deviation_control_00022",
+      "scenario": "deviation",
+      "cohort": "deviation_control",
+      "observations": 120,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 109
+      },
+      "scored_windows": 37,
+      "coverage": 0.9083333333333333,
+      "status": "assessed",
+      "score": 0.7068357709414353,
+      "flagged": true,
+      "first_scored_at": "2026-06-23T09:00:55+00:00",
+      "last_scored_at": "2026-06-23T09:09:55+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "deviation_control_00023",
+      "scenario": "deviation",
+      "cohort": "deviation_control",
+      "observations": 219,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 208
+      },
+      "scored_windows": 70,
+      "coverage": 0.9497716894977168,
+      "status": "assessed",
+      "score": 0.7065272545268397,
+      "flagged": true,
+      "first_scored_at": "2026-06-24T09:00:55+00:00",
+      "last_scored_at": "2026-06-24T09:18:10+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "deviation_control_00024",
+      "scenario": "deviation",
+      "cohort": "deviation_control",
+      "observations": 150,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 139
+      },
+      "scored_windows": 47,
+      "coverage": 0.9266666666666666,
+      "status": "assessed",
+      "score": 0.6928118682714456,
+      "flagged": true,
+      "first_scored_at": "2026-06-25T09:00:55+00:00",
+      "last_scored_at": "2026-06-25T09:12:25+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "deviation_control_00025",
+      "scenario": "deviation",
+      "cohort": "deviation_control",
+      "observations": 125,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 114
+      },
+      "scored_windows": 38,
+      "coverage": 0.912,
+      "status": "assessed",
+      "score": 0.6754475908312558,
+      "flagged": true,
+      "first_scored_at": "2026-06-26T09:00:55+00:00",
+      "last_scored_at": "2026-06-26T09:10:10+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "deviation_control_00026",
+      "scenario": "deviation",
+      "cohort": "deviation_control",
+      "observations": 123,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 112
+      },
+      "scored_windows": 38,
+      "coverage": 0.9105691056910569,
+      "status": "assessed",
+      "score": 0.6952326927485456,
+      "flagged": true,
+      "first_scored_at": "2026-06-27T09:00:55+00:00",
+      "last_scored_at": "2026-06-27T09:10:10+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "deviation_control_00027",
+      "scenario": "deviation",
+      "cohort": "deviation_control",
+      "observations": 153,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 142
+      },
+      "scored_windows": 48,
+      "coverage": 0.9281045751633987,
+      "status": "assessed",
+      "score": 0.665278304237263,
+      "flagged": true,
+      "first_scored_at": "2026-06-28T09:00:55+00:00",
+      "last_scored_at": "2026-06-28T09:12:40+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "deviation_control_00028",
+      "scenario": "deviation",
+      "cohort": "deviation_control",
+      "observations": 121,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 110
+      },
+      "scored_windows": 37,
+      "coverage": 0.9090909090909091,
+      "status": "assessed",
+      "score": 0.6758007608261443,
+      "flagged": true,
+      "first_scored_at": "2026-06-29T09:00:55+00:00",
+      "last_scored_at": "2026-06-29T09:09:55+00:00",
+      "latest_quality": "usable"
+    },
+    {
+      "journey_id": "deviation_control_00029",
+      "scenario": "deviation",
+      "cohort": "deviation_control",
+      "observations": 123,
+      "quality_counts": {
+        "insufficient_data": 11,
+        "usable": 112
+      },
+      "scored_windows": 38,
+      "coverage": 0.9105691056910569,
+      "status": "assessed",
+      "score": 0.6710163664002214,
+      "flagged": true,
+      "first_scored_at": "2026-06-30T09:00:55+00:00",
+      "last_scored_at": "2026-06-30T09:10:10+00:00",
+      "latest_quality": "usable"
+    }
+  ],
+  "limitations": "Offline replay at observation arrival times; no clock ticks during outages. Withheld scores are unknown, never safe. Coverage includes warmup and recovery. Scores aggregate available reliable windows only; an assessed journey may still have unobserved or withheld periods. Policy selected after inspecting stress failures, so this replay is development evidence, not a fresh held-out evaluation. Frozen model and threshold; quality limits are experimental, not validated device guarantees."
+}
