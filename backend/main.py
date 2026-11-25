@@ -5,10 +5,11 @@ import re
 from uuid import uuid4
 import sqlite3
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from threading import Lock
-from typing import Annotated, Literal, Union
+from typing import Annotated, Literal, Optional, Union
+from zoneinfo import ZoneInfo
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
@@ -16,14 +17,18 @@ from pydantic import BaseModel, Field, field_validator
 
 if __package__:
     from .geofencing import assess
+    from . import line_notify
+    from .outings import due_prompts, iso, outing_zone, parse, status as outing_status
 else:
     from geofencing import assess
+    import line_notify
+    from outings import due_prompts, iso, outing_zone, parse, status as outing_status
 
 DB_PATH = Path(os.environ.get('GPS_DB_PATH', str(Path(__file__).parent / 'gps.db')))
 DB_PATH.parent.mkdir(parents=True, exist_ok=True)
 LOCK = Lock()
 app = FastAPI(title='Dementia Safety GPS Demo API', version='0.1.0')
-app.add_middleware(CORSMiddleware, allow_origins=['http://localhost:3000', 'http://127.0.0.1:3000'], allow_credentials=False, allow_methods=['GET', 'POST', 'PUT'], allow_headers=['*'])
+app.add_middleware(CORSMiddleware, allow_origins=['http://localhost:3000', 'http://127.0.0.1:3000'], allow_credentials=False, allow_methods=['GET', 'POST', 'PUT', 'DELETE'], allow_headers=['*'])
 
 @contextmanager
 def database():
@@ -71,6 +76,19 @@ with database() as db:
     db.execute('''CREATE TABLE IF NOT EXISTS emergency_contacts (
         patient_id TEXT PRIMARY KEY, contacts_json TEXT NOT NULL, helper_note TEXT NOT NULL DEFAULT ''
     )''')
+    db.execute('''CREATE TABLE IF NOT EXISTS outings (
+        id TEXT PRIMARY KEY, patient_id TEXT NOT NULL, title TEXT NOT NULL, place_name TEXT NOT NULL,
+        latitude REAL NOT NULL, longitude REAL NOT NULL, radius_m REAL NOT NULL,
+        start_utc TEXT NOT NULL, end_utc TEXT NOT NULL, repeat TEXT NOT NULL, tz TEXT NOT NULL,
+        companion_name TEXT NOT NULL, companion_line_user_id TEXT, companion_token TEXT NOT NULL UNIQUE,
+        checkin_interval_min INTEGER NOT NULL, travel_min INTEGER NOT NULL, cancelled_at TEXT
+    )''')
+    db.execute('CREATE INDEX IF NOT EXISTS idx_outings_patient ON outings(patient_id, start_utc)')
+    db.execute('''CREATE TABLE IF NOT EXISTS outing_events (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, outing_id TEXT NOT NULL REFERENCES outings(id) ON DELETE CASCADE,
+        occurrence_start TEXT NOT NULL, kind TEXT NOT NULL, timestamp TEXT NOT NULL, note TEXT NOT NULL DEFAULT ''
+    )''')
+    db.execute('CREATE INDEX IF NOT EXISTS idx_outing_events ON outing_events(outing_id, id)')
     db.commit()
 
 class LocationIn(BaseModel):
@@ -106,17 +124,33 @@ def post_location(location: LocationIn):
         revision = config['revision'] if config else 'unconfigured'
         zones = json.loads(config['zones_json']) if config else []
         timestamp = location.timestamp.astimezone(timezone.utc).isoformat(timespec='microseconds')
+        # Outings add a temporary zone while open and can pause the exit alert while travelling.
+        reading_time = location.timestamp.astimezone(timezone.utc)
+        live = [(o, outing_status(o, ev, reading_time)) for o, ev in load_outings(db, location.patient_id)]
+        zones = zones + [outing_zone(o) for o, st in live if st['zone_open']]
         previous = db.execute('''SELECT * FROM risk_assessments WHERE patient_id=?
             ORDER BY timestamp DESC, id DESC LIMIT 1''', (location.patient_id,)).fetchone()
         late = previous is not None and timestamp <= previous['timestamp']
         confirmed = db.execute('''SELECT state FROM risk_assessments
             WHERE patient_id=? AND revision=? AND state IN ('inside', 'outside')
             AND json_extract(assessment_json, '$.out_of_order') = 0
+            AND COALESCE(json_extract(assessment_json, '$.paused'), 0) = 0
             ORDER BY timestamp DESC, id DESC LIMIT 1''', (location.patient_id, revision)).fetchone()
         result = assess(location.latitude, location.longitude, location.accuracy_m, zones,
                         confirmed['state'] if confirmed and not late else None)
+        reached = {z['outing_id'] for z in result['zones'] if z.get('outing_id') and z['state'] == 'inside'}
+        travelling = [o for o, st in live if st['travel_active']]
+        for o, st in live:
+            if st['travel_active'] and o['id'] in reached:
+                add_event(db, o['id'], st['occurrence_start'], 'arrived', reading_time, 'auto')
+        # Only a reading that is not safely inside is paused; once inside, the normal rules resume.
+        paused = any(o['id'] not in reached for o in travelling) and result['geofence_state'] != 'inside'
+        if paused and result['crossing'] == 'exit':
+            result['crossing'] = None
+            result['reasons'].append('Left-safe-zone alert paused: a companion reported travelling for a planned outing.')
         result.update(patient_id=location.patient_id, location_id=location_id, timestamp=timestamp,
-                      configuration_revision=revision, out_of_order=late)
+                      configuration_revision=revision, out_of_order=late, paused=paused,
+                      outing_ids=[o['id'] for o, st in live if st['zone_open']])
         db.execute('''INSERT INTO risk_assessments
             (location_id, patient_id, timestamp, revision, state, assessment_json)
             VALUES (?, ?, ?, ?, ?, ?)''', (location_id, location.patient_id, timestamp, revision,
@@ -298,3 +332,213 @@ def acknowledge_alert(patient_id: str, alert_id: int):
                               (alert_id, patient_id)).fetchone())
         db.commit()
         return row
+
+
+# ---- Outings -------------------------------------------------------------------------------
+
+def add_event(db, outing_id, occurrence_start, kind, moment, note=''):
+    db.execute('INSERT INTO outing_events (outing_id, occurrence_start, kind, timestamp, note) VALUES (?, ?, ?, ?, ?)',
+               (outing_id, occurrence_start, kind, iso(moment), note))
+
+
+def load_outings(db, patient_id, outing_id=None):
+    """[(outing row dict, [event dicts])] for one patient (or one outing)."""
+    sql, args = 'SELECT * FROM outings WHERE patient_id=?', [patient_id]
+    if outing_id:
+        sql, args = sql + ' AND id=?', args + [outing_id]
+    rows = [dict(r) for r in db.execute(sql + ' ORDER BY start_utc', args).fetchall()]
+    events = {}
+    for e in db.execute('SELECT * FROM outing_events WHERE outing_id IN (SELECT id FROM outings WHERE patient_id=?) ORDER BY id',
+                        (patient_id,)).fetchall():
+        events.setdefault(e['outing_id'], []).append(dict(e))
+    return [(r, events.get(r['id'], [])) for r in rows]
+
+
+class OutingIn(BaseModel):
+    title: str = Field(min_length=1, max_length=80)
+    place_name: str = Field(min_length=1, max_length=80)
+    latitude: float = Field(ge=-90, le=90)
+    longitude: float = Field(ge=-180, le=180)
+    radius_m: float = Field(default=150, ge=20, le=2000)
+    start: datetime
+    end: datetime
+    repeat: Literal['once', 'weekly'] = 'once'
+    tz: str = Field(default='Asia/Bangkok', max_length=64)
+    companion_name: str = Field(default='', max_length=80)
+    companion_line_user_id: Optional[str] = Field(default=None, max_length=64)
+    checkin_interval_min: Literal[0, 15, 30, 60] = 30
+    travel_min: int = Field(default=30, ge=0, le=120)
+
+    @field_validator('start', 'end')
+    @classmethod
+    def need_timezone(cls, dt):
+        if dt.tzinfo is None or dt.utcoffset() is None:
+            raise ValueError('times must include a timezone')
+        return dt
+
+    @field_validator('tz')
+    @classmethod
+    def known_zone(cls, name):
+        try:
+            ZoneInfo(name)
+        except Exception:
+            raise ValueError('unknown timezone')
+        return name
+
+    def check(self):
+        if self.end <= self.start:
+            raise HTTPException(status_code=422, detail='An outing must end after it starts')
+        if self.end - self.start > timedelta(hours=24):
+            raise HTTPException(status_code=422, detail='An outing can be at most 24 hours long')
+
+
+def outing_values(patient_id, body, outing_id, token):
+    body.check()
+    return (outing_id, patient_id, body.title, body.place_name, body.latitude, body.longitude, body.radius_m,
+            iso(body.start), iso(body.end), body.repeat, body.tz, body.companion_name,
+            body.companion_line_user_id, token, body.checkin_interval_min, body.travel_min)
+
+
+def snapshot(db, patient_id, outing_id, at=None):
+    at = at or datetime.now(timezone.utc)
+    for row, events in load_outings(db, patient_id, outing_id):
+        return outing_status(row, events, at)
+    raise HTTPException(status_code=404, detail='Outing not found for this patient')
+
+
+@app.post('/patients/{patient_id}/outings', status_code=201)
+def create_outing(patient_id: str, body: OutingIn):
+    require_patient_id(patient_id)
+    with LOCK, database() as db:
+        if db.execute('SELECT COUNT(*) FROM outings WHERE patient_id=?', (patient_id,)).fetchone()[0] >= 50:
+            raise HTTPException(status_code=422, detail='Too many outings for this patient')
+        outing_id = uuid4().hex
+        db.execute('INSERT INTO outings VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)',
+                   outing_values(patient_id, body, outing_id, uuid4().hex))
+        db.commit()
+        return snapshot(db, patient_id, outing_id)
+
+
+@app.put('/patients/{patient_id}/outings/{outing_id}')
+def update_outing(patient_id: str, outing_id: str, body: OutingIn):
+    require_patient_id(patient_id)
+    with LOCK, database() as db:
+        old = db.execute('SELECT companion_token FROM outings WHERE id=? AND patient_id=?', (outing_id, patient_id)).fetchone()
+        if not old:
+            raise HTTPException(status_code=404, detail='Outing not found for this patient')
+        values = outing_values(patient_id, body, outing_id, old['companion_token'])
+        db.execute('''UPDATE outings SET title=?, place_name=?, latitude=?, longitude=?, radius_m=?, start_utc=?, end_utc=?,
+            repeat=?, tz=?, companion_name=?, companion_line_user_id=?, checkin_interval_min=?, travel_min=?
+            WHERE id=? AND patient_id=?''', values[2:13] + values[14:] + (outing_id, patient_id))
+        db.commit()
+        return snapshot(db, patient_id, outing_id)
+
+
+@app.get('/patients/{patient_id}/outings')
+def list_outings(patient_id: str, at: Optional[datetime] = None):
+    require_patient_id(patient_id)
+    at = (at or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    with database() as db:
+        return {'patient_id': patient_id, 'at': iso(at),
+                'outings': [outing_status(row, events, at) for row, events in load_outings(db, patient_id)]}
+
+
+class OutingEventIn(BaseModel):
+    kind: Literal['ended', 'extended', 'cancelled']
+    minutes: int = Field(default=30, ge=5, le=240)
+    at: Optional[datetime] = None
+
+
+@app.post('/patients/{patient_id}/outings/{outing_id}/events')
+def outing_event(patient_id: str, outing_id: str, body: OutingEventIn):
+    require_patient_id(patient_id)
+    now = (body.at or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    with LOCK, database() as db:
+        current = snapshot(db, patient_id, outing_id, now)
+        add_event(db, outing_id, current['occurrence_start'], body.kind, now, str(body.minutes) if body.kind == 'extended' else '')
+        db.commit()
+        return snapshot(db, patient_id, outing_id, now)
+
+
+def send_prompt(db, row, events, kind, now, key):
+    sent = line_notify.push(row['companion_line_user_id'], [line_notify.build_message(row, kind)])
+    st = outing_status(row, events, now)
+    add_event(db, row['id'], st['occurrence_start'], 'prompted', now, key if sent else 'unsent:' + key)
+    return sent
+
+
+@app.post('/patients/{patient_id}/outings/dispatch')
+def dispatch_prompts(patient_id: str, at: Optional[datetime] = None):
+    """Send any prompts that are due. Meant to be called every minute or so by a scheduler."""
+    require_patient_id(patient_id)
+    now = (at or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    sent = []
+    with LOCK, database() as db:
+        for row, events in load_outings(db, patient_id):
+            for prompt in due_prompts(row, events, now):
+                if row['companion_line_user_id']:
+                    delivered = send_prompt(db, row, events, prompt['kind'], now, prompt['key'])
+                    sent.append({'outing_id': row['id'], 'kind': prompt['kind'], 'delivered': delivered})
+        db.commit()
+    return {'sent': sent}
+
+
+@app.post('/patients/{patient_id}/outings/{outing_id}/ask')
+def ask_companion(patient_id: str, outing_id: str, at: Optional[datetime] = None):
+    """The caregiver's 'Ask <companion> now' button."""
+    require_patient_id(patient_id)
+    now = (at or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    with LOCK, database() as db:
+        for row, events in load_outings(db, patient_id, outing_id):
+            st = outing_status(row, events, now)
+            kind = 'depart' if st['phase'] in ('upcoming', 'starting') else 'arrive' if st['phase'] == 'travelling' else 'checkin'
+            delivered = bool(row['companion_line_user_id']) and send_prompt(db, row, events, kind, now, f'ask:{iso(now)}')
+            db.commit()
+            return {'kind': kind, 'delivered': delivered, 'companion_connected': bool(row['companion_line_user_id'])}
+    raise HTTPException(status_code=404, detail='Outing not found for this patient')
+
+
+# ---- Companion page (no account: the secret token in the link is the credential) -----------
+
+COMPANION_ACTIONS = {'depart': ('departed', ''), 'arrived': ('arrived', 'tap'), 'ok': ('ok', ''),
+                     'need_help': ('need_help', ''), 'cannot_see': ('cannot_see', ''), 'home': ('ended', ''),
+                     'not_yet': ('snoozed', '')}
+
+
+def companion_view(db, token, now):
+    row = db.execute('SELECT * FROM outings WHERE companion_token=?', (token,)).fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail='This check-in link is not valid')
+    row = dict(row)
+    events = [dict(e) for e in db.execute('SELECT * FROM outing_events WHERE outing_id=? ORDER BY id', (row['id'],)).fetchall()]
+    return row, events, outing_status(row, events, now)
+
+
+@app.get('/checkin/{token}')
+def companion_get(token: str, at: Optional[datetime] = None):
+    now = (at or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    with database() as db:
+        row, events, st = companion_view(db, token, now)
+    prompt = ({'starting': 'depart', 'upcoming': 'depart', 'travelling': 'arrive', 'not_arrived': 'arrive'}.get(st['phase'])
+              or ('checkin' if st['phase'] in ('at_destination', 'overdue') else 'none'))
+    return {'title': st['title'], 'place_name': st['place_name'], 'start': st['start'], 'end': st['end'],
+            'phase': st['phase'], 'prompt': prompt, 'travel_min': st['travel_min'], 'travel_until': st['travel_until'],
+            'companion_name': st['companion_name']}
+
+
+class CompanionAction(BaseModel):
+    action: Literal['depart', 'arrived', 'ok', 'need_help', 'cannot_see', 'home', 'not_yet']
+    at: Optional[datetime] = None
+
+
+@app.post('/checkin/{token}')
+def companion_post(token: str, body: CompanionAction):
+    now = (body.at or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    kind, note = COMPANION_ACTIONS[body.action]
+    with LOCK, database() as db:
+        row, events, st = companion_view(db, token, now)
+        if st['phase'] in ('cancelled', 'ended', 'closed'):
+            raise HTTPException(status_code=409, detail='This outing is no longer active')
+        add_event(db, row['id'], st['occurrence_start'], kind, now, note)
+        db.commit()
+    return {'status': 'recorded', 'action': body.action}

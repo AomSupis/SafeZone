@@ -170,6 +170,31 @@ acknowledge it, and reload: acknowledgement should persist. Another normal trip
 followed by deviation should produce a new pending alert. Alerts are in-dashboard
 only; no SMS, email, push, or community messages are sent.
 
+## Planned outings
+
+A caregiver can plan a visit (where, when, with whom). While it is open the destination counts as a safe zone,
+and the person with her checks in by tapping a link: no app or account is needed.
+
+- **Zone window:** the destination circle opens 15 minutes before the start and closes 30 minutes after the end
+  (plus any extension). The usual zones stay on throughout. Readings are judged at their own timestamp.
+- **Travel:** when the companion taps "We're on our way", the left-safe-zone alert is paused for the plan's travel
+  time. It ends when she reaches the destination zone, when the companion taps "We've arrived", or when the time
+  runs out. After that the normal exit alert applies. Without the tap, nothing is paused.
+- **Check-ins:** every 15, 30 or 60 minutes (or off). A reply is `ok`, `need_help` or `cannot_see`. A check-in more
+  than 10 minutes late is "missed". The caregiver app turns missed check-ins, help requests, overdue outings and
+  "not arrived" into alerts.
+- **API:** `POST/GET /patients/{id}/outings`, `PUT /patients/{id}/outings/{outing_id}`,
+  `POST .../outings/{outing_id}/events` (`ended`, `extended`, `cancelled`), `POST .../outings/{outing_id}/ask`,
+  `POST /patients/{id}/outings/dispatch`, and the companion page endpoints `GET/POST /checkin/{token}`.
+  Times are sent with a timezone and stored in UTC; weekly outings keep their local clock time.
+- **LINE:** `backend/line_notify.py` pushes prompts through the LINE Messaging API when
+  `LINE_CHANNEL_ACCESS_TOKEN` is set (and `SAFEZONE_PUBLIC_URL` points at the frontend). It needs a LINE Official
+  Account, and the companion must add it once. Until then nothing is sent; the caregiver copies the check-in link
+  (or sends it with the LINE share button). Run `dispatch` every minute or so from a scheduler. Linking a companion's
+  LINE user ID (a webhook) is not built yet, and the prompt buttons open the check-in page rather than replying in chat.
+- **Demo only:** the companion link is a secret token in the URL. There is no sign-in, and the API is not secured
+  for real patient data.
+
 ## Offline datasets for ML experiments
 
 Generate independent synthetic journeys without starting the backend:

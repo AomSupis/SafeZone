@@ -9,6 +9,7 @@ export function SettingsScreen() {
   const zoneList = data.zones.map((z) => (z.shape === 'polygon' ? z.name : `${z.name} · ${Math.round(z.radius_m)} m`)).join(', ');
   const groups: { head: string; rows: { label: string; value: string; onClick?: () => void }[] }[] = [
     { head: t.gMum, rows: [
+      { label: t.outings, value: t.outingsVal(data.outings.filter((o) => o.phase === 'upcoming' || o.zone_open).length), onClick: () => go({ name: 'outings' }) },
       { label: t.zones, value: t.zonesVal(zoneList), onClick: () => go({ name: 'zones' }) },
       { label: t.places, value: t.placesVal(data.places.map((p) => p.name).join(', ')), onClick: () => go({ name: 'place' }) },
       { label: t.walks, value: t.walksVal },

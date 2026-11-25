@@ -4,6 +4,10 @@ import type { Lang } from './i18n';
 
 export const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 export const PATIENT_ID = 'patient_001';
+/** Timezone the patient lives in; outing times are entered and shown in it, wherever the caregiver is. */
+export const PATIENT_TZ = 'Asia/Bangkok';
+/** Who the companion page says set the outing up. */
+export const CAREGIVER_NAME: Record<Lang, string> = { en: 'Sara', th: 'ซาร่า' };
 
 /** A reading older than this is treated as a lost signal (demo: simulator posts every ~2 s). */
 export const STALE_AFTER_S = 30;

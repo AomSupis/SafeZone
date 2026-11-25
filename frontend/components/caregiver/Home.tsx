@@ -1,11 +1,12 @@
 'use client';
 import { useState } from 'react';
 import MapView from './MapView';
-import { Bell, Clock, Down, Gear, Locate, Nav, NoSignal, Pin, Shield, Warn } from './Icons';
+import { Bell, Calendar, Clock, Down, Gear, Locate, Nav, NoSignal, Pin, Shield, Warn } from './Icons';
 import { Avatar, CallMumButton, LangToggle } from './ui';
 import { useApp } from './context';
 import { CARE_CIRCLE, PERSON } from '../../lib/caregiver/config';
-import { ageSeconds, directionsUrl, edgeDistance, isStale, nearbyPlace, primaryZone } from '../../lib/caregiver/data';
+import { ageSeconds, directionsUrl, edgeDistance, isStale, mapZones, nearbyPlace, primaryZone } from '../../lib/caregiver/data';
+import { currentOuting, fmtTime, type Outing } from '../../lib/caregiver/outings';
 import type { Dict } from '../../lib/caregiver/i18n';
 import type { Place, Risk } from '../../lib/caregiver/data';
 
@@ -20,6 +21,35 @@ export function placeText(t: Dict, risk: Risk | null, near?: Place | null): stri
   return t.placeUnknown;
 }
 
+function OutingBlock({ o }: { o: Outing }) {
+  const { t, lang, go, askCompanion } = useApp();
+  const [ask, setAsk] = useState<'idle' | 'sending' | 'sent' | 'noline' | 'failed'>('idle');
+  const name = o.companion_name;
+  const words = { ok: t.respOk, need_help: t.respHelp, cannot_see: t.respLost, arrived: t.respArrived };
+  const zoneLine = o.travel_active && o.travel_until ? t.outingPaused(fmtTime(o.travel_until, lang, o.tz)) : t.zoneOpenUntil(o.place_name, fmtTime(o.closes_at, lang, o.tz));
+  const last = o.last_response ? t.checkLast(name, words[o.last_response.kind], fmtTime(o.last_response.at, lang, o.tz)) : '';
+  const next = !o.checkin ? '' : o.checkin.status === 'waiting' ? t.checkNext(fmtTime(o.checkin.due_at, lang, o.tz)) : t.checkDue;
+  async function sendAsk() {
+    setAsk('sending');
+    try { const r = await askCompanion(o.id); setAsk(r.delivered ? 'sent' : 'noline'); } catch { setAsk('failed'); }
+  }
+  return <div className="cg-outing">
+    <button type="button" className="cg-outing-main" onClick={() => go({ name: 'outing', id: o.id })}>
+      <strong>{o.title}</strong>
+      <span>{fmtTime(o.start, lang, o.tz)}–{fmtTime(o.end, lang, o.tz)} · {t.withName(name)}</span>
+      <span>{zoneLine}</span>
+    </button>
+    {(last || next) && <p className="cg-small cg-muted">{[last, next].filter(Boolean).join(' · ')}</p>}
+    <div className="cg-row-8">
+      <button type="button" className="cg-link" disabled={ask === 'sending'} onClick={() => void sendAsk()}>{ask === 'sending' ? t.asking : t.askNow(name)}</button>
+      <button type="button" className="cg-link" onClick={() => go({ name: 'outing', id: o.id })}>{t.outingDetails}</button>
+    </div>
+    {ask === 'sent' && <p className="cg-small cg-muted" role="status">{t.askSent(name)}</p>}
+    {ask === 'noline' && <p className="cg-small cg-muted" role="status">{t.askNoLine(name)}</p>}
+    {ask === 'failed' && <p className="cg-error" role="alert">{t.askFail}</p>}
+  </div>;
+}
+
 export default function Home() {
   const { t, lang, data, error, loaded, now, alerts, go } = useApp();
   const [centre, setCentre] = useState(0);
@@ -27,19 +57,21 @@ export default function Home() {
   const stale = isStale(latest, now);
   const zone = primaryZone(risk);
   const near = nearbyPlace(latest, data.places);
+  const outing = currentOuting(data.outings);
   const age = latest ? t.ago(ageSeconds(latest.timestamp, now)) : '';
   const names = [t.you, ...CARE_CIRCLE.map((c) => c.name[lang])];
   const following = t.following(names.length > 2 ? `${names.slice(0, -1).join(', ')}${t.and}${names.at(-1)}` : names.join(t.and));
 
   let chip = null;
-  if (latest && stale) chip = <span className="cg-chip cg-chip-grey"><NoSignal size={16} />{t.mayBeOld}</span>;
+  if (outing && !(latest && stale) && (risk?.geofence_state !== 'outside' || risk?.paused)) chip = <span className="cg-chip cg-chip-plum"><Calendar size={16} />{outing.phase === 'travelling' ? t.onWay : t.onOuting}</span>;
+  else if (latest && stale) chip = <span className="cg-chip cg-chip-grey"><NoSignal size={16} />{t.mayBeOld}</span>;
   else if (risk?.geofence_state === 'inside' && zone) chip = <span className="cg-chip cg-chip-green"><Shield size={16} />{t.inZone(zone.name)}</span>;
   else if (risk?.geofence_state === 'outside') chip = <span className="cg-chip cg-chip-red"><Warn size={16} />{t.outside}</span>;
   else if (risk?.geofence_state === 'uncertain') chip = <span className="cg-chip cg-chip-grey">{t.nearEdge}</span>;
   else if (risk?.geofence_state === 'unconfigured') chip = <span className="cg-chip cg-chip-grey">{t.noZone}</span>;
 
   return <div className="cg-home">
-    <MapView className="cg-map-full" mode="live" history={data.history} zones={data.zones} stale={stale} bottomPadding={420} centreSignal={centre} label={latest ? `${t.mum}: ${placeText(t, risk, near)}` : t.waiting} />
+    <MapView className="cg-map-full" mode="live" history={data.history} zones={mapZones(data)} stale={stale} bottomPadding={outing ? 540 : 420} centreSignal={centre} label={latest ? `${t.mum}: ${placeText(t, risk, near)}` : t.waiting} />
 
     <div className="cg-topbar">
       <button type="button" className="cg-pill" aria-label={t.switchPerson}>
@@ -76,6 +108,8 @@ export default function Home() {
           </>}
         </div>
       </div>
+
+      {outing && <OutingBlock o={outing} />}
 
       <CallMumButton sub />
 

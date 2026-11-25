@@ -1,12 +1,13 @@
 'use client';
 import { createContext, useContext } from 'react';
 import type { Dict, Lang } from '../../lib/caregiver/i18n';
-import type { EmergencyContact, Place, Snapshot, UiAlert, Zone } from '../../lib/caregiver/data';
+import type { EmergencyContact, Outing, OutingInput, Place, Snapshot, UiAlert, Zone } from '../../lib/caregiver/data';
 
 export type Screen =
   | { name: 'home' } | { name: 'history' } | { name: 'call'; at: string } | { name: 'share' }
   | { name: 'alert'; key: string | null } | { name: 'settings' } | { name: 'who' }
-  | { name: 'zones' } | { name: 'place' } | { name: 'contacts' };
+  | { name: 'zones' } | { name: 'place' } | { name: 'contacts' }
+  | { name: 'outings' } | { name: 'outing'; id: string | null };
 
 export type Ctx = {
   t: Dict;
@@ -22,6 +23,9 @@ export type Ctx = {
   saveZones: (zones: Zone[]) => Promise<void>;
   savePlaces: (places: Place[]) => Promise<void>;
   saveContacts: (contacts: EmergencyContact[], helperNote: string) => Promise<void>;
+  saveOuting: (id: string | null, input: OutingInput) => Promise<Outing>;
+  outingEvent: (id: string, kind: 'ended' | 'extended' | 'cancelled', minutes?: number) => Promise<void>;
+  askCompanion: (id: string) => Promise<{ delivered: boolean; companion_connected: boolean }>;
   go: (s: Screen) => void;
   back: () => void;
 };

@@ -1,12 +1,13 @@
 'use client';
 import { useState, type ReactNode } from 'react';
 import MapView from './MapView';
-import { Check, Nav, NoSignal, Route, Users, Warn } from './Icons';
+import { Check, Clock, Nav, NoSignal, Route, Users, Warn } from './Icons';
 import { Badge, BackBar, CallMumButton } from './ui';
 import { useApp } from './context';
 import { placeText } from './Home';
-import { ESCALATION } from '../../lib/caregiver/config';
-import { ageSeconds, clockTime, directionsUrl, nearbyPlace, routeSteps, type UiAlert } from '../../lib/caregiver/data';
+import { CARE_CIRCLE, ESCALATION, telHref } from '../../lib/caregiver/config';
+import { ageSeconds, clockTime, directionsUrl, mapZones, nearbyPlace, routeSteps, type UiAlert } from '../../lib/caregiver/data';
+import { companionPhone, fmtTime, type Outing } from '../../lib/caregiver/outings';
 
 function Plan({ kind }: { kind: UiAlert['kind'] }) {
   const { t, lang } = useApp();
@@ -121,6 +122,110 @@ function SignalAlert({ alert }: { alert: UiAlert }) {
   </>;
 }
 
+/** Rings the person who is with Mum, using the Care team or emergency contacts. */
+function CallCompanion({ outing }: { outing: Outing }) {
+  const { t, data } = useApp();
+  const people = [...CARE_CIRCLE.flatMap((c) => [{ name: c.name.en, phone: c.phone }, { name: c.name.th, phone: c.phone }]), ...data.contacts];
+  const phone = companionPhone(outing.companion_name, people);
+  const href = phone ? telHref(phone) : null;
+  return <a className="cg-btn cg-btn-primary cg-btn-xl" href={href ?? undefined} role={href ? undefined : 'button'} aria-disabled={!href} tabIndex={0}>{t.callName(outing.companion_name)}</a>;
+}
+
+function OutingMap({ label }: { label: string }) {
+  const { t, data, now } = useApp();
+  const latest = data.latest;
+  return <div className="cg-card cg-card-flush">
+    <MapView className="cg-map-mini" mode="mini" stale={false} history={data.history.slice(-60)} zones={mapZones(data)} label={label} />
+    <div className="cg-card-pad">
+      <span className="cg-muted cg-small">{t.zoneNow}</span>
+      <strong className="cg-strong">{placeText(t, data.risk, nearbyPlace(data.latest, data.places))}</strong>
+      {latest && <span className="cg-muted cg-small">{t.updated(t.ago(ageSeconds(latest.timestamp, now)), Math.round(latest.accuracy_m))}</span>}
+    </div>
+  </div>;
+}
+
+function HelpAlert({ alert }: { alert: UiAlert }) {
+  const { t, lang, dismiss, back, go } = useApp();
+  const o = alert.outing!;
+  return <>
+    <Header tone="urgent" icon={<Warn size={32} />} badge={t.urgent} title={o.help === 'cannot_see' ? t.lostTitle(o.companion_name) : t.helpTitle(o.companion_name)} sub={t.helpWhen(fmtTime(alert.since, lang, o.tz))} />
+    <div className="cg-body">
+      <OutingMap label={o.title} />
+      <p className="cg-p">{t.helpBody}</p>
+      <div className="cg-bottom">
+        <CallCompanion outing={o} />
+        <div className="cg-grid-2">
+          <CallMumButton variant="compact" />
+          <button type="button" className="cg-btn cg-btn-outline" onClick={() => go({ name: 'share' })}><Users size={18} />{t.tellFamily}</button>
+        </div>
+        <button type="button" className="cg-btn cg-btn-text" onClick={() => { dismiss(alert.key); back(); }}>{t.helpHandled}</button>
+      </div>
+    </div>
+  </>;
+}
+
+function LateAlert({ alert }: { alert: UiAlert }) {
+  const { t, lang, dismiss, back, outingEvent } = useApp();
+  const o = alert.outing!;
+  return <>
+    <Header tone="heads" icon={<Route size={32} />} badge={t.heads} title={t.lateTitle} sub={t.lateWhen(o.companion_name, fmtTime(alert.since, lang, o.tz))} />
+    <div className="cg-body">
+      <OutingMap label={o.title} />
+      <p className="cg-p">{t.lateBody}</p>
+      <div className="cg-bottom">
+        <CallCompanion outing={o} />
+        <div className="cg-grid-2">
+          <CallMumButton variant="compact" />
+          <button type="button" className="cg-btn cg-btn-outline" onClick={() => { void outingEvent(o.id, 'ended').then(back); }}>{t.endOuting}</button>
+        </div>
+        <button type="button" className="cg-btn cg-btn-text" onClick={() => { dismiss(alert.key); back(); }}>{t.knowWhere}</button>
+      </div>
+    </div>
+  </>;
+}
+
+function OverdueAlert({ alert }: { alert: UiAlert }) {
+  const { t, lang, now, back, outingEvent } = useApp();
+  const o = alert.outing!;
+  const clock = (iso: string) => fmtTime(iso, lang, o.tz);
+  return <>
+    <Header tone="heads" icon={<Clock size={32} />} badge={t.heads} title={t.overTitle} sub={t.overWhen(clock(o.end), clock(new Date(now).toISOString()))} />
+    <div className="cg-body">
+      <OutingMap label={o.title} />
+      <p className="cg-p"><strong>{t.overLead}</strong> {t.overBody(clock(o.closes_at))}</p>
+      <div className="cg-bottom">
+        <p className="cg-small cg-muted">{t.overTold}</p>
+        <CallCompanion outing={o} />
+        <div className="cg-grid-2">
+          <CallMumButton variant="compact" />
+          <button type="button" className="cg-btn cg-btn-outline" onClick={() => void outingEvent(o.id, 'extended', 30)}>{t.extend(30)}</button>
+        </div>
+        <button type="button" className="cg-btn cg-btn-text" onClick={() => { void outingEvent(o.id, 'ended').then(back); }}>{t.endOuting}</button>
+      </div>
+    </div>
+  </>;
+}
+
+function CheckinAlert({ alert }: { alert: UiAlert }) {
+  const { t, lang, now, dismiss, back, go } = useApp();
+  const o = alert.outing!;
+  return <>
+    <Header tone="check" icon={<Clock size={32} />} badge={t.check} title={t.missTitle(o.companion_name)} sub={t.missWhen(fmtTime(alert.since, lang, o.tz), Math.max(1, Math.round((now - new Date(alert.since).getTime()) / 60000)))} />
+    <div className="cg-body">
+      <OutingMap label={o.title} />
+      <p className="cg-p">{t.missBody}</p>
+      <div className="cg-bottom">
+        <CallCompanion outing={o} />
+        <div className="cg-grid-2">
+          <CallMumButton variant="compact" />
+          <button type="button" className="cg-btn cg-btn-outline" onClick={() => go({ name: 'share' })}><Users size={18} />{t.tellFamily}</button>
+        </div>
+        <button type="button" className="cg-btn cg-btn-text" onClick={() => { dismiss(alert.key); back(); }}>{t.missKnow(o.companion_name)}</button>
+      </div>
+    </div>
+  </>;
+}
+
 export function AlertScreen({ alertKey }: { alertKey: string | null }) {
   const { t, alerts, data } = useApp();
   // Keep showing an acknowledged zone alert so the caregiver sees the confirmation.
@@ -132,5 +237,9 @@ export function AlertScreen({ alertKey }: { alertKey: string | null }) {
     {alert.kind === 'zone' && <ZoneAlert alert={alert} />}
     {alert.kind === 'route' && <RouteAlert alert={alert} />}
     {alert.kind === 'signal' && <SignalAlert alert={alert} />}
+    {alert.kind === 'help' && <HelpAlert alert={alert} />}
+    {alert.kind === 'late' && <LateAlert alert={alert} />}
+    {alert.kind === 'overdue' && <OverdueAlert alert={alert} />}
+    {alert.kind === 'checkin' && <CheckinAlert alert={alert} />}
   </div>;
 }

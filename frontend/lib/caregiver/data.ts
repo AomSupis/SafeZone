@@ -2,6 +2,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { API, PATIENT_ID, POLL_MS, ROUTE_TOLERANCE_M, STALE_AFTER_S } from './config';
 import { assessRoutePoint, distance, type Coordinate, type RouteReading } from '../simulator';
+import { outingAlertSpecs, type Outing, type OutingAlertKind, type OutingInput } from './outings';
+
+export type { Outing, OutingInput } from './outings';
 
 export type Location = { id: number; patient_id: string; latitude: number; longitude: number; timestamp: string; accuracy_m: number; scenario: string };
 export type CircleZone = { shape?: 'circle'; name: string; latitude: number; longitude: number; radius_m: number };
@@ -16,6 +19,7 @@ export type GeofenceState = 'inside' | 'outside' | 'uncertain' | 'unconfigured';
 export type Risk = {
   id: number; location_id: number; timestamp: string; geofence_state: GeofenceState; risk_level: string;
   reasons: string[]; crossing: 'exit' | 'entry' | null; zones: ZoneDetail[]; configuration_revision: string; out_of_order: boolean;
+  paused?: boolean; outing_ids?: string[];
 };
 export type ApiAlert = { id: number; patient_id: string; location_id: number; timestamp: string; message: string; acknowledged_at: string | null };
 
@@ -29,9 +33,10 @@ export type Snapshot = {
   places: Place[];
   contacts: EmergencyContact[];
   helperNote: string;
+  outings: Outing[];
 };
 
-const EMPTY: Snapshot = { history: [], latest: null, zones: [], risks: [], risk: null, alerts: [], places: [], contacts: [], helperNote: '' };
+const EMPTY: Snapshot = { history: [], latest: null, zones: [], risks: [], risk: null, alerts: [], places: [], contacts: [], helperNote: '', outings: [] };
 
 async function getJson<T>(path: string, signal: AbortSignal, allow404 = false): Promise<T | null> {
   const response = await fetch(`${API}${path}`, { cache: 'no-store', signal });
@@ -57,13 +62,14 @@ export function useSafeZone() {
       const startedAt = revision.current;
       try {
         const id = encodeURIComponent(PATIENT_ID);
-        const [history, zones, risks, alerts, places, contacts] = await Promise.all([
+        const [history, zones, risks, alerts, places, contacts, outings] = await Promise.all([
           getJson<Location[]>(`/patients/${id}/history?limit=1000`, controller.signal),
           getJson<{ zones: Zone[] }>(`/patients/${id}/safe-zones`, controller.signal),
           getJson<Risk[]>(`/patients/${id}/risk/history?limit=1000`, controller.signal),
           getJson<ApiAlert[]>(`/patients/${id}/alerts?limit=100`, controller.signal),
           getJson<{ places: Place[] }>(`/patients/${id}/places`, controller.signal, true),
           getJson<{ contacts: EmergencyContact[]; helper_note: string }>(`/patients/${id}/contacts`, controller.signal, true),
+          getJson<{ outings: Outing[] }>(`/patients/${id}/outings`, controller.signal, true),
         ]);
         if (!active || startedAt !== revision.current) return;
         const h = history ?? [];
@@ -71,6 +77,7 @@ export function useSafeZone() {
         setData({
           history: h, latest: h.at(-1) ?? null, zones: zones?.zones ?? [], risks: r, risk: r.at(-1) ?? null, alerts: alerts ?? [],
           places: places?.places ?? [], contacts: contacts?.contacts ?? [], helperNote: contacts?.helper_note ?? '',
+          outings: outings?.outings ?? [],
         });
         setError('');
         setLoaded(true);
@@ -116,7 +123,38 @@ export function useSafeZone() {
     setData((d) => ({ ...d, contacts: saved.contacts, helperNote: saved.helper_note }));
   }, [put]);
 
-  return { data, error, loaded, now, acknowledge, saveZones, savePlaces, saveContacts };
+  /** Create (id null) or update an outing; the reply is merged in so the list updates before the next poll. */
+  const saveOuting = useCallback(async (id: string | null, input: OutingInput): Promise<Outing> => {
+    const base = `${API}/patients/${encodeURIComponent(PATIENT_ID)}/outings`;
+    const response = await fetch(id ? `${base}/${id}` : base, {
+      method: id ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input),
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const saved = (await response.json()) as Outing;
+    revision.current += 1;
+    setData((d) => ({ ...d, outings: id ? d.outings.map((o) => (o.id === id ? saved : o)) : [...d.outings, saved] }));
+    return saved;
+  }, []);
+
+  /** End, extend or cancel an outing. */
+  const outingEvent = useCallback(async (id: string, kind: 'ended' | 'extended' | 'cancelled', minutes = 30) => {
+    const response = await fetch(`${API}/patients/${encodeURIComponent(PATIENT_ID)}/outings/${id}/events`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind, minutes }),
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const updated = (await response.json()) as Outing;
+    revision.current += 1;
+    setData((d) => ({ ...d, outings: d.outings.map((o) => (o.id === id ? updated : o)) }));
+  }, []);
+
+  /** "Ask Priya now": sends the next prompt to the companion on LINE when they are connected. */
+  const askCompanion = useCallback(async (id: string): Promise<{ delivered: boolean; companion_connected: boolean }> => {
+    const response = await fetch(`${API}/patients/${encodeURIComponent(PATIENT_ID)}/outings/${id}/ask`, { method: 'POST' });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return (await response.json()) as { delivered: boolean; companion_connected: boolean };
+  }, []);
+
+  return { data, error, loaded, now, acknowledge, saveZones, savePlaces, saveContacts, saveOuting, outingEvent, askCompanion };
 }
 
 export const ageSeconds = (iso: string, now: number) => Math.max(0, Math.round((now - new Date(iso).getTime()) / 1000));
@@ -168,8 +206,8 @@ export function routeSteps(history: Location[]): RouteStep[] {
   });
 }
 
-export type AlertKind = 'zone' | 'route' | 'signal';
-export type UiAlert = { kind: AlertKind; key: string; since: string; apiAlert?: ApiAlert; distanceM?: number };
+export type AlertKind = 'zone' | 'route' | 'signal' | OutingAlertKind;
+export type UiAlert = { kind: AlertKind; key: string; since: string; apiAlert?: ApiAlert; distanceM?: number; outing?: Outing };
 
 /** Active alerts, most serious first. Zone exits come from the API; the others are derived here. */
 export function activeAlerts(data: Snapshot, now: number, dismissed: Set<string>): UiAlert[] {
@@ -189,8 +227,17 @@ export function activeAlerts(data: Snapshot, now: number, dismissed: Set<string>
     const key = `route-${since}`;
     if (!dismissed.has(key)) out.push({ kind: 'route', key, since, distanceM: last.reading.distanceM });
   }
+  for (const spec of outingAlertSpecs(data.outings)) {
+    if (!dismissed.has(spec.key)) out.push({ kind: spec.kind, key: spec.key, since: spec.since, outing: spec.outing });
+  }
   return out;
 }
+
+/** Zones to draw: the saved ones plus the circle of any outing that is open right now. */
+export const mapZones = (d: Snapshot): Zone[] => [
+  ...d.zones,
+  ...d.outings.filter((o) => o.zone_open).map((o): Zone => ({ shape: 'circle', name: o.place_name, latitude: o.latitude, longitude: o.longitude, radius_m: o.radius_m })),
+];
 
 export const clockTime = (iso: string, lang: string) =>
   new Date(iso).toLocaleTimeString(lang === 'th' ? 'th-TH' : 'en-GB', { hour: '2-digit', minute: '2-digit' });
