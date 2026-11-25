@@ -1,0 +1,61 @@
+'use client';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { DICTS, type Lang } from '../../lib/caregiver/i18n';
+import { activeAlerts, useSafeZone } from '../../lib/caregiver/data';
+import { AppContext, type Screen } from './context';
+import Home from './Home';
+import History from './History';
+import { AlertScreen } from './Alerts';
+import { CallScreen, ShareScreen } from './Help';
+import { SettingsScreen, WhoScreen } from './Settings';
+import ZoneEditor from './ZoneEditor';
+import LabelPlace from './LabelPlace';
+import Contacts from './Contacts';
+
+const LANG_KEY = 'safezone.lang';
+
+export default function CaregiverApp() {
+  const { data, error, loaded, now, acknowledge, saveZones, savePlaces, saveContacts } = useSafeZone();
+  const [lang, setLangState] = useState<Lang>('en');
+  const [stack, setStack] = useState<Screen[]>([{ name: 'home' }]);
+  const [dismissed, setDismissed] = useState<Set<string>>(() => new Set());
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(LANG_KEY);
+      if (saved === 'en' || saved === 'th') setLangState(saved);
+    } catch { /* storage unavailable: keep English */ }
+  }, []);
+
+  useEffect(() => { document.documentElement.lang = lang === 'th' ? 'th' : 'en-GB'; }, [lang]);
+
+  const setLang = useCallback((l: Lang) => {
+    setLangState(l);
+    try { window.localStorage.setItem(LANG_KEY, l); } catch { /* ignore */ }
+  }, []);
+
+  const go = useCallback((s: Screen) => { setStack((st) => [...st, s]); window.scrollTo(0, 0); }, []);
+  const back = useCallback(() => setStack((st) => (st.length > 1 ? st.slice(0, -1) : st)), []);
+  const dismiss = useCallback((key: string) => setDismissed((d) => new Set(d).add(key)), []);
+  const alerts = useMemo(() => activeAlerts(data, now, dismissed), [data, now, dismissed]);
+
+  const ctx = { t: DICTS[lang], lang, setLang, data, error, loaded, now, alerts, dismiss, acknowledge, saveZones, savePlaces, saveContacts, go, back };
+  const screen = stack[stack.length - 1];
+
+  return <AppContext.Provider value={ctx}>
+    <div className="cg-shell" lang={lang === 'th' ? 'th' : 'en-GB'}>
+      <div className="cg-phone">
+        {screen.name === 'home' && <Home />}
+        {screen.name === 'history' && <History />}
+        {screen.name === 'call' && <CallScreen at={screen.at} />}
+        {screen.name === 'share' && <ShareScreen />}
+        {screen.name === 'alert' && <AlertScreen alertKey={screen.key} />}
+        {screen.name === 'settings' && <SettingsScreen />}
+        {screen.name === 'who' && <WhoScreen />}
+        {screen.name === 'zones' && <ZoneEditor />}
+        {screen.name === 'place' && <LabelPlace />}
+        {screen.name === 'contacts' && <Contacts />}
+      </div>
+    </div>
+  </AppContext.Provider>;
+}

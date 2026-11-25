@@ -1,0 +1,34 @@
+'use client';
+import { createContext, useContext } from 'react';
+import type { Dict, Lang } from '../../lib/caregiver/i18n';
+import type { EmergencyContact, Place, Snapshot, UiAlert, Zone } from '../../lib/caregiver/data';
+
+export type Screen =
+  | { name: 'home' } | { name: 'history' } | { name: 'call'; at: string } | { name: 'share' }
+  | { name: 'alert'; key: string | null } | { name: 'settings' } | { name: 'who' }
+  | { name: 'zones' } | { name: 'place' } | { name: 'contacts' };
+
+export type Ctx = {
+  t: Dict;
+  lang: Lang;
+  setLang: (l: Lang) => void;
+  data: Snapshot;
+  error: string;
+  loaded: boolean;
+  now: number;
+  alerts: UiAlert[];
+  dismiss: (key: string) => void;
+  acknowledge: (id: number) => Promise<void>;
+  saveZones: (zones: Zone[]) => Promise<void>;
+  savePlaces: (places: Place[]) => Promise<void>;
+  saveContacts: (contacts: EmergencyContact[], helperNote: string) => Promise<void>;
+  go: (s: Screen) => void;
+  back: () => void;
+};
+
+export const AppContext = createContext<Ctx | null>(null);
+export function useApp(): Ctx {
+  const ctx = useContext(AppContext);
+  if (!ctx) throw new Error('useApp outside CaregiverApp');
+  return ctx;
+}

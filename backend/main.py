@@ -8,7 +8,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from threading import Lock
-from typing import Literal
+from typing import Annotated, Literal, Union
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
@@ -65,6 +65,12 @@ with database() as db:
         acknowledged_at TEXT
     )''')
     db.execute('CREATE INDEX IF NOT EXISTS idx_alerts_patient ON alerts(patient_id, id DESC)')
+    db.execute('''CREATE TABLE IF NOT EXISTS places (
+        patient_id TEXT PRIMARY KEY, places_json TEXT NOT NULL
+    )''')
+    db.execute('''CREATE TABLE IF NOT EXISTS emergency_contacts (
+        patient_id TEXT PRIMARY KEY, contacts_json TEXT NOT NULL, helper_note TEXT NOT NULL DEFAULT ''
+    )''')
     db.commit()
 
 class LocationIn(BaseModel):
@@ -140,14 +146,33 @@ def get_history(patient_id: str, limit: int = Query(default=500, ge=1, le=2000))
 
 
 class SafeZone(BaseModel):
+    """Circular zone. Older clients send no `shape`, so circle stays the default."""
+    shape: Literal['circle'] = 'circle'
     name: str = Field(min_length=1, max_length=80)
     latitude: float = Field(ge=-90, le=90)
     longitude: float = Field(ge=-180, le=180)
     radius_m: float = Field(gt=0, le=100000)
 
 
+LatLng = tuple[Annotated[float, Field(ge=-90, le=90)], Annotated[float, Field(ge=-180, le=180)]]
+
+
+class PolygonZone(BaseModel):
+    """Zone drawn as connected points, [latitude, longitude] each; the shape closes itself."""
+    shape: Literal['polygon']
+    name: str = Field(min_length=1, max_length=80)
+    points: list[LatLng] = Field(min_length=3, max_length=100)
+
+    @field_validator('points')
+    @classmethod
+    def require_area(cls, points):
+        if len({(round(lat, 7), round(lon, 7)) for lat, lon in points}) < 3:
+            raise ValueError('a drawn zone needs at least three distinct points')
+        return points
+
+
 class SafeZoneConfig(BaseModel):
-    zones: list[SafeZone] = Field(max_length=20)
+    zones: list[Union[PolygonZone, SafeZone]] = Field(max_length=20)
 
 
 @app.put('/patients/{patient_id}/safe-zones')
@@ -169,6 +194,73 @@ def get_safe_zones(patient_id: str):
     rows = get_rows('SELECT * FROM safe_zone_configs WHERE patient_id=?', (patient_id,))
     return {'patient_id': patient_id, 'revision': rows[0]['revision'] if rows else 'unconfigured',
             'zones': json.loads(rows[0]['zones_json']) if rows else []}
+
+
+def require_patient_id(patient_id: str):
+    if not re.fullmatch(r'[a-zA-Z0-9_-]{1,64}', patient_id):
+        raise HTTPException(status_code=422, detail='Invalid patient ID')
+
+
+class Place(BaseModel):
+    """A location the family has named, e.g. "Tom's house"."""
+    name: str = Field(min_length=1, max_length=80)
+    kind: Literal['home', 'family', 'shops', 'health', 'temple', 'park', 'other'] = 'other'
+    latitude: float = Field(ge=-90, le=90)
+    longitude: float = Field(ge=-180, le=180)
+    use_in_alerts: bool = True
+
+
+class PlaceList(BaseModel):
+    places: list[Place] = Field(max_length=50)
+
+
+@app.put('/patients/{patient_id}/places')
+def set_places(patient_id: str, config: PlaceList):
+    require_patient_id(patient_id)
+    places = [place.model_dump() for place in config.places]
+    with LOCK, database() as db:
+        db.execute('INSERT OR REPLACE INTO places VALUES (?, ?)', (patient_id, json.dumps(places)))
+        db.commit()
+    return {'patient_id': patient_id, 'places': places}
+
+
+@app.get('/patients/{patient_id}/places')
+def get_places(patient_id: str):
+    rows = get_rows('SELECT * FROM places WHERE patient_id=?', (patient_id,))
+    return {'patient_id': patient_id, 'places': json.loads(rows[0]['places_json']) if rows else []}
+
+
+class EmergencyContact(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    role: str = Field(default='', max_length=80)
+    phone: str = Field(pattern=r'^\+?[0-9][0-9 ()-]{2,31}$')
+    notes: str = Field(default='', max_length=120)
+
+
+class EmergencyContactList(BaseModel):
+    """Contacts in the order the caregiver wants them called."""
+    contacts: list[EmergencyContact] = Field(max_length=10)
+    helper_note: str = Field(default='', max_length=500)
+
+
+@app.put('/patients/{patient_id}/contacts')
+def set_contacts(patient_id: str, config: EmergencyContactList):
+    require_patient_id(patient_id)
+    contacts = [contact.model_dump() for contact in config.contacts]
+    with LOCK, database() as db:
+        db.execute('INSERT OR REPLACE INTO emergency_contacts VALUES (?, ?, ?)',
+                   (patient_id, json.dumps(contacts), config.helper_note))
+        db.commit()
+    return {'patient_id': patient_id, 'contacts': contacts, 'helper_note': config.helper_note}
+
+
+@app.get('/patients/{patient_id}/contacts')
+def get_contacts(patient_id: str):
+    rows = get_rows('SELECT * FROM emergency_contacts WHERE patient_id=?', (patient_id,))
+    if not rows:
+        return {'patient_id': patient_id, 'contacts': [], 'helper_note': ''}
+    return {'patient_id': patient_id, 'contacts': json.loads(rows[0]['contacts_json']),
+            'helper_note': rows[0]['helper_note']}
 
 
 @app.get('/patients/{patient_id}/risk/history')
