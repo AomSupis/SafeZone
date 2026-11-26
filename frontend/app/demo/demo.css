@@ -36,8 +36,8 @@ body{margin:0}
 .dm-log li{font-size:12px;line-height:1.4;padding:6px 8px;border-radius:8px;background:#fff;border-left:3px solid #c9bdb3}
 .dm-log li.good{border-color:#4f7c43}.dm-log li.warn{border-color:#d38a29}.dm-log li.bad{border-color:#b42318;background:#fff5f4}
 .dm-log time{display:inline-block;margin-right:8px;color:#6b5d54;font-variant-numeric:tabular-nums}
-.dm-map{position:relative;min-width:0}
-.dm-canvas{position:absolute;inset:0}
+.dm-map{position:relative;min-width:0;min-height:0;width:100%;height:100%;margin:0;padding:0;max-width:none}
+.dm .dm-canvas{position:absolute;top:0;right:0;bottom:0;left:0;width:100%;height:100%}
 .dm-maperr{position:absolute;top:12px;left:12px;right:60px;background:#fffffff0;padding:8px 12px;border-radius:8px;font-size:12px;margin:0}
 .dm-legend{position:absolute;left:12px;bottom:12px;margin:0;background:#fffffff0;padding:8px 12px;border-radius:8px;font-size:12px;color:#3f3a36;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
 .dm-legend i{display:inline-block;width:18px;height:0;border-top:3px solid;margin-right:5px;vertical-align:middle}

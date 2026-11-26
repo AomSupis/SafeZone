@@ -429,11 +429,11 @@ export default function DemoConsole() {
         </section>
       </aside>
 
-      <main className="dm-map">
+      <div className="dm-map">
         <div ref={host} className="dm-canvas" />
         {mapError && <p className="dm-maperr">{mapError}</p>}
         <p className="dm-legend"><i className="z" />Safe zone <i className="o" />Outing zone <i className="r" />Planned route <i className="t" />Where she has been</p>
-      </main>
+      </div>
 
       <section className="dm-phone" aria-label="Caregiver app">
         <iframe src="/" title="Caregiver app" />
