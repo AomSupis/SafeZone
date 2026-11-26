@@ -11,6 +11,8 @@ export const CAREGIVER_NAME: Record<Lang, string> = { en: 'Sara', th: 'ซาร
 
 /** A reading older than this is treated as a lost signal (demo: simulator posts every ~2 s). */
 export const STALE_AFTER_S = 30;
+/** In demo mode the console sends a reading every second or so, so a lost signal can be shown sooner. */
+export const DEMO_STALE_AFTER_S = 8;
 /** Metres beyond the usual route, after GPS accuracy, before a detour is considered. */
 export const ROUTE_TOLERANCE_M = 60;
 export const POLL_MS = 2000;

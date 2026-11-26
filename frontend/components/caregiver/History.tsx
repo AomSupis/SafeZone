@@ -1,11 +1,9 @@
 'use client';
-import { clockSpeed } from '../../lib/caregiver/clock';
 import { useMemo } from 'react';
 import MapView from './MapView';
 import { BackBar } from './ui';
 import { useApp } from './context';
-import { STALE_AFTER_S } from '../../lib/caregiver/config';
-import { clockTime, routeSteps, type Location } from '../../lib/caregiver/data';
+import { clockTime, routeSteps, staleLimitS, type Location } from '../../lib/caregiver/data';
 
 type Ev = { at: string; title: string; detail?: string; tone: 'brand' | 'detour' | 'outside' | 'gap' };
 
@@ -43,7 +41,7 @@ export default function History() {
       wasActive = s.reading.active;
       if (i > 0) {
         const gap = (new Date(s.location.timestamp).getTime() - new Date(steps[i - 1].location.timestamp).getTime()) / 1000;
-        if (gap / Math.max(1, clockSpeed()) > STALE_AFTER_S) ev.push({ at: steps[i - 1].location.timestamp, title: t.evGap(Math.max(1, Math.round(gap / 60))), tone: 'gap' });
+        if (gap > staleLimitS()) ev.push({ at: steps[i - 1].location.timestamp, title: t.evGap(Math.max(1, Math.round(gap / 60))), tone: 'gap' });
       }
     }
     if (wasActive && detourAt) ev.push({ at: detourAt.timestamp, title: t.evDetour, detail: t.evOff(Math.round(maxOff)), tone: 'detour' });

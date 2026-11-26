@@ -1,8 +1,8 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { API, PATIENT_ID, POLL_MS, ROUTE_TOLERANCE_M, STALE_AFTER_S } from './config';
+import { API, DEMO_STALE_AFTER_S, PATIENT_ID, POLL_MS, ROUTE_TOLERANCE_M, STALE_AFTER_S } from './config';
 import { assessRoutePoint, distance, type Coordinate, type RouteReading } from '../simulator';
-import { clockNow, clockSpeed, syncClock, type ClockInfo } from './clock';
+import { clockNow, clockSpeed, isDemoClock, syncClock, type ClockInfo } from './clock';
 import { outingAlertSpecs, type Outing, type OutingAlertKind, type OutingInput } from './outings';
 
 export type { Outing, OutingInput } from './outings';
@@ -162,8 +162,9 @@ export function useSafeZone() {
 }
 
 export const ageSeconds = (iso: string, now: number) => Math.max(0, Math.round((now - new Date(iso).getTime()) / 1000));
-/** A reading is stale after STALE_AFTER_S of real time. With the demo clock sped up that is more demo seconds. */
-export const isStale = (latest: Location | null, now: number) => !!latest && ageSeconds(latest.timestamp, now) / Math.max(1, clockSpeed()) > STALE_AFTER_S;
+/** Seconds without a reading before the signal counts as lost, in the same time as reading timestamps (more demo seconds when time is sped up). */
+export const staleLimitS = () => (isDemoClock() ? DEMO_STALE_AFTER_S : STALE_AFTER_S) * Math.max(1, clockSpeed());
+export const isStale = (latest: Location | null, now: number) => !!latest && ageSeconds(latest.timestamp, now) > staleLimitS();
 
 /** Signed metres to a zone's edge: negative inside, positive outside. */
 export function edgeDistance(z: ZoneDetail): number {

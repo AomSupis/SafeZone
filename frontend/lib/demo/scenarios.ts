@@ -54,7 +54,7 @@ export const SCENARIOS: Scenario[] = [
   },
   {
     id: 'signal', title: 'Phone loses signal on the way', speed: 20, startsInMin: 10, lastsMin: 90,
-    blurb: 'Readings stop while she is travelling. The app shows signal lost, then picks up again.',
+    blurb: 'Readings stop while she is travelling. The app shows signal lost after about 8 seconds, then picks up again.',
     steps: [
       { atMin: 5, do: 'tap', action: 'depart' }, { atMin: 5, do: 'move' },
       { atMin: 9, do: 'signal-off' }, { atMin: 14, do: 'signal-on' },
