@@ -1,4 +1,5 @@
 'use client';
+import { clockNow } from '../../lib/caregiver/clock';
 import type { ReactNode } from 'react';
 import { Back, Phone } from './Icons';
 import { useApp } from './context';
@@ -29,8 +30,8 @@ export function CallMumButton({ variant = 'primary', sub }: { variant?: 'primary
   const { t, go } = useApp();
   const href = telHref(PERSON.phone);
   return <a className={`cg-btn cg-btn-primary ${variant === 'primary' ? 'cg-btn-xl' : ''}`} href={href ?? undefined} role={href ? undefined : 'button'} tabIndex={0}
-    onClick={() => go({ name: 'call', at: new Date().toISOString() })}
-    onKeyDown={(e) => { if (!href && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); go({ name: 'call', at: new Date().toISOString() }); } }}>
+    onClick={() => go({ name: 'call', at: new Date(clockNow()).toISOString() })}
+    onKeyDown={(e) => { if (!href && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); go({ name: 'call', at: new Date(clockNow()).toISOString() }); } }}>
     <Phone size={variant === 'primary' ? 24 : 20} />
     {sub ? <span className="cg-btn-stack"><span>{t.call}</span><small>{t.callSub}</small></span> : t.call}
   </a>;

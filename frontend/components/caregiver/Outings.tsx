@@ -1,4 +1,5 @@
 'use client';
+import { clockNow } from '../../lib/caregiver/clock';
 import { useState } from 'react';
 import { Calendar, Clock, Pin, Plus, Shield, Users } from './Icons';
 import { BackBar } from './ui';
@@ -92,7 +93,7 @@ export function OutingForm({ id }: { id: string | null }) {
   const [place, setPlace] = useState<{ name: string; latitude: number; longitude: number } | null>(
     existing ? { name: existing.place_name, latitude: existing.latitude, longitude: existing.longitude } : firstPlace);
   const [radius, setRadius] = useState(existing?.radius_m ?? 150);
-  const [date, setDate] = useState(startParts?.date ?? zonedParts(new Date().toISOString(), PATIENT_TZ).date);
+  const [date, setDate] = useState(startParts?.date ?? zonedParts(new Date(clockNow()).toISOString(), PATIENT_TZ).date);
   const [from, setFrom] = useState(startParts?.time ?? '12:00');
   const [until, setUntil] = useState(endParts?.time ?? '15:00');
   const [repeat, setRepeat] = useState<'once' | 'weekly'>(existing?.repeat ?? 'once');

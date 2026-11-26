@@ -1,4 +1,5 @@
 'use client';
+import { clockSpeed } from '../../lib/caregiver/clock';
 import { useMemo } from 'react';
 import MapView from './MapView';
 import { BackBar } from './ui';
@@ -42,7 +43,7 @@ export default function History() {
       wasActive = s.reading.active;
       if (i > 0) {
         const gap = (new Date(s.location.timestamp).getTime() - new Date(steps[i - 1].location.timestamp).getTime()) / 1000;
-        if (gap > STALE_AFTER_S) ev.push({ at: steps[i - 1].location.timestamp, title: t.evGap(Math.max(1, Math.round(gap / 60))), tone: 'gap' });
+        if (gap / Math.max(1, clockSpeed()) > STALE_AFTER_S) ev.push({ at: steps[i - 1].location.timestamp, title: t.evGap(Math.max(1, Math.round(gap / 60))), tone: 'gap' });
       }
     }
     if (wasActive && detourAt) ev.push({ at: detourAt.timestamp, title: t.evDetour, detail: t.evOff(Math.round(maxOff)), tone: 'detour' });

@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { API, PATIENT_ID, POLL_MS, ROUTE_TOLERANCE_M, STALE_AFTER_S } from './config';
 import { assessRoutePoint, distance, type Coordinate, type RouteReading } from '../simulator';
+import { clockNow, clockSpeed, syncClock, type ClockInfo } from './clock';
 import { outingAlertSpecs, type Outing, type OutingAlertKind, type OutingInput } from './outings';
 
 export type { Outing, OutingInput } from './outings';
@@ -50,7 +51,7 @@ export function useSafeZone() {
   const [data, setData] = useState<Snapshot>(EMPTY);
   const [error, setError] = useState('');
   const [loaded, setLoaded] = useState(false);
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState(() => clockNow());
   // Drop a poll that started before an acknowledgement finished, so it can't undo it.
   const revision = useRef(0);
 
@@ -62,7 +63,9 @@ export function useSafeZone() {
       const startedAt = revision.current;
       try {
         const id = encodeURIComponent(PATIENT_ID);
-        const [history, zones, risks, alerts, places, contacts, outings] = await Promise.all([
+        const sentAt = Date.now();
+        const [, history, zones, risks, alerts, places, contacts, outings] = await Promise.all([
+          getJson<ClockInfo>('/demo/clock', controller.signal, true).then((info) => syncClock(info, (sentAt + Date.now()) / 2)),
           getJson<Location[]>(`/patients/${id}/history?limit=1000`, controller.signal),
           getJson<{ zones: Zone[] }>(`/patients/${id}/safe-zones`, controller.signal),
           getJson<Risk[]>(`/patients/${id}/risk/history?limit=1000`, controller.signal),
@@ -88,7 +91,8 @@ export function useSafeZone() {
       }
     }
     void refresh();
-    const clock = setInterval(() => setNow(Date.now()), 1000);
+    // Tick faster when the demo clock is sped up, so countdowns and elapsed times keep moving.
+    const clock = setInterval(() => setNow((previous) => { const t = clockNow(); return clockSpeed() > 1 || t - previous >= 1000 ? t : previous; }), 250);
     return () => { active = false; controller.abort(); clearTimeout(timer); clearInterval(clock); };
   }, []);
 
@@ -158,7 +162,8 @@ export function useSafeZone() {
 }
 
 export const ageSeconds = (iso: string, now: number) => Math.max(0, Math.round((now - new Date(iso).getTime()) / 1000));
-export const isStale = (latest: Location | null, now: number) => !!latest && ageSeconds(latest.timestamp, now) > STALE_AFTER_S;
+/** A reading is stale after STALE_AFTER_S of real time. With the demo clock sped up that is more demo seconds. */
+export const isStale = (latest: Location | null, now: number) => !!latest && ageSeconds(latest.timestamp, now) / Math.max(1, clockSpeed()) > STALE_AFTER_S;
 
 /** Signed metres to a zone's edge: negative inside, positive outside. */
 export function edgeDistance(z: ZoneDetail): number {

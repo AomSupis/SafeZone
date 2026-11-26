@@ -1,0 +1,443 @@
+'use client';
+// Demo console: a map for steering the simulated patient next to the live caregiver app.
+// Needs the API started with SAFEZONE_DEMO=1 so time can be sped up.
+import { useCallback, useEffect, useRef, useState } from 'react';
+import maplibregl from 'maplibre-gl';
+import { API, PATIENT_ID, PATIENT_TZ } from '../../lib/caregiver/config';
+import { clockNow, clockSpeed, isDemoClock, syncClock, type ClockInfo } from '../../lib/caregiver/clock';
+import type { Outing, OutingInput } from '../../lib/caregiver/outings';
+import type { Zone, Risk, Location } from '../../lib/caregiver/data';
+import { awayHeading, demoSecondsToHhmmss, idle, metres, offset, startRoute, startWander, step, tickPlan, type Coord, type Mode, type Walker } from '../../lib/demo/engine';
+import { fetchRoute } from '../../lib/demo/routing';
+import { SCENARIOS, dueSteps, type CompanionAction, type Scenario } from '../../lib/demo/scenarios';
+
+const HOME: Coord = [-0.1278, 51.5074];
+const HOME_ZONE_M = 300;
+const PLACES: { id: string; name: string; at: Coord }[] = [
+  { id: 'tom', name: "Tom's house", at: [-0.1269, 51.518] },
+  { id: 'priya', name: "Priya's house", at: [-0.141, 51.5033] },
+  { id: 'centre', name: 'Day centre', at: [-0.1195, 51.5055] },
+];
+const SPEEDS = [1, 5, 20, 60];
+const TAPS: { action: CompanionAction; label: string }[] = [
+  { action: 'depart', label: 'Leaving now' }, { action: 'arrived', label: 'Arrived' }, { action: 'ok', label: 'All fine' },
+  { action: 'need_help', label: 'Need help' }, { action: 'cannot_see', label: "Can't see her" }, { action: 'home', label: 'Taking her home' },
+];
+
+type Dest = { name: string; at: Coord };
+type Remote = { zones: Zone[]; outings: Outing[]; risk: Risk | null; latest: Location | null; alerts: number };
+type Entry = { id: number; at: number; text: string; tone: 'info' | 'good' | 'warn' | 'bad' };
+
+const circleRing = (c: Coord, r: number): Coord[] => Array.from({ length: 65 }, (_, i) => offset(c, (i % 64) * (360 / 64), r));
+const line = (points: Coord[]): GeoJSON.Feature<GeoJSON.LineString> => ({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: points.length > 1 ? points : [] } });
+
+function zoneFeatures(zones: Zone[], outings: Outing[]): GeoJSON.FeatureCollection {
+  const rings: { ring: Coord[]; temporary: boolean }[] = zones.map((z) => ({
+    ring: z.shape === 'polygon' ? [...z.points.map((p): Coord => [p[1], p[0]]), [z.points[0][1], z.points[0][0]]] : circleRing([z.longitude, z.latitude], z.radius_m),
+    temporary: false,
+  }));
+  for (const o of outings) if (o.zone_open) rings.push({ ring: circleRing([o.longitude, o.latitude], o.radius_m), temporary: true });
+  return { type: 'FeatureCollection', features: rings.map((r) => ({ type: 'Feature', properties: { temporary: r.temporary }, geometry: { type: 'Polygon', coordinates: [r.ring] } })) };
+}
+
+async function call<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+  const response = await fetch(`${API}${path}`, { method, cache: 'no-store', headers: body ? { 'Content-Type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined });
+  if (!response.ok) {
+    let detail = `HTTP ${response.status}`;
+    try { const j = await response.json(); if (typeof j.detail === 'string') detail = j.detail; } catch { /* keep the status */ }
+    throw new Error(detail);
+  }
+  return (await response.json()) as T;
+}
+
+export default function DemoConsole() {
+  const host = useRef<HTMLDivElement>(null);
+  const map = useRef<maplibregl.Map | null>(null);
+  const patientMarker = useRef<maplibregl.Marker | null>(null);
+  const destMarker = useRef<maplibregl.Marker | null>(null);
+  const [ready, setReady] = useState(false);
+  const [mapError, setMapError] = useState('');
+
+  const walker = useRef<Walker>(idle(HOME));
+  const trail = useRef<Coord[]>([]);
+  const lastStamp = useRef(0);
+  const signalOff = useRef(false);
+  const modeRef = useRef<Mode>('walk');
+  const destRef = useRef<Dest | null>(null);
+  const routeRef = useRef<Coord[] | null>(null);
+  const outingRef = useRef<Outing | null>(null);
+  const scenario = useRef<{ def: Scenario; t0: number; done: number } | null>(null);
+  const logId = useRef(0);
+  const prev = useRef<{ phases: Record<string, string>; state: string; alerts: number; checkin: Record<string, string>; setup: boolean }>({ phases: {}, state: '', alerts: 0, checkin: {}, setup: false });
+
+  const [position, setPosition] = useState<Coord>(HOME);
+  const [mode, setModeState] = useState<Mode>('walk');
+  const [dest, setDestState] = useState<Dest | null>(null);
+  const [route, setRoute] = useState<{ path: Coord[]; source: 'road' | 'straight' } | null>(null);
+  const [moving, setMoving] = useState(false);
+  const [signal, setSignal] = useState(true);
+  const [speed, setSpeed] = useState(1);
+  const [demo, setDemo] = useState<boolean | null>(null);
+  const [now, setNow] = useState(() => clockNow());
+  const [remote, setRemote] = useState<Remote>({ zones: [], outings: [], risk: null, latest: null, alerts: 0 });
+  const [log, setLog] = useState<Entry[]>([]);
+  const [busy, setBusy] = useState('');
+  const [startsIn, setStartsIn] = useState(10);
+  const [lasts, setLasts] = useState(90);
+  const [running, setRunning] = useState<string | null>(null);
+  const [error, setError] = useState('');
+
+  const addLog = useCallback((text: string, tone: Entry['tone'] = 'info') => {
+    logId.current += 1;
+    setLog((l) => [{ id: logId.current, at: clockNow(), text, tone }, ...l].slice(0, 80));
+  }, []);
+  const fail = useCallback((e: unknown) => { const m = e instanceof Error ? e.message : 'Something went wrong'; setError(m); addLog(m, 'bad'); }, [addLog]);
+
+  const setDest = (d: Dest | null) => { destRef.current = d; setDestState(d); routeRef.current = null; setRoute(null); };
+  const setMode = (m: Mode) => { modeRef.current = m; setModeState(m); };
+
+  const post = useCallback(async (at: Coord, accuracy = 8) => {
+    lastStamp.current = Math.max(clockNow(), lastStamp.current + 1);
+    await call('/locations', 'POST', { patient_id: PATIENT_ID, latitude: at[1], longitude: at[0], timestamp: new Date(lastStamp.current).toISOString(), accuracy_m: accuracy, scenario: 'normal' });
+  }, []);
+
+  const place = useCallback(async (at: Coord, send = true) => {
+    walker.current = idle(at);
+    setMoving(false); setPosition(at);
+    trail.current = [...trail.current, at].slice(-2000);
+    if (send && !signalOff.current) { try { await post(at); } catch (e) { fail(e); } }
+  }, [post, fail]);
+
+  const go = useCallback(async (): Promise<Coord[] | null> => {
+    const target = destRef.current;
+    if (!target) { setError('Click the map to pin a destination first.'); return null; }
+    setError('');
+    const from = walker.current.position;
+    const result = await fetchRoute(from, target.at, modeRef.current);
+    routeRef.current = result.path;
+    setRoute(result);
+    walker.current = startRoute(from, result.path);
+    setMoving(walker.current.kind !== 'idle');
+    const length = Math.round(walker.current.kind === 'route' ? walker.current.track.total : 0);
+    addLog(`Heading to ${target.name}: ${length} m by ${result.source === 'road' ? 'road' : 'straight line (routing unavailable)'}`, 'info');
+    return result.path;
+  }, [addLog]);
+
+  const setClock = useCallback(async (next: number) => {
+    try {
+      const info = await call<ClockInfo>('/demo/clock', 'POST', { speed: next });
+      syncClock(info); setSpeed(info.speed);
+    } catch (e) { fail(e); }
+  }, [fail]);
+
+  const tap = useCallback(async (action: CompanionAction) => {
+    const o = outingRef.current;
+    if (!o) { setError('Plan an outing first.'); return; }
+    try { await call(`/checkin/${o.companion_token}`, 'POST', { action }); addLog(`Companion tapped: ${TAPS.find((t) => t.action === action)?.label ?? action}`, 'info'); }
+    catch (e) { fail(e); }
+  }, [addLog, fail]);
+
+  const ensureHomeZone = useCallback(async () => {
+    await call(`/patients/${PATIENT_ID}/safe-zones`, 'PUT', { zones: [{ name: 'Home', latitude: HOME[1], longitude: HOME[0], radius_m: HOME_ZONE_M }] });
+  }, []);
+
+  const createOuting = useCallback(async (target: Dest, startMin: number, lengthMin: number): Promise<Outing> => {
+    const start = clockNow() + startMin * 60_000;
+    const body: OutingInput = {
+      title: `Visit: ${target.name}`, place_name: target.name, latitude: target.at[1], longitude: target.at[0], radius_m: 150,
+      start: new Date(start).toISOString(), end: new Date(start + lengthMin * 60_000).toISOString(), repeat: 'once', tz: PATIENT_TZ,
+      companion_name: 'Priya', checkin_interval_min: 30, travel_min: 30,
+    };
+    const created = await call<Outing>(`/patients/${PATIENT_ID}/outings`, 'POST', body);
+    outingRef.current = created;
+    addLog(`Outing planned: ${target.name}, starts in ${startMin} min`, 'good');
+    return created;
+  }, [addLog]);
+
+  const resetDemo = useCallback(async () => {
+    setBusy('reset'); setError('');
+    try {
+      scenario.current = null; setRunning(null); outingRef.current = null; signalOff.current = false; setSignal(true);
+      const info = await call<ClockInfo>('/demo/reset', 'POST', { patient_id: PATIENT_ID });
+      syncClock(info); setSpeed(info.speed);
+      await ensureHomeZone();
+      trail.current = []; setDest(null);
+      prev.current = { phases: {}, state: '', alerts: 0, checkin: {}, setup: true };
+      setLog([]);
+      await place(HOME);
+      addLog('Demo reset. Mum is at home.', 'good');
+    } catch (e) { fail(e); } finally { setBusy(''); }
+  }, [ensureHomeZone, place, addLog, fail]);
+
+  const runScenario = useCallback(async (def: Scenario) => {
+    setBusy('scenario'); setError('');
+    try {
+      await resetDemo();
+      const target: Dest = { name: PLACES[0].name, at: PLACES[0].at };
+      setDest(target);
+      const info = await call<ClockInfo>('/demo/clock', 'POST', { speed: def.speed });
+      syncClock(info); setSpeed(info.speed);
+      setMode('walk');
+      const result = await fetchRoute(HOME, target.at, 'walk');
+      routeRef.current = result.path; setRoute(result);
+      await createOuting(target, def.startsInMin, def.lastsMin);
+      scenario.current = { def, t0: clockNow(), done: 0 };
+      setRunning(def.id);
+      addLog(`Scenario started: ${def.title} at ${def.speed}x`, 'good');
+    } catch (e) { fail(e); } finally { setBusy(''); }
+  }, [resetDemo, createOuting, addLog, fail]);
+
+  const stopScenario = () => { scenario.current = null; setRunning(null); addLog('Scenario stopped', 'info'); };
+
+  // ---- Map ------------------------------------------------------------------------------------
+  useEffect(() => {
+    if (!host.current) return;
+    const m = new maplibregl.Map({ container: host.current, style: 'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json', center: HOME, zoom: 14.6 });
+    map.current = m;
+    m.addControl(new maplibregl.NavigationControl(), 'top-right');
+    m.doubleClickZoom.disable();
+    m.on('error', () => setMapError('Some map tiles could not load. The controls still work.'));
+    m.on('load', () => {
+      m.addSource('zones', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+      m.addLayer({ id: 'zones-fill', type: 'fill', source: 'zones', paint: { 'fill-color': ['case', ['get', 'temporary'], '#6B3F69', '#0e886e'], 'fill-opacity': 0.09 } });
+      m.addLayer({ id: 'zones-edge', type: 'line', source: 'zones', paint: { 'line-color': ['case', ['get', 'temporary'], '#6B3F69', '#2d947d'], 'line-width': 2, 'line-dasharray': [4, 3] } });
+      for (const id of ['route', 'trail']) m.addSource(id, { type: 'geojson', data: line([]) });
+      m.addLayer({ id: 'route-line', type: 'line', source: 'route', paint: { 'line-color': '#6B3F69', 'line-width': 4, 'line-opacity': 0.5, 'line-dasharray': [2, 1.5] } });
+      m.addLayer({ id: 'trail-line', type: 'line', source: 'trail', paint: { 'line-color': '#087f5b', 'line-width': 4 } });
+      setReady(true);
+    });
+    const home = document.createElement('div'); home.className = 'dm-home'; home.textContent = 'H'; home.setAttribute('aria-label', 'Home');
+    new maplibregl.Marker({ element: home }).setLngLat(HOME).addTo(m);
+    const patient = document.createElement('div'); patient.className = 'dm-patient'; patient.textContent = 'M'; patient.title = 'Drag to move Mum';
+    const pm = new maplibregl.Marker({ element: patient, draggable: true }).setLngLat(HOME).addTo(m);
+    pm.on('dragend', () => { const p = pm.getLngLat(); void place([p.lng, p.lat]); addLog('Mum moved by hand', 'info'); });
+    patientMarker.current = pm;
+    m.on('click', (e) => {
+      const at: Coord = [e.lngLat.lng, e.lngLat.lat];
+      const near = PLACES.find((p) => metres(p.at, at) < 80);
+      setDest({ name: near?.name ?? 'Pinned place', at });
+    });
+    return () => { destMarker.current?.remove(); pm.remove(); m.remove(); map.current = null; patientMarker.current = null; destMarker.current = null; };
+    // The map is built once; place and addLog are stable.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => { patientMarker.current?.setLngLat(position); }, [position]);
+  useEffect(() => {
+    const m = map.current; if (!m) return;
+    if (!dest) { destMarker.current?.remove(); destMarker.current = null; return; }
+    if (!destMarker.current) destMarker.current = new maplibregl.Marker({ color: '#6B3F69' }).setLngLat(dest.at).addTo(m);
+    else destMarker.current.setLngLat(dest.at);
+  }, [dest]);
+  useEffect(() => {
+    const m = map.current; if (!m || !ready) return;
+    (m.getSource('route') as maplibregl.GeoJSONSource).setData(line(route?.path ?? []));
+  }, [route, ready]);
+  useEffect(() => {
+    const m = map.current; if (!m || !ready) return;
+    (m.getSource('zones') as maplibregl.GeoJSONSource).setData(zoneFeatures(remote.zones, remote.outings));
+  }, [remote.zones, remote.outings, ready]);
+  useEffect(() => {
+    const m = map.current; if (!m || !ready) return;
+    (m.getSource('trail') as maplibregl.GeoJSONSource).setData(line(trail.current));
+  }, [position, ready]);
+
+  // ---- Polling the API (same data the caregiver app sees) ------------------------------------
+  useEffect(() => {
+    let active = true; let timer: ReturnType<typeof setTimeout>;
+    async function poll() {
+      try {
+        const sentAt = Date.now();
+        const [info, zones, history, risk, alerts, outings] = await Promise.all([
+          call<ClockInfo>('/demo/clock'),
+          call<{ zones: Zone[] }>(`/patients/${PATIENT_ID}/safe-zones`),
+          call<Location[]>(`/patients/${PATIENT_ID}/history?limit=1`),
+          call<Risk[]>(`/patients/${PATIENT_ID}/risk/history?limit=1`),
+          call<{ id: number; acknowledged_at: string | null }[]>(`/patients/${PATIENT_ID}/alerts?limit=100`),
+          call<{ outings: Outing[] }>(`/patients/${PATIENT_ID}/outings`),
+        ]);
+        if (!active) return;
+        syncClock(info, (sentAt + Date.now()) / 2); setSpeed(info.speed); setDemo(info.enabled);
+        const latest = history.at(-1) ?? null; const lastRisk = risk.at(-1) ?? null;
+        const open = alerts.filter((a) => !a.acknowledged_at).length;
+        setRemote({ zones: zones.zones, outings: outings.outings, risk: lastRisk, latest, alerts: open });
+        const live = outings.outings.find((o) => ['starting', 'at_destination', 'travelling', 'not_arrived', 'overdue'].includes(o.phase)) ?? outings.outings.find((o) => o.phase === 'upcoming') ?? null;
+        if (live) outingRef.current = live;
+        // First run: make sure there is a home zone and a reading, and put the marker where she is.
+        if (!prev.current.setup && info.enabled) {
+          prev.current.setup = true;
+          if (zones.zones.length === 0) await ensureHomeZone();
+          if (latest) { walker.current = idle([latest.longitude, latest.latitude]); setPosition([latest.longitude, latest.latitude]); } else await place(HOME);
+        }
+        // Event log from changes
+        const p = prev.current;
+        for (const o of outings.outings) {
+          if (p.phases[o.id] && p.phases[o.id] !== o.phase) addLog(`Outing is now "${o.phase.replace('_', ' ')}"`, o.phase === 'not_arrived' || o.phase === 'overdue' ? 'bad' : 'info');
+          p.phases[o.id] = o.phase;
+          const c = o.checkin?.status ?? '';
+          if (p.checkin[o.id] !== undefined && p.checkin[o.id] !== c && c) addLog(`Check-in is ${c}`, c === 'missed' ? 'bad' : c === 'due' ? 'warn' : 'info');
+          p.checkin[o.id] = c;
+        }
+        const state = lastRisk ? `${lastRisk.geofence_state}${lastRisk.paused ? ' paused' : ''}` : '';
+        if (p.state && state && p.state !== state) addLog(lastRisk?.paused ? `Zone: ${lastRisk.geofence_state} (exit alert paused while travelling)` : `Zone: ${lastRisk?.geofence_state}`, lastRisk?.geofence_state === 'outside' && !lastRisk.paused ? 'bad' : 'info');
+        if (state) p.state = state;
+        if (open > p.alerts) addLog('Alert raised in the caregiver app', 'bad');
+        p.alerts = open;
+        setError((e) => (e.startsWith('Cannot reach') ? '' : e));
+      } catch (e) {
+        if (active) { setError(`Cannot reach the API at ${API}. ${e instanceof Error ? e.message : ''}`); }
+      } finally { if (active) timer = setTimeout(poll, 2000); }
+    }
+    void poll();
+    return () => { active = false; clearTimeout(timer); };
+  }, [addLog, ensureHomeZone, place]);
+
+  // ---- Movement and scenario loop -------------------------------------------------------------
+  useEffect(() => {
+    let stop = false; let timer: ReturnType<typeof setTimeout>;
+    async function loop() {
+      let wait = 1000;
+      try {
+        const live = isDemoClock() && clockSpeed() > 0;
+        if (live) {
+          const w = walker.current;
+          const plan = tickPlan(modeRef.current, clockSpeed());
+          if (w.kind !== 'idle' && plan) {
+            const next = step(w, plan.metres);
+            walker.current = next.walker; setPosition(next.walker.position);
+            trail.current = [...trail.current, next.walker.position].slice(-2000);
+            wait = plan.intervalMs;
+            if (!signalOff.current) await post(next.walker.position);
+            if (next.arrived) { setMoving(false); addLog(`Mum reached ${destRef.current?.name ?? 'the destination'}`, 'good'); }
+          } else if (!signalOff.current) {
+            await post(w.position);
+          }
+          const run = scenario.current;
+          if (run) {
+            const elapsed = (clockNow() - run.t0) / 60_000;
+            for (const s of dueSteps(run.def, elapsed, run.done)) {
+              run.done += 1;
+              if (s.do === 'tap') await tap(s.action);
+              else if (s.do === 'move') { const path = routeRef.current; if (path) { walker.current = startRoute(walker.current.position, path); setMoving(true); addLog('Mum sets off', 'info'); } }
+              else if (s.do === 'stop') { walker.current = idle(walker.current.position); setMoving(false); addLog('Mum stops walking', 'warn'); }
+              else if (s.do === 'wander') { const d = destRef.current; walker.current = startWander(walker.current.position, d ? awayHeading(walker.current.position, d.at) : 90); setMoving(true); addLog('Mum turns away from the destination', 'warn'); }
+              else if (s.do === 'resume') await go();
+              else if (s.do === 'signal-off') { signalOff.current = true; setSignal(false); addLog('Signal lost', 'warn'); }
+              else if (s.do === 'signal-on') { signalOff.current = false; setSignal(true); addLog('Signal back', 'good'); }
+            }
+          }
+        }
+      } catch (e) { fail(e); wait = 2000; }
+      if (!stop) timer = setTimeout(loop, wait);
+    }
+    timer = setTimeout(loop, 500);
+    return () => { stop = true; clearTimeout(timer); };
+  }, [post, tap, go, addLog, fail]);
+
+  useEffect(() => { const i = setInterval(() => setNow(clockNow()), 250); return () => clearInterval(i); }, []);
+
+  // ---- View -----------------------------------------------------------------------------------
+  const outing = remote.outings.find((o) => ['starting', 'at_destination', 'travelling', 'not_arrived', 'overdue'].includes(o.phase)) ?? remote.outings.find((o) => o.phase === 'upcoming') ?? null;
+  const distanceLeft = walker.current.kind === 'route' ? Math.max(0, Math.round(walker.current.track.total - walker.current.along)) : dest ? Math.round(metres(position, dest.at)) : null;
+  const disabled = demo === false;
+
+  return (
+    <div className="dm">
+      <aside className="dm-side">
+        <header>
+          <p className="dm-eyebrow">SAFEZONE · DEMO CONSOLE</p>
+          <h1>Steer the patient</h1>
+          <a href="/" className="dm-link">Caregiver app</a>
+        </header>
+        {demo === false && <p className="dm-warn" role="alert">Demo mode is off. Start the API with <code>SAFEZONE_DEMO=1</code> to use these controls.</p>}
+        {error && <p className="dm-warn" role="alert">{error}</p>}
+
+        <section>
+          <h2>Time</h2>
+          <p className="dm-clock">{demoSecondsToHhmmss(now, PATIENT_TZ)} <span>{PATIENT_TZ}</span></p>
+          <div className="dm-row" role="group" aria-label="Time speed">
+            {SPEEDS.map((s) => <button key={s} disabled={disabled} className={speed === s ? 'on' : ''} onClick={() => void setClock(s)}>{s}x</button>)}
+            <button disabled={disabled} className={speed === 0 ? 'on' : ''} onClick={() => void setClock(0)}>Pause</button>
+          </div>
+        </section>
+
+        <section>
+          <h2>Mum</h2>
+          <div className="dm-row" role="group" aria-label="How she travels">
+            <button className={mode === 'walk' ? 'on' : ''} onClick={() => setMode('walk')}>Walking</button>
+            <button className={mode === 'car' ? 'on' : ''} onClick={() => setMode('car')}>In a car</button>
+          </div>
+          <p className="dm-hint">Drag the M marker to place her anywhere. Click the map to pin a destination.</p>
+          <p className="dm-meta">{moving ? 'Moving' : 'Standing still'} · {signal ? 'signal good' : 'signal lost'}{distanceLeft !== null && dest ? ` · ${distanceLeft} m to ${dest.name}` : ''}</p>
+          <div className="dm-row">
+            <button className="primary" disabled={disabled || !dest} onClick={() => void go()}>{moving ? 'Re-route' : 'Go to destination'}</button>
+            <button disabled={disabled || !moving} onClick={() => { walker.current = idle(walker.current.position); setMoving(false); addLog('Mum stops walking', 'warn'); }}>Stop</button>
+          </div>
+          <div className="dm-row">
+            <button disabled={disabled} onClick={() => { const d = destRef.current; walker.current = startWander(walker.current.position, d ? awayHeading(walker.current.position, d.at) : 90); setMoving(true); addLog('Mum turns away from the destination', 'warn'); }}>Wander off</button>
+            <button disabled={disabled} className={!signal ? 'on' : ''} onClick={() => { signalOff.current = !signalOff.current; setSignal(!signalOff.current); addLog(signalOff.current ? 'Signal lost' : 'Signal back', signalOff.current ? 'warn' : 'good'); }}>{signal ? 'Lose signal' : 'Restore signal'}</button>
+          </div>
+          <p className="dm-label">Place her at</p>
+          <div className="dm-row wrap">
+            <button disabled={disabled} onClick={() => { void place(HOME); addLog('Mum is back home', 'info'); }}>Home</button>
+            {PLACES.map((p) => <button key={p.id} disabled={disabled} onClick={() => { void place(p.at); addLog(`Mum placed at ${p.name}`, 'info'); }}>{p.name}</button>)}
+          </div>
+          <p className="dm-label">Destination</p>
+          <div className="dm-row wrap">
+            {PLACES.map((p) => <button key={p.id} className={dest?.name === p.name ? 'on' : ''} onClick={() => setDest({ name: p.name, at: p.at })}>{p.name}</button>)}
+          </div>
+          <p className="dm-meta">{dest ? `${dest.name}${route ? ` · route by ${route.source === 'road' ? 'road' : 'straight line'}` : ''}` : 'No destination pinned'}</p>
+        </section>
+
+        <section>
+          <h2>Outing</h2>
+          <div className="dm-fields">
+            <label>Starts in (min)<input type="number" min={0} max={600} value={startsIn} onChange={(e) => setStartsIn(Math.max(0, Number(e.target.value) || 0))} /></label>
+            <label>Lasts (min)<input type="number" min={15} max={1440} value={lasts} onChange={(e) => setLasts(Math.max(15, Number(e.target.value) || 15))} /></label>
+          </div>
+          <button className="primary full" disabled={disabled || !dest || busy !== ''} onClick={() => { if (dest) createOuting(dest, startsIn, lasts).catch(fail); }}>Plan outing to destination</button>
+          <p className="dm-meta">{outing ? `${outing.title}: ${outing.phase.replace('_', ' ')}${outing.checkin ? ` · check-in ${outing.checkin.status}` : ''}` : 'No outing planned'}</p>
+          <p className="dm-label">Priya on LINE</p>
+          <div className="dm-row wrap">
+            {TAPS.map((t) => <button key={t.action} disabled={disabled || !outing} onClick={() => void tap(t.action)}>{t.label}</button>)}
+          </div>
+        </section>
+
+        <section>
+          <h2>Scenarios</h2>
+          <ul className="dm-scenarios">
+            {SCENARIOS.map((s) => (
+              <li key={s.id} className={running === s.id ? 'on' : ''}>
+                <div><strong>{s.title}</strong><span>{s.blurb}</span></div>
+                <button disabled={disabled || busy !== ''} onClick={() => void runScenario(s)}>{running === s.id ? 'Restart' : `Run at ${s.speed}x`}</button>
+              </li>
+            ))}
+          </ul>
+          <div className="dm-row">
+            {running && <button onClick={stopScenario}>Stop scenario</button>}
+            <button disabled={disabled || busy !== ''} onClick={() => void resetDemo()}>Reset demo</button>
+          </div>
+        </section>
+
+        <section>
+          <h2>What the system did</h2>
+          {log.length === 0 ? <p className="dm-hint">Events appear here as they happen.</p> : (
+            <ol className="dm-log" aria-live="polite">
+              {log.map((e) => <li key={e.id} className={e.tone}><time>{demoSecondsToHhmmss(e.at, PATIENT_TZ)}</time>{e.text}</li>)}
+            </ol>
+          )}
+        </section>
+      </aside>
+
+      <main className="dm-map">
+        <div ref={host} className="dm-canvas" />
+        {mapError && <p className="dm-maperr">{mapError}</p>}
+        <p className="dm-legend"><i className="z" />Safe zone <i className="o" />Outing zone <i className="r" />Planned route <i className="t" />Where she has been</p>
+      </main>
+
+      <section className="dm-phone" aria-label="Caregiver app">
+        <iframe src="/" title="Caregiver app" />
+      </section>
+    </div>
+  );
+}

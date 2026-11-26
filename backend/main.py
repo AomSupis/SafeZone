@@ -16,10 +16,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, field_validator
 
 if __package__:
+    from .clock import MAX_SPEED, clock
     from .geofencing import assess
     from . import line_notify
     from .outings import due_prompts, iso, outing_zone, parse, status as outing_status
 else:
+    from clock import MAX_SPEED, clock
     from geofencing import assess
     import line_notify
     from outings import due_prompts, iso, outing_zone, parse, status as outing_status
@@ -325,7 +327,7 @@ def acknowledge_alert(patient_id: str, alert_id: int):
         # COALESCE makes retries idempotent and preserves the first acknowledgement.
         cur = db.execute("""UPDATE alerts SET acknowledged_at=COALESCE(acknowledged_at, ?)
             WHERE id=? AND patient_id=?""",
-            (datetime.now(timezone.utc).isoformat(timespec='microseconds'), alert_id, patient_id))
+            (clock.now().isoformat(timespec='microseconds'), alert_id, patient_id))
         if cur.rowcount == 0:
             raise HTTPException(status_code=404, detail='Alert not found for this patient')
         row = dict(db.execute('SELECT * FROM alerts WHERE id=? AND patient_id=?',
@@ -400,7 +402,7 @@ def outing_values(patient_id, body, outing_id, token):
 
 
 def snapshot(db, patient_id, outing_id, at=None):
-    at = at or datetime.now(timezone.utc)
+    at = at or clock.now()
     for row, events in load_outings(db, patient_id, outing_id):
         return outing_status(row, events, at)
     raise HTTPException(status_code=404, detail='Outing not found for this patient')
@@ -437,7 +439,7 @@ def update_outing(patient_id: str, outing_id: str, body: OutingIn):
 @app.get('/patients/{patient_id}/outings')
 def list_outings(patient_id: str, at: Optional[datetime] = None):
     require_patient_id(patient_id)
-    at = (at or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    at = (at or clock.now()).astimezone(timezone.utc)
     with database() as db:
         return {'patient_id': patient_id, 'at': iso(at),
                 'outings': [outing_status(row, events, at) for row, events in load_outings(db, patient_id)]}
@@ -452,7 +454,7 @@ class OutingEventIn(BaseModel):
 @app.post('/patients/{patient_id}/outings/{outing_id}/events')
 def outing_event(patient_id: str, outing_id: str, body: OutingEventIn):
     require_patient_id(patient_id)
-    now = (body.at or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    now = (body.at or clock.now()).astimezone(timezone.utc)
     with LOCK, database() as db:
         current = snapshot(db, patient_id, outing_id, now)
         add_event(db, outing_id, current['occurrence_start'], body.kind, now, str(body.minutes) if body.kind == 'extended' else '')
@@ -471,7 +473,7 @@ def send_prompt(db, row, events, kind, now, key):
 def dispatch_prompts(patient_id: str, at: Optional[datetime] = None):
     """Send any prompts that are due. Meant to be called every minute or so by a scheduler."""
     require_patient_id(patient_id)
-    now = (at or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    now = (at or clock.now()).astimezone(timezone.utc)
     sent = []
     with LOCK, database() as db:
         for row, events in load_outings(db, patient_id):
@@ -487,7 +489,7 @@ def dispatch_prompts(patient_id: str, at: Optional[datetime] = None):
 def ask_companion(patient_id: str, outing_id: str, at: Optional[datetime] = None):
     """The caregiver's 'Ask <companion> now' button."""
     require_patient_id(patient_id)
-    now = (at or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    now = (at or clock.now()).astimezone(timezone.utc)
     with LOCK, database() as db:
         for row, events in load_outings(db, patient_id, outing_id):
             st = outing_status(row, events, now)
@@ -516,7 +518,7 @@ def companion_view(db, token, now):
 
 @app.get('/checkin/{token}')
 def companion_get(token: str, at: Optional[datetime] = None):
-    now = (at or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    now = (at or clock.now()).astimezone(timezone.utc)
     with database() as db:
         row, events, st = companion_view(db, token, now)
     prompt = ({'starting': 'depart', 'upcoming': 'depart', 'travelling': 'arrive', 'not_arrived': 'arrive'}.get(st['phase'])
@@ -533,7 +535,7 @@ class CompanionAction(BaseModel):
 
 @app.post('/checkin/{token}')
 def companion_post(token: str, body: CompanionAction):
-    now = (body.at or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    now = (body.at or clock.now()).astimezone(timezone.utc)
     kind, note = COMPANION_ACTIONS[body.action]
     with LOCK, database() as db:
         row, events, st = companion_view(db, token, now)
@@ -542,3 +544,61 @@ def companion_post(token: str, body: CompanionAction):
         add_event(db, row['id'], st['occurrence_start'], kind, now, note)
         db.commit()
     return {'status': 'recorded', 'action': body.action}
+
+
+# ---- Demo console (only when SAFEZONE_DEMO=1) -----------------------------------------------
+
+def require_demo():
+    if not clock.enabled:
+        raise HTTPException(status_code=404, detail='Demo mode is off. Start the API with SAFEZONE_DEMO=1.')
+
+
+@app.get('/demo/clock')
+def demo_clock():
+    """Always answers, so apps can tell demo mode from normal mode. 'now' is the API's current time."""
+    return clock.snapshot()
+
+
+class ClockIn(BaseModel):
+    speed: Optional[float] = Field(default=None, ge=0, le=MAX_SPEED)
+    to: Optional[datetime] = None
+
+    @field_validator('to')
+    @classmethod
+    def need_timezone(cls, dt):
+        if dt is not None and (dt.tzinfo is None or dt.utcoffset() is None):
+            raise ValueError('to must include a timezone')
+        return dt
+
+
+@app.post('/demo/clock')
+def demo_set_clock(body: ClockIn):
+    require_demo()
+    clock.set(speed=body.speed, to=body.to)
+    return clock.snapshot()
+
+
+class DemoReset(BaseModel):
+    patient_id: str = Field(default='patient_001', min_length=1, max_length=64, pattern=r'^[a-zA-Z0-9_-]+$')
+    keep_outings: bool = False
+    reset_clock: bool = True
+
+
+@app.post('/demo/reset')
+def demo_reset(body: DemoReset = DemoReset()):
+    """Clear a patient's readings, alerts and outing history so a scenario starts clean. Safe zones stay."""
+    require_demo()
+    with LOCK, database() as db:
+        pid = body.patient_id
+        db.execute('DELETE FROM alerts WHERE patient_id=?', (pid,))
+        db.execute('DELETE FROM risk_assessments WHERE patient_id=?', (pid,))
+        db.execute('DELETE FROM gps_locations WHERE patient_id=?', (pid,))
+        if body.keep_outings:
+            db.execute('DELETE FROM outing_events WHERE outing_id IN (SELECT id FROM outings WHERE patient_id=?)', (pid,))
+        else:
+            db.execute('DELETE FROM outing_events WHERE outing_id IN (SELECT id FROM outings WHERE patient_id=?)', (pid,))
+            db.execute('DELETE FROM outings WHERE patient_id=?', (pid,))
+        db.commit()
+    if body.reset_clock:
+        clock.reset()
+    return clock.snapshot()

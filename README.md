@@ -195,6 +195,25 @@ and the person with her checks in by tapping a link: no app or account is needed
 - **Demo only:** the companion link is a secret token in the URL. There is no sign-in, and the API is not secured
   for real patient data.
 
+## Demo console (map, speed-up and scenarios)
+
+For presentations. A map beside the live caregiver app lets you move the simulated patient, pin a destination and watch her travel there at up to 60x speed.
+
+```bash
+SAFEZONE_DEMO=1 uvicorn backend.main:app --reload    # demo mode: lets the API clock run faster
+cd frontend && npm run dev                           # then open http://localhost:3000/demo
+```
+
+- **Time.** With `SAFEZONE_DEMO=1` every "now" in the API comes from one clock (`backend/clock.py`) that the console can speed up (1x, 5x, 20x, 60x) or pause. Outing windows, check-in grace periods, companion taps and acknowledgements all follow it, and the caregiver app reads the same clock from `GET /demo/clock`. Without the variable the clock is the wall clock and `POST /demo/clock` and `POST /demo/reset` return 404.
+- **Map.** Drag the M marker to place her. Click the map to pin a destination, then "Go to destination". The route comes from the public OpenStreetMap routing servers (walking or car) and falls back to a straight line when they are unreachable. Each step is at most 100 m, so a small zone is never skipped over at high speed.
+- **Outing and companion.** "Plan outing to destination" creates an outing starting in N minutes. The "Priya on LINE" buttons do what the LINE buttons do, so the demo needs no LINE account.
+- **Faults.** Stop, wander off course, lose signal.
+- **Scenarios.** One click resets the demo, plans an outing and plays a scripted run (arrives on time, leaves without telling anyone, stops on the way, wanders off, arrives then nobody checks in, asks for help, loses signal). The "What the system did" list shows each phase change and alert.
+- **Reset demo** clears readings, alerts and outings for the patient and puts time back to normal. Safe zones are kept (a Home zone is created if there is none).
+- Set `NEXT_PUBLIC_PATIENT_TZ` (default `Asia/Bangkok`) to change the timezone outing times are shown in. The demo places Mum at a London address, matching the simulator's usual route.
+- No browser needed to check the chain: `node --experimental-strip-types frontend/scripts/demo-headless.mjs on-time 120` plays a scenario against a running demo-mode API and prints each phase change.
+- Not modelled yet: the journey home. Tapping "Taking her home" ends the outing and closes its zone straight away, so a scenario stops while she is still at the destination.
+
 ## Offline datasets for ML experiments
 
 Generate independent synthetic journeys without starting the backend:
