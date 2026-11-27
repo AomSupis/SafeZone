@@ -4,7 +4,8 @@ import EditMap, { type Draft } from './EditMap';
 import { BackBar } from './ui';
 import { Pin, Plus } from './Icons';
 import { useApp } from './context';
-import { USUAL_ROUTE, type Coordinate } from '../../lib/simulator';
+import type { Coordinate } from '../../lib/simulator';
+import { USUAL_ROUTE } from '../../lib/caregiver/patient';
 import { zoneCentre, type Zone } from '../../lib/caregiver/data';
 
 const MIN_R = 100, MAX_R = 800;

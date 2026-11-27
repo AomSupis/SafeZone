@@ -1,7 +1,8 @@
 'use client';
 import { useEffect, useRef } from 'react';
 import maplibregl, { type GeoJSONSource, type Map as MlMap, type Marker } from 'maplibre-gl';
-import { circle, USUAL_ROUTE, type Coordinate } from '../../lib/simulator';
+import { circle, type Coordinate } from '../../lib/simulator';
+import { USUAL_ROUTE } from '../../lib/caregiver/patient';
 import type { Location, Risk, RouteStep, Zone } from '../../lib/caregiver/data';
 
 const STYLE = 'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json';

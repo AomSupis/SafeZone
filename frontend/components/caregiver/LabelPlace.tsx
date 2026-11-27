@@ -3,7 +3,8 @@ import { useState } from 'react';
 import EditMap from './EditMap';
 import { BackBar } from './ui';
 import { useApp } from './context';
-import { USUAL_ROUTE, type Coordinate } from '../../lib/simulator';
+import type { Coordinate } from '../../lib/simulator';
+import { USUAL_ROUTE } from '../../lib/caregiver/patient';
 import { zoneCentre, type PlaceKind } from '../../lib/caregiver/data';
 
 const KINDS: PlaceKind[] = ['home', 'family', 'shops', 'health', 'temple', 'park', 'other'];
