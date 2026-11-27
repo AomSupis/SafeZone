@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field, field_validator
 if __package__:
     from .clock import MAX_SPEED, clock
     from .geofencing import assess
-    from . import line_notify, health_sample, voice_checkin_contract
+    from . import line_notify, health_live, health_sample, voice_checkin_contract
     from .ladder import service as incidents, store as ladder_store
     from .ladder.states import IllegalTransition
     from .ladder.dispatcher import Dispatcher
@@ -30,6 +30,7 @@ else:
     from ladder import service as incidents, store as ladder_store
     from ladder.states import IllegalTransition
     from ladder.dispatcher import Dispatcher
+    import health_live
     import health_sample
     import voice_checkin_contract
     from outings import due_prompts, iso, outing_zone, parse, status as outing_status
@@ -657,6 +658,23 @@ def incident_row(db, patient_id, incident_id):
 def get_health_sample(patient_id: str):
     require_patient_id(patient_id)
     return health_sample.sample(patient_id, clock.now())
+
+
+@app.get('/patients/{patient_id}/health/live')
+def get_health_live(patient_id: str):
+    """Sample heart rate for this moment on the demo clock, raised while the latest readings show her outside
+    every zone (and not on a paused outing) or moving. Display only: it never opens an incident."""
+    require_patient_id(patient_id)
+    now = clock.now()
+    rows = get_rows('''SELECT g.timestamp, g.latitude, g.longitude, g.scenario, r.state, r.assessment_json
+        FROM gps_locations g LEFT JOIN risk_assessments r ON r.location_id = g.id
+        WHERE g.patient_id=? ORDER BY julianday(g.timestamp) DESC, g.id DESC LIMIT 200''', (patient_id,))
+    readings = [health_live.Reading(timestamp=parse(r['timestamp']), latitude=r['latitude'], longitude=r['longitude'],
+                                    geofence_state=r['state'],
+                                    paused=bool(json.loads(r['assessment_json']).get('paused')) if r['assessment_json'] else False,
+                                    scenario=r['scenario']) for r in rows]
+    resting = health_sample.sample(patient_id, now)['days'][-1]['resting_hr']
+    return health_live.live_sample(patient_id, now, readings, resting)
 
 
 class RecipientIn(BaseModel):
