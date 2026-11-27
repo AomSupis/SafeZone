@@ -185,8 +185,8 @@ def test_dispatch_sends_each_prompt_once(client, monkeypatch):
     assert [s['kind'] for s in first] == ['depart'] and first[0]['delivered'] is True
     assert client.post('/patients/p/outings/dispatch', params={'at': f'{DAY}T11:36:00Z'}).json()['sent'] == []
     assert sent[0][0] == 'Uabc'
-    uris = [a['uri'] for a in sent[0][1][0]['template']['actions']]
-    assert uris[0].endswith(f"/checkin/{outing['companion_token']}?action=depart")
+    datas = [a['data'] for a in sent[0][1][0]['template']['actions']]
+    assert datas[0] == f"a=depart&t={outing['companion_token']}"
     due = client.post('/patients/p/outings/dispatch', params={'at': f'{DAY}T12:45:00Z'}).json()['sent']
     assert [s['kind'] for s in due] == ['checkin', 'reminder']
 

@@ -190,8 +190,12 @@ and the person with her checks in by tapping a link: no app or account is needed
 - **LINE:** `backend/line_notify.py` pushes prompts through the LINE Messaging API when
   `LINE_CHANNEL_ACCESS_TOKEN` is set (and `SAFEZONE_PUBLIC_URL` points at the frontend). It needs a LINE Official
   Account, and the companion must add it once. Until then nothing is sent; the caregiver copies the check-in link
-  (or sends it with the LINE share button). Run `dispatch` every minute or so from a scheduler. Linking a companion's
-  LINE user ID (a webhook) is not built yet, and the prompt buttons open the check-in page rather than replying in chat.
+  (or sends it with the LINE share button). Run `dispatch` every minute or so from a scheduler. Set `LINE_CHANNEL_SECRET` too and point the
+  channel's webhook URL at `https://<your-tunnel>/line/webhook` (LINE console > Messaging API > Webhook URL, then
+  turn on Use webhook). The webhook checks `X-Line-Signature`, links a companion when they send `join <code>`
+  (the code is the outing's companion token), and records taps on the prompt buttons, which are postbacks, so a
+  tap happens inside the chat and the bot replies with a confirmation. Handled events are remembered in
+  `line_events`, so LINE's redeliveries do nothing twice.
 - **Demo only:** the companion link is a secret token in the URL. There is no sign-in, and the API is not secured
   for real patient data.
 

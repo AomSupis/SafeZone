@@ -2,13 +2,17 @@
 
 Needs a LINE Official Account: set LINE_CHANNEL_ACCESS_TOKEN, and SAFEZONE_PUBLIC_URL so the
 buttons can open the one-tap page. Without a token nothing is sent and push() returns False.
-The buttons are links to that page, which needs no webhook; in-chat postback buttons would."""
+Buttons are postbacks: a tap is sent to POST /line/webhook (needs LINE_CHANNEL_SECRET and a public HTTPS URL)."""
+import base64
+import hashlib
+import hmac
 import json
 import os
 import urllib.error
 import urllib.request
 
 PUSH_URL = 'https://api.line.me/v2/bot/message/push'
+REPLY_URL = 'https://api.line.me/v2/bot/message/reply'
 
 TEXT = {
     'en': {
@@ -32,14 +36,48 @@ def action_url(token, action):
     return f'{public_url()}/checkin/{token}?action={action}'
 
 
+def postback_data(token, action):
+    return f'a={action}&t={token}'
+
+
+def verify_signature(body, signature, secret):
+    """LINE signs the raw request body with the channel secret (HMAC-SHA256, base64) in X-Line-Signature."""
+    if not secret or not signature:
+        return False
+    digest = base64.b64encode(hmac.new(secret.encode(), body, hashlib.sha256).digest()).decode()
+    return hmac.compare_digest(digest, signature)
+
+
 def build_message(outing, kind, lang='en'):
     title_text, body, buttons = TEXT.get(lang, TEXT['en'])[kind]
     return {
         'type': 'template', 'altText': title_text,
         'template': {'type': 'buttons', 'title': title_text[:40], 'text': body.format(title=outing['title'])[:160],
-                     'actions': [{'type': 'uri', 'label': label[:20], 'uri': action_url(outing['companion_token'], action)}
-                                 for label, action in buttons]},
+                     'actions': [{'type': 'postback', 'label': label[:20], 'displayText': label[:20],
+                                  'data': postback_data(outing['companion_token'], action)} for label, action in buttons]},
     }
+
+
+def _post(url, payload):
+    token = os.environ.get('LINE_CHANNEL_ACCESS_TOKEN')
+    if not token:
+        return False
+    request = urllib.request.Request(url, data=json.dumps(payload).encode(),
+                                     headers={'Content-Type': 'application/json', 'Authorization': f'Bearer {token}'})
+    try:
+        with urllib.request.urlopen(request, timeout=10):
+            return True
+    except (urllib.error.URLError, TimeoutError):
+        return False
+
+
+def reply(reply_token, messages):
+    """Answer an incoming event. Replies do not count against the monthly push quota."""
+    return bool(reply_token) and _post(REPLY_URL, {'replyToken': reply_token, 'messages': messages})
+
+
+def text(content):
+    return {'type': 'text', 'text': content[:5000]}
 
 
 def push(user_id, messages):

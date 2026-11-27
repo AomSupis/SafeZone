@@ -11,7 +11,10 @@ from threading import Lock
 from typing import Annotated, Literal, Optional, Union
 from zoneinfo import ZoneInfo
 
-from fastapi import FastAPI, HTTPException, Query
+from urllib.parse import parse_qs
+
+from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, field_validator
 
@@ -72,6 +75,7 @@ with database() as db:
         acknowledged_at TEXT
     )''')
     db.execute('CREATE INDEX IF NOT EXISTS idx_alerts_patient ON alerts(patient_id, id DESC)')
+    db.execute('CREATE TABLE IF NOT EXISTS line_events (id TEXT PRIMARY KEY, received_at TEXT NOT NULL)')
     db.execute('''CREATE TABLE IF NOT EXISTS places (
         patient_id TEXT PRIMARY KEY, places_json TEXT NOT NULL
     )''')
@@ -533,17 +537,104 @@ class CompanionAction(BaseModel):
     at: Optional[datetime] = None
 
 
+def record_companion_action(db, token, action, now):
+    kind, note = COMPANION_ACTIONS[action]
+    row, events, st = companion_view(db, token, now)
+    if st['phase'] in ('cancelled', 'ended', 'closed'):
+        raise HTTPException(status_code=409, detail='This outing is no longer active')
+    add_event(db, row['id'], st['occurrence_start'], kind, now, note)
+    return row
+
+
 @app.post('/checkin/{token}')
 def companion_post(token: str, body: CompanionAction):
     now = (body.at or clock.now()).astimezone(timezone.utc)
-    kind, note = COMPANION_ACTIONS[body.action]
     with LOCK, database() as db:
-        row, events, st = companion_view(db, token, now)
-        if st['phase'] in ('cancelled', 'ended', 'closed'):
-            raise HTTPException(status_code=409, detail='This outing is no longer active')
-        add_event(db, row['id'], st['occurrence_start'], kind, now, note)
+        record_companion_action(db, token, body.action, now)
         db.commit()
     return {'status': 'recorded', 'action': body.action}
+
+
+# ---- LINE webhook ---------------------------------------------------------------------------
+
+JOIN = re.compile(r'^\s*join\s+([A-Za-z0-9_-]{8,})\s*$', re.IGNORECASE)
+CONFIRM = {'depart': 'Thank you. Have a safe journey. The left-safe-zone alert is paused while you travel.',
+           'arrived': 'Thank you, arrival noted.', 'ok': 'Thank you, noted that Mum is fine.',
+           'need_help': 'Thank you. The family has been told you need a hand.',
+           'cannot_see': "Thank you. The family has been told you can't see her.",
+           'home': 'Thank you, outing finished.', 'not_yet': 'No problem, we will ask again later.'}
+HELP_TEXT = ('Hello. This is SafeZone. To get check-in prompts for an outing, send the message "join CODE" using the link '
+             'the family shared with you.')
+
+
+def line_join(db, user_id, token):
+    row = db.execute('SELECT id, patient_id, companion_name FROM outings WHERE companion_token=?', (token,)).fetchone()
+    if not row:
+        return "That code isn't valid. Please ask the family to send the link again."
+    db.execute('UPDATE outings SET companion_line_user_id=? WHERE id=?', (user_id, row['id']))
+    if row['companion_name']:
+        db.execute("UPDATE outings SET companion_line_user_id=? WHERE patient_id=? AND companion_name=? "
+                   "AND (companion_line_user_id IS NULL OR companion_line_user_id='')", (user_id, row['patient_id'], row['companion_name']))
+    return f"Thank you{', ' + row['companion_name'] if row['companion_name'] else ''}. You are connected and will get check-in prompts here."
+
+
+def line_postback(db, user_id, data, now):
+    fields = {k: v[0] for k, v in parse_qs(data).items()}
+    action, token = fields.get('a'), fields.get('t')
+    if action not in COMPANION_ACTIONS or not token:
+        return None
+    row = db.execute('SELECT companion_line_user_id FROM outings WHERE companion_token=?', (token,)).fetchone()
+    if not row or (row['companion_line_user_id'] and row['companion_line_user_id'] != user_id):
+        return "That button isn't valid for your account."
+    try:
+        record_companion_action(db, token, action, now)
+    except HTTPException:
+        return 'This outing has already finished, so nothing was recorded.'
+    return CONFIRM[action]
+
+
+def process_line_events(payload):
+    now = clock.now()
+    replies = []
+    with LOCK, database() as db:
+        for event in payload.get('events', []):
+            event_id = event.get('webhookEventId')
+            if event_id:
+                if db.execute('SELECT 1 FROM line_events WHERE id=?', (event_id,)).fetchone():
+                    continue
+                db.execute('INSERT INTO line_events VALUES (?, ?)', (event_id, iso(now)))
+            user_id = (event.get('source') or {}).get('userId')
+            kind, answer = event.get('type'), None
+            if kind == 'follow':
+                answer = HELP_TEXT
+            elif kind == 'message' and (event.get('message') or {}).get('type') == 'text':
+                joined = JOIN.match(event['message'].get('text', ''))
+                answer = line_join(db, user_id, joined.group(1)) if joined and user_id else HELP_TEXT
+            elif kind == 'postback' and user_id:
+                answer = line_postback(db, user_id, (event.get('postback') or {}).get('data', ''), now)
+            if answer:
+                replies.append((event.get('replyToken'), answer))
+        db.commit()
+    for reply_token, answer in replies:
+        line_notify.reply(reply_token, [line_notify.text(answer)])
+    return len(replies)
+
+
+@app.post('/line/webhook')
+async def line_webhook(request: Request):
+    """Receives LINE events. The signature, not a login, proves the request came from LINE."""
+    secret = os.environ.get('LINE_CHANNEL_SECRET')
+    if not secret:
+        raise HTTPException(status_code=503, detail='LINE_CHANNEL_SECRET is not set')
+    raw = await request.body()
+    if not line_notify.verify_signature(raw, request.headers.get('x-line-signature', ''), secret):
+        raise HTTPException(status_code=401, detail='Bad LINE signature')
+    try:
+        payload = json.loads(raw or b'{}')
+    except ValueError:
+        raise HTTPException(status_code=400, detail='Body is not JSON')
+    await run_in_threadpool(process_line_events, payload)
+    return {}
 
 
 # ---- Demo console (only when SAFEZONE_DEMO=1) -----------------------------------------------
