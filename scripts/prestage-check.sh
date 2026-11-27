@@ -5,7 +5,9 @@
 #   3. waits for both to be healthy
 #   4. checks CORS and that demo-only endpoints stay closed
 #   5. runs the simulator's `wandering` scenario and checks the stored result
-#   6. shuts everything down and deletes the temp folder; exits non-zero on any failure
+#   6. walks the alert ladder: wander -> incident -> mock LINE step -> (API restarted with SAFEZONE_DEMO=1)
+#      demo clock advanced past the call timeout -> mock phone-call step -> Found (twice) closes it for everyone
+#   7. shuts everything down and deletes the temp folder; exits non-zero on any failure
 #
 # Usage (from anywhere):   scripts/prestage-check.sh
 # Options (env vars):
@@ -82,12 +84,16 @@ port_free "$WEB_PORT" || { fail "port $WEB_PORT is busy (set WEB_PORT=)"; exit 1
 ok "python: $PYTHON"
 ok "fresh GPS_DB_PATH: $GPS_DB_PATH"
 
+start_api() {  # $1: SAFEZONE_DEMO value ("" = off, 1 = on)
+  ( cd "$ROOT/backend" && exec env -u SAFEZONE_DEMO ${1:+SAFEZONE_DEMO=$1} \
+      SAFEZONE_CORS_ORIGINS="$WEB,http://localhost:${WEB_PORT}" \
+      setsid "$PYTHON" -m uvicorn main:app --host 127.0.0.1 --port "$API_PORT" ) >>"$TMP/api.log" 2>&1 &
+  API_PID=$!
+  wait_for "$API/health" 30 "API" "$API_PID"
+}
+
 say "Starting API (demo mode off, CORS = frontend origin only)"
-( cd "$ROOT/backend" && exec env -u SAFEZONE_DEMO \
-    SAFEZONE_CORS_ORIGINS="$WEB,http://localhost:${WEB_PORT}" \
-    setsid "$PYTHON" -m uvicorn main:app --host 127.0.0.1 --port "$API_PORT" ) >"$TMP/api.log" 2>&1 &
-API_PID=$!
-wait_for "$API/health" 30 "API" "$API_PID"
+start_api ""
 
 say "Building and starting frontend (NEXT_PUBLIC_API_BASE_URL=$API)"
 cd "$ROOT/frontend"
@@ -153,3 +159,11 @@ for passed, text in checks:
 sys.exit(1 if bad else 0)
 PY
 [[ $FAILED -eq 0 ]] || exit 1
+
+say "Alert ladder: incident and mock LINE step (demo mode off)"
+API="$API" PATIENT="$PATIENT" "$PYTHON" "$ROOT/scripts/prestage_ladder.py" opened || { fail "ladder: incident not opened as expected"; exit 1; }
+
+say "Alert ladder: restart API with SAFEZONE_DEMO=1 (same DB), advance the demo clock, Found"
+stop "$API_PID"; API_PID=""
+start_api 1
+API="$API" PATIENT="$PATIENT" "$PYTHON" "$ROOT/scripts/prestage_ladder.py" escalate-and-find || { fail "ladder: escalation or Found failed"; exit 1; }
