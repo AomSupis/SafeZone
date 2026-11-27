@@ -54,7 +54,8 @@ def build_message(outing, kind, lang='en'):
     title_text, body, buttons = TEXT.get(lang, TEXT['en'])[kind]
     return {
         'type': 'template', 'altText': title_text,
-        'template': {'type': 'buttons', 'title': title_text[:40], 'text': body.format(title=outing['title'])[:160],
+        # A buttons card with a title allows only 60 characters of text, so the heading goes in the text (limit 160).
+        'template': {'type': 'buttons', 'text': f"{title_text}\n{body.format(title=outing['title'])}"[:160],
                      'actions': [{'type': 'postback', 'label': label[:20], 'displayText': label[:20],
                                   'data': postback_data(outing['companion_token'], action)} for label, action in buttons]},
     }

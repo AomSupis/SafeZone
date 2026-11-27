@@ -94,3 +94,10 @@ def test_duplicate_events_are_handled_once(line):
 def test_button_messages_use_postbacks():
     msg = line_notify.build_message(dict(title='T', companion_token='tok'), 'arrive')
     assert msg['template']['actions'][0] == {'type': 'postback', 'label': "We've arrived", 'displayText': "We've arrived", 'data': 'a=arrived&t=tok'}
+
+
+def test_button_card_text_fits_lines_limit():
+    long = dict(title='A very long outing title that goes on and on ' * 5, companion_token='tok')
+    for kind in ('depart', 'arrive', 'checkin', 'reminder'):
+        template = line_notify.build_message(long, kind)['template']
+        assert 'title' not in template and len(template['text']) <= 160
