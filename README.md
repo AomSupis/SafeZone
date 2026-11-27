@@ -596,3 +596,56 @@ npm run build
 Browser checks cover custom waypoint drawing, freehand drawing, the faded usual-route
 overlay, pause/resume, zone-exit alerts, and uncertain boundary readings. To reproduce
 an exit, use **Try leaving zone** with the default 300 m zone and 8 m accuracy.
+
+## Offline next-cell prediction
+
+The current-cell baseline counts how often each synthetic patient moves between
+50 m grid cells on normal training journeys. Cell coordinates give east and north
+offsets in grid units from the demo home. Each forecast ranks possible next distinct
+cells by their observed transition frequencies. Forecasting requires departures
+from the current cell on at least three distinct training journeys for that patient.
+Repeated readings within one cell contribute no transitions. Journey boundaries,
+readings with accuracy worse than 25 m, and gaps longer than 30 seconds break the
+transition sequence. Single-point prediction replays a recorded observation at its
+arrival time.
+
+To fit and evaluate the current predictor, run from the route-prediction checkout with
+the ML dependencies installed. Choose fresh output paths when repeating the commands.
+
+```bash
+python simulator/generate_dataset.py --output datasets/prediction-run --seed 59311 --train 60 --validation 3 --test 150
+python -m ml.route_prediction fit --dataset datasets/prediction-run --model ml/artifacts/prediction-run.json
+python -m ml.route_prediction predict --dataset datasets/prediction-run --model ml/artifacts/prediction-run.json --journey test_00000 --point 12
+python -m ml.route_prediction evaluate --dataset datasets/prediction-run --model ml/artifacts/prediction-run.json --report ml/artifacts/prediction-results.json
+```
+
+The report in `ml/reports/markov-001.json` counts each observed change of cell once.
+Coverage uses all eligible transitions as its denominator. Accuracy uses transitions
+with forecasts. These synthetic journeys share London route templates. GPS jitter
+near cell boundaries can create extra transitions, and opposite directions of travel
+through the same cell share one prediction distribution.
+
+### Direction-aware prediction
+
+Newly fitted models also count next-cell transitions given the previous distinct
+cell and current cell. A pair needs support from three distinct normal training
+journeys for that patient. For a new segment or a rare pair, the predictor uses
+the current-cell distribution when it has sufficient support. Repeated readings
+in the same cell preserve the incoming direction. A signal gap or poor fix clears
+it. The predict command reads observations only through the requested point.
+Earlier v1 model files still support current-cell forecasts.
+
+Evaluation reports both models on the same journeys. The recorded comparison used
+60 normal training walks (seed 59311) and 150 fresh synthetic test walks (seed
+59312). To reproduce it, use the newly fitted model from the commands above:
+
+```bash
+python simulator/generate_dataset.py --output datasets/direction-test --seed 59312 --train 3 --validation 3 --test 150
+python -m ml.route_prediction evaluate --dataset datasets/direction-test --model ml/artifacts/prediction-run.json --report ml/artifacts/direction-comparison.json
+```
+
+The results in `ml/reports/markov-direction-001.json` include 1,624 pair-based
+forecasts, 284 current-cell forecasts and 2,476 transitions with insufficient
+history. Overall top-one accuracy increased from 43.5% to 54.4% at 43.5% coverage.
+Top-three accuracy decreased from 87.4% to 87.0%. Coverage for wandering walks was
+22.9%. The experiment measures cell transitions on shared synthetic route templates.
