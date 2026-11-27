@@ -11,7 +11,7 @@ from threading import Lock
 from typing import Annotated, Literal, Optional, Union
 from zoneinfo import ZoneInfo
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, field_validator
 
@@ -29,8 +29,15 @@ else:
 DB_PATH = Path(os.environ.get('GPS_DB_PATH', str(Path(__file__).parent / 'gps.db')))
 DB_PATH.parent.mkdir(parents=True, exist_ok=True)
 LOCK = Lock()
+def cors_origins():
+    origins = [entry.strip().removesuffix('/') for entry in os.environ.get('SAFEZONE_CORS_ORIGINS', '').split(',') if entry.strip()]
+    if any('*' in origin for origin in origins):
+        raise RuntimeError('Wildcard origins are not allowed')
+    return origins or ['http://localhost:3000', 'http://127.0.0.1:3000']
+
+
 app = FastAPI(title='Dementia Safety GPS Demo API', version='0.1.0')
-app.add_middleware(CORSMiddleware, allow_origins=['http://localhost:3000', 'http://127.0.0.1:3000'], allow_credentials=False, allow_methods=['GET', 'POST', 'PUT', 'DELETE'], allow_headers=['*'])
+app.add_middleware(CORSMiddleware, allow_origins=cors_origins(), allow_credentials=False, allow_methods=['GET', 'POST', 'PUT', 'DELETE'], allow_headers=['*'])
 
 @contextmanager
 def database():
@@ -110,7 +117,7 @@ class LocationIn(BaseModel):
 
 @app.get('/health')
 def health():
-    return {'status': 'ok', 'mode': 'demo-only'}
+    return {'status': 'ok', 'mode': 'demo-only', 'demo': clock.enabled}
 
 @app.post('/locations', status_code=201)
 def post_location(location: LocationIn):
@@ -279,7 +286,12 @@ class EmergencyContactList(BaseModel):
     helper_note: str = Field(default='', max_length=500)
 
 
-@app.put('/patients/{patient_id}/contacts')
+def require_demo_for_private():
+    if not clock.enabled:
+        raise HTTPException(status_code=404, detail='Contacts are only served when the API runs with SAFEZONE_DEMO=1.')
+
+
+@app.put('/patients/{patient_id}/contacts', dependencies=[Depends(require_demo_for_private)])
 def set_contacts(patient_id: str, config: EmergencyContactList):
     require_patient_id(patient_id)
     contacts = [contact.model_dump() for contact in config.contacts]
@@ -290,7 +302,7 @@ def set_contacts(patient_id: str, config: EmergencyContactList):
     return {'patient_id': patient_id, 'contacts': contacts, 'helper_note': config.helper_note}
 
 
-@app.get('/patients/{patient_id}/contacts')
+@app.get('/patients/{patient_id}/contacts', dependencies=[Depends(require_demo_for_private)])
 def get_contacts(patient_id: str):
     rows = get_rows('SELECT * FROM emergency_contacts WHERE patient_id=?', (patient_id,))
     if not rows:

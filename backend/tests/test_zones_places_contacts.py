@@ -1,5 +1,6 @@
 import pytest
 from backend.geofencing import assess, polygon_edge_distance_m
+from backend.tests.test_demo import demo  # noqa: F401
 from backend.tests.test_api import client, send, risk  # noqa: F401  (fixture and helpers)
 
 # Roughly a 200 m square around (0, 0): 0.0009 degrees is about 100 m.
@@ -55,7 +56,8 @@ def test_places_roundtrip(client):
     assert client.put('/patients/bad%20id/places', json={'places': []}).status_code == 422
 
 
-def test_contacts_keep_order(client):
+def test_contacts_keep_order(demo):
+    client = demo
     body = {'contacts': [
         {'name': 'Tom', 'role': 'Son', 'phone': '+44 7700 900123'},
         {'name': 'Priya', 'role': 'Neighbour', 'phone': '020 7946 0000'},
