@@ -108,6 +108,15 @@ export const paths = {
   outingEvents: (id: string, outingId: string) => `${p(id)}/outings/${encodeURIComponent(outingId)}/events`,
   outingAsk: (id: string, outingId: string) => `${p(id)}/outings/${encodeURIComponent(outingId)}/ask`,
   checkin: (token: string) => `/checkin/${encodeURIComponent(token)}`,
+  incidents: (id: string, status: 'open' | 'found' | 'all' = 'all') => `${p(id)}/incidents?status=${status}`,
+  incident: (id: string, incidentId: number) => `${p(id)}/incidents/${incidentId}`,
+  incidentReply: (id: string, incidentId: number) => `${p(id)}/incidents/${incidentId}/reply`,
+  incidentFound: (id: string, incidentId: number) => `${p(id)}/incidents/${incidentId}/found`,
+  incidentsEscalate: (id: string) => `${p(id)}/incidents/escalate`,
+  recipients: (id: string) => `${p(id)}/recipients`,
+  healthSample: (id: string) => `${p(id)}/health/sample`,
+  /** Voice check-in seam: the backend answers 501 until Lucas's voice bot lands. */
+  voiceCheckin: (id: string) => `${p(id)}/checkins/voice`,
   demoClock: () => '/demo/clock',
   demoReset: () => '/demo/reset',
 } as const;
@@ -130,3 +139,48 @@ export type CheckinView = {
 };
 export type CheckinRecorded = { status: 'recorded'; action: string };
 export type ClockSnapshot = { enabled: boolean; now: string; speed: number };
+
+// ---- Alert ladder (backend/incidents.py). Every step is a mock: nothing is sent or dialled. ----
+export type IncidentStepKind = 'line' | 'reply' | 'call' | 'found';
+export type Channel = 'line' | 'call';
+export type DeliveryStatus = 'pending' | 'mock_recorded' | 'sent' | 'failed' | 'skipped';
+/** One message to one relative for one ladder step. Mock notifiers record 'mock_recorded'. */
+export type Delivery = {
+  recipient_id: string; recipient_name: string; channel: Channel; status: DeliveryStatus;
+  detail: string; provider_ref: string | null; updated_at: string;
+};
+export type IncidentStep = { kind: IncidentStepKind; at: string; delivery: 'mock' | null; note: string; by: string | null; deliveries: Delivery[] };
+/** Ladder state machine (backend/ladder/states.py): line_sent → replied | calling → found. */
+export type IncidentStage = 'line_sent' | 'replied' | 'calling' | 'found';
+export type Incident = {
+  id: number; patient_id: string; alert_id: number; status: 'open' | 'found'; stage: IncidentStage;
+  opened_at: string; found_at: string | null; found_by: string | null;
+  /** When the mock phone call happens if nobody replies; null once replied, called or found. */
+  call_due_at: string | null; call_after_s: number;
+  /** True while both notifiers are mocks (nothing is really sent or dialled). */
+  mock: boolean; steps: IncidentStep[];
+  state: IncidentStage; allowed_actions: ('reply' | 'found')[];
+};
+/** Relatives the ladder alerts, in priority order. Served only in demo mode (personal data). */
+export type Recipient = {
+  id: string; name: string; relation: string; channels: Channel[];
+  line_user_id?: string | null; phone?: string | null; priority: number;
+};
+export type RecipientsResponse = { patient_id: string; recipients: Recipient[]; placeholder: boolean };
+export type EscalateResponse = { escalated: number[] };
+
+// ---- Health tab sample data (backend/health_sample.py). Sample only; connectors are roadmap. ----
+export type HealthSource = { id: 'whoop' | 'apple_watch'; name: string; status: 'roadmap'; note?: string };
+export type HealthDay = { date: string; steps: number; resting_hr: number; sleep_h: number; hrv_ms: number };
+export type HealthSample = {
+  patient_id: string; sample: true; label: string; sources: HealthSource[];
+  metrics: { key: keyof Omit<HealthDay, 'date'>; unit: string }[]; days: HealthDay[]; thresholds_note: string;
+};
+
+// ---- Voice check-in seam (backend/voice_checkin_contract.py). Agreed shape only; Lucas implements it. ----
+export type VoiceCheckinSummaryIn = {
+  recorded_at: string; duration_s: number; language: 'th' | 'en'; transcript: string; summary: string;
+  mood?: 'good' | 'ok' | 'low' | 'unknown'; movement_note?: string | null; source?: 'ai' | 'manual';
+};
+/** Planned 201 response once implemented. Today the route answers 501. */
+export type VoiceCheckinStored = { id: number; patient_id: string; recorded_at: string; summary: string; mood: string; stored: true };

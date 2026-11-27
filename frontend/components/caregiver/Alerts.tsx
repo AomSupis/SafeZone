@@ -5,9 +5,35 @@ import { Check, Clock, Nav, NoSignal, Route, Users, Warn } from './Icons';
 import { Badge, BackBar, CallMumButton } from './ui';
 import { useApp } from './context';
 import { placeText } from './Home';
-import { CARE_CIRCLE, COMPANIONS, ESCALATION, telHref } from '../../lib/caregiver/config';
+import { CAREGIVER_NAME, CARE_CIRCLE, COMPANIONS, ESCALATION, telHref } from '../../lib/caregiver/config';
 import { ageSeconds, clockTime, directionsUrl, mapZones, nearbyPlace, routeSteps, type UiAlert } from '../../lib/caregiver/data';
 import { companionPhone, fmtTime, type Outing } from '../../lib/caregiver/outings';
+import type { Incident, IncidentStep } from '../../lib/api';
+
+/** The alert ladder for one zone exit: mock LINE → mock phone call if nobody replies → Found closes it for everyone. */
+function Ladder({ incident }: { incident: Incident }) {
+  const { t, lang, markFound } = useApp();
+  const [state, setState] = useState<'idle' | 'saving' | 'failed'>('idle');
+  const label = (s: IncidentStep) => (s.kind === 'line' ? t.ladderLine : s.kind === 'call' ? t.ladderCall : s.kind === 'reply' ? t.ladderReply(s.by ?? '') : t.ladderFound(s.by ?? ''));
+  async function found() {
+    setState('saving');
+    try { await markFound(incident.id, CAREGIVER_NAME[lang]); setState('idle'); } catch { setState('failed'); }
+  }
+  return <section className="cg-card cg-card-pad" aria-label={t.ladderTitle}>
+    <h2 className="cg-h3">{t.ladderTitle}</h2>
+    <ol className="cg-small">
+      {incident.steps.map((s, i) => <li key={i}>
+        <strong>{clockTime(s.at, lang)}</strong> {label(s)}{s.delivery === 'mock' ? ` · ${t.ladderMock}` : ''}
+        {s.deliveries.length > 0 && <span className="cg-muted"> ({s.deliveries.map((d) => `${d.recipient_name}: ${d.status === 'mock_recorded' ? t.ladderMock : d.status}`).join(', ')})</span>}
+      </li>)}
+      {incident.call_due_at && <li className="cg-muted">{t.ladderCallDue(clockTime(incident.call_due_at, lang))}</li>}
+    </ol>
+    {incident.allowed_actions.includes('found') ? <>
+      {state === 'failed' && <p role="alert" className="cg-error">{t.ladderFoundFail}</p>}
+      <button type="button" className="cg-btn cg-btn-dark cg-btn-xl" disabled={state === 'saving'} onClick={() => void found()}>{state === 'saving' ? t.acking : t.ladderFoundBtn}</button>
+    </> : <div className="cg-done"><Check size={22} /><span><strong>{t.ladderClosed}</strong></span></div>}
+  </section>;
+}
 
 function Plan({ kind }: { kind: UiAlert['kind'] }) {
   const { t, lang } = useApp();
@@ -30,6 +56,8 @@ function ZoneAlert({ alert }: { alert: UiAlert }) {
   const [state, setState] = useState<'idle' | 'saving' | 'failed'>('idle');
   const latest = data.latest;
   const backInside = data.risk?.geofence_state === 'inside';
+  // The incident this exit opened, or the open one it joined (one ladder per outing of the zone).
+  const incident = data.incidents.find((i) => i.alert_id === api.id) ?? data.incidents.find((i) => i.status === 'open');
   async function ack() {
     setState('saving');
     try { await acknowledge(api.id); setState('idle'); } catch { setState('failed'); }
@@ -52,6 +80,7 @@ function ZoneAlert({ alert }: { alert: UiAlert }) {
         {latest && <a className="cg-btn cg-btn-outline" href={directionsUrl(latest)} target="_blank" rel="noopener noreferrer"><Nav size={20} />{t.go}</a>}
       </div>
       <button type="button" className="cg-link" onClick={() => go({ name: 'share' })}>{t.cantReach}</button>
+      {incident && <Ladder incident={incident} />}
       <div className="cg-bottom">
         {api.acknowledged_at ? <div className="cg-done"><Check size={22} /><span><strong>{t.ackedHead}</strong> {t.ackedBody}</span></div> : <>
           <Plan kind="zone" />

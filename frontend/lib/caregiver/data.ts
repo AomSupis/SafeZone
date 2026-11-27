@@ -6,7 +6,7 @@ import { USUAL_ROUTE as PATIENT_ROUTE } from './patient';
 import type { Lang } from './i18n';
 import { localise } from './patient';
 import { clockNow, clockSpeed, isDemoClock, syncClock, type ClockInfo } from './clock';
-import { apiFetch, apiFetchOptional, errorMessage, isAbort, paths, type AskResponse, type ContactsResponse, type OutingsResponse, type PlacesResponse, type ZonesResponse } from '../api';
+import { apiFetch, apiFetchOptional, errorMessage, isAbort, paths, type AskResponse, type ContactsResponse, type Incident, type OutingsResponse, type PlacesResponse, type ZonesResponse } from '../api';
 import { outingAlertSpecs, type Outing, type OutingAlertKind, type OutingInput } from './outings';
 
 export type { Outing, OutingInput } from './outings';
@@ -41,9 +41,11 @@ export type Snapshot = {
   contacts: EmergencyContact[];
   helperNote: string;
   outings: Outing[];
+  /** Alert-ladder incidents, newest first (mock LINE → mock call → Found). */
+  incidents: Incident[];
 };
 
-const EMPTY: Snapshot = { history: [], latest: null, zones: [], risks: [], risk: null, alerts: [], places: [], contacts: [], helperNote: '', outings: [] };
+const EMPTY: Snapshot = { history: [], latest: null, zones: [], risks: [], risk: null, alerts: [], places: [], contacts: [], helperNote: '', outings: [], incidents: [] };
 
 /** Polls the demo backend. Latest reading = last item of history (backend sorts by time). */
 export function useSafeZone() {
@@ -65,7 +67,7 @@ export function useSafeZone() {
         const sentAt = Date.now();
         const signal = controller.signal;
         // Contacts, places and outings answer 404 when absent or switched off (contacts need SAFEZONE_DEMO=1).
-        const [, history, zones, risks, alerts, places, contacts, outings] = await Promise.all([
+        const [, history, zones, risks, alerts, places, contacts, outings, incidents] = await Promise.all([
           apiFetchOptional<ClockInfo>(paths.demoClock(), { signal }).then((info) => syncClock(info, (sentAt + Date.now()) / 2)),
           apiFetch<Location[]>(paths.history(id), { signal }),
           apiFetch<ZonesResponse<Zone>>(paths.safeZones(id), { signal }),
@@ -74,6 +76,8 @@ export function useSafeZone() {
           apiFetchOptional<PlacesResponse<Place>>(paths.places(id), { signal }),
           apiFetchOptional<ContactsResponse<EmergencyContact>>(paths.contacts(id), { signal }),
           apiFetchOptional<OutingsResponse<Outing>>(paths.outings(id), { signal }),
+          // Reading incidents also lets the backend escalate to the (mock) phone call when it is due.
+          apiFetchOptional<Incident[]>(paths.incidents(id), { signal }),
         ]);
         if (!active || startedAt !== revision.current) return;
         const h = history ?? [];
@@ -81,7 +85,7 @@ export function useSafeZone() {
         setData({
           history: h, latest: h.at(-1) ?? null, zones: zones?.zones ?? [], risks: r, risk: r.at(-1) ?? null, alerts: alerts ?? [],
           places: places?.places ?? [], contacts: contacts?.contacts ?? [], helperNote: contacts?.helper_note ?? '',
-          outings: outings?.outings ?? [],
+          outings: outings?.outings ?? [], incidents: incidents ?? [],
         });
         setError('');
         setLoaded(true);
@@ -142,7 +146,18 @@ export function useSafeZone() {
   const askCompanion = useCallback(
     (id: string): Promise<AskResponse> => apiFetch<AskResponse>(paths.outingAsk(PATIENT_ID, id), { method: 'POST' }), []);
 
-  return { data, error, loaded, now, acknowledge, saveZones, savePlaces, saveContacts, saveOuting, outingEvent, askCompanion };
+  /** "Found": closes the incident and its alerts for everyone. */
+  const markFound = useCallback(async (incidentId: number, by: string) => {
+    const updated = await apiFetch<Incident>(paths.incidentFound(PATIENT_ID, incidentId), { method: 'POST', body: { by } });
+    revision.current += 1;
+    setData((d) => ({
+      ...d,
+      incidents: d.incidents.map((i) => (i.id === incidentId ? updated : i)),
+      alerts: d.alerts.map((a) => (a.acknowledged_at ? a : { ...a, acknowledged_at: updated.found_at })),
+    }));
+  }, []);
+
+  return { data, error, loaded, now, markFound, acknowledge, saveZones, savePlaces, saveContacts, saveOuting, outingEvent, askCompanion };
 }
 
 export const ageSeconds = (iso: string, now: number) => Math.max(0, Math.round((now - new Date(iso).getTime()) / 1000));
