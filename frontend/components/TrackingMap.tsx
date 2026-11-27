@@ -36,7 +36,7 @@ export default function TrackingMap() {
 
   useEffect(() => {
     if (!element.current || map.current) return;
-    const m = new maplibregl.Map({ container: element.current, style: STYLE, center: [-0.1278, 51.5074], zoom: 15 });
+    const m = new maplibregl.Map({ container: element.current, style: STYLE, center: [99.5305, 14.019], zoom: 15 });
     m.addControl(new maplibregl.NavigationControl(), 'top-right');
     m.on('load', () => {
       m.addSource('safe-zones', {type:'geojson',data:{type:'FeatureCollection',features:[]}});

@@ -13,7 +13,7 @@ test('sampling preserves endpoints and limits point count',()=>{
 test('stationary and duplicate drawing vertices are safe',()=>{
   assert.deepEqual(sampleRoute([HOME]),[]);
   assert.deepEqual(sampleRoute([HOME,HOME]),[]);
-  const points=sampleRoute([HOME,HOME,[-0.125,51.5074]]);
+  const points=sampleRoute([HOME,HOME,[99.5323,14.019]]);
   assert(points.every(p=>p.every(Number.isFinite)));
 });
 test('zone boundary uses requested radius and closes exactly',()=>{
@@ -56,7 +56,7 @@ test('uncertainty interrupts confirmation and preserves a confirmed detour until
   r = read(r, HOME, 50);
   assert.equal(r.status, 'Route position uncertain');
   assert.equal(r.streak, 0);
-  const first = [-0.1271,51.5090];
+  const first = [99.53095,14.0206];
   r = read(r,first);
   r = read(r,far);
   assert.equal(r.active,false);

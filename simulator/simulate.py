@@ -14,6 +14,14 @@ PARK = (51.5061, -0.1287)
 SHOP = (51.5055, -0.1258)
 DEVIATION = (51.5101, -0.1212)
 LOOP = [(51.5078, -0.1260), (51.5083, -0.1252), (51.5076, -0.1247), (51.5072, -0.1255)]
+# The offline ML datasets (generate_dataset.py) are built from the templates above, so they stay as they are.
+# Live readings are sent around the demo home in Mueang Kanchanaburi (HOME_AT in frontend/lib/caregiver/patient.ts).
+DEMO_HOME = (14.0190, 99.5305)
+
+def to_demo_home(lat, lng):
+    """Move a template point next to the demo home, keeping distances in metres."""
+    scale = math.cos(math.radians(HOME[0])) / math.cos(math.radians(DEMO_HOME[0]))
+    return DEMO_HOME[0] + (lat - HOME[0]), DEMO_HOME[1] + (lng - HOME[1]) * scale
 
 def interpolate(waypoints, count_per_segment=12):
     for start, end in zip(waypoints, waypoints[1:]):
@@ -29,7 +37,7 @@ def points(scenario, rng):
         path = [HOME, PARK, DEVIATION]
     else:
         path = [HOME, PARK] + LOOP * 3
-    for lat, lng in interpolate(path):
+    for lat, lng in (to_demo_home(*point) for point in interpolate(path)):
         yield round(lat + rng.gauss(0, 0.000025), 6), round(lng + rng.gauss(0, 0.000025), 6)
 
 def main():

@@ -15,8 +15,8 @@
 #   PYTHON=...                      python with backend deps (default: .venv/bin/python, backend/.venv/bin/python, python3)
 #   SKIP_BUILD=1                    reuse frontend/.next instead of rebuilding (it must have been built for the same API URL)
 #   KEEP_TMP=1                      keep the temp folder (DB and logs) for inspection
-# Note: the simulator's traces are the old London coordinates. This is a backend + wiring smoke test,
-# not the stage visual (the caregiver map is centred on Kanchanaburi).
+# Note: the simulator's traces are a synthetic walk near the demo home in Kanchanaburi.
+# This is a backend + wiring smoke test, not the stage visual.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -135,7 +135,7 @@ done
 say "Wandering scenario smoke test"
 # Safe zone around home and the park; the wandering loop lies ~190 m east, outside it.
 curl -fsS -X PUT "$API/patients/$PATIENT/safe-zones" -H 'Content-Type: application/json' \
-  -d '{"zones":[{"name":"Home and park","latitude":51.50675,"longitude":-0.12825,"radius_m":120}]}' >/dev/null
+  -d '{"zones":[{"name":"Home and park","latitude":14.01835,"longitude":99.53021,"radius_m":120}]}' >/dev/null
 ok "safe zone set"
 "$PYTHON" "$ROOT/simulator/simulate.py" --scenario wandering --api "$API" --patient "$PATIENT" --interval 0 >"$TMP/simulator.log" 2>&1 \
   || { fail "simulator exited non-zero"; exit 1; }
