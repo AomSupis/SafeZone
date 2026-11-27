@@ -10,6 +10,7 @@ import type { Outing, OutingInput } from '../../lib/caregiver/outings';
 import type { Zone, Risk, Location } from '../../lib/caregiver/data';
 import { awayHeading, demoSecondsToHhmmss, idle, metres, offset, startRoute, startWander, step, tickPlan, type Coord, type Mode, type Walker } from '../../lib/demo/engine';
 import { fetchRoute } from '../../lib/demo/routing';
+import { nextStamp } from '../../lib/demo/stamp';
 import { SCENARIOS, dueSteps, type CompanionAction, type Scenario } from '../../lib/demo/scenarios';
 import { HOME_AT, PEOPLE, PLACES, person, place as placeById, type PersonId } from '../../lib/caregiver/patient';
 import { zonedIso, zonedParts } from '../../lib/caregiver/outings';
@@ -91,7 +92,7 @@ export default function DemoConsole() {
   const setMode = (m: Mode) => { modeRef.current = m; setModeState(m); };
 
   const post = useCallback(async (at: Coord, accuracy = 8) => {
-    lastStamp.current = Math.max(clockNow(), lastStamp.current + 1);
+    lastStamp.current = nextStamp(clockNow(), lastStamp.current);
     await call('/locations', 'POST', { patient_id: PATIENT_ID, latitude: at[1], longitude: at[0], timestamp: new Date(lastStamp.current).toISOString(), accuracy_m: accuracy, scenario: 'normal' });
   }, []);
 
@@ -175,6 +176,8 @@ export default function DemoConsole() {
   }, []);
 
   const resetDemo = useCallback(async () => {
+    // B2: the API clock goes back to wall time on reset, so forget the last (sped-up) stamp too.
+    lastStamp.current = 0;
     setBusy('reset'); setError('');
     try {
       scenario.current = null; setRunning(null); outingRef.current = null; signalOff.current = false; setSignal(true);
