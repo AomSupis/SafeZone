@@ -41,6 +41,11 @@ python simulator/simulate.py --scenario normal --interval 1
 ```
 Run from the repository root. Change scenario to `deviation` or `wandering`. Use `--repeat` to loop endlessly, or `--interval 0.2` for a fast demo.
 
+## Configuration and deploy
+Environment variables, Vercel setup and the rules for putting the API behind a URL are in
+[docs/DEPLOY.md](docs/DEPLOY.md). Templates: `backend/.env.example`, `frontend/.env.example`.
+Before going on stage run `scripts/prestage-check.sh` (one command: fresh DB, both apps, wandering smoke test).
+
 ## Test without the dashboard
 ```bash
 curl http://localhost:8000/health
