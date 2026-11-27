@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { DEMO_STALE_AFTER_S, PATIENT_ID, POLL_MS, ROUTE_TOLERANCE_M, STALE_AFTER_S } from './config';
+import { DEMO_STALE_AFTER_S, PATIENT_ID, PATIENT_TZ, POLL_MS, ROUTE_TOLERANCE_M, STALE_AFTER_S } from './config';
 import { assessRoutePoint, distance, type Coordinate, type RouteReading } from '../simulator';
 import { USUAL_ROUTE as PATIENT_ROUTE } from './patient';
 import type { Lang } from './i18n';
@@ -245,7 +245,7 @@ export const mapZones = (d: Snapshot): Zone[] => [
 ];
 
 export const clockTime = (iso: string, lang: string) =>
-  new Date(iso).toLocaleTimeString(lang === 'th' ? 'th-TH' : 'en-GB', { hour: '2-digit', minute: '2-digit' });
+  new Date(iso).toLocaleTimeString(lang === 'th' ? 'th-TH' : 'en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: PATIENT_TZ });
 
 export const mapsUrl = (l: Location) => `https://www.google.com/maps/search/?api=1&query=${l.latitude.toFixed(6)},${l.longitude.toFixed(6)}`;
 export const directionsUrl = (l: Location) => `https://www.google.com/maps/dir/?api=1&destination=${l.latitude.toFixed(6)},${l.longitude.toFixed(6)}`;
