@@ -1,9 +1,10 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { apiFetch, errorMessage, isAbort, paths } from '../lib/api';
 
 type Alert = {id:number;timestamp:string;message:string;acknowledged_at:string|null};
 
-export default function AlertList({api, patient}: {api:string;patient:string}) {
+export default function AlertList({patient}: {patient:string}) {
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState('');
@@ -19,27 +20,23 @@ export default function AlertList({api, patient}: {api:string;patient:string}) {
     async function refresh() {
       const startedAt = revision.current;
       try {
-        const response = await fetch(`${api}/patients/${patient}/alerts?limit=100`, {cache:'no-store',signal:controller.signal});
-        if (!response.ok) throw new Error(`Alerts unavailable (HTTP ${response.status})`);
-        const items = await response.json() as Alert[];
+        const items = await apiFetch<Alert[]>(paths.alerts(patient), {signal:controller.signal});
         if (active && startedAt === revision.current) {setAlerts(items);setLoaded(true);setError('');}
-      } catch (e) {if (active) setError(e instanceof Error ? e.message : 'Alerts unavailable');}
+      } catch (e) {if (active && !isAbort(e)) setError(errorMessage(e, 'Alerts unavailable'));}
       finally {if (active) timer = setTimeout(refresh,2000);}
     }
     setAlerts([]);setLoaded(false);
     void refresh();
     return () => {active=false;controller.abort();clearTimeout(timer);};
-  }, [api,patient]);
+  }, [patient]);
 
   async function acknowledge(id:number) {
     setPending(id);setActionError('');
     try {
-      const response = await fetch(`${api}/patients/${patient}/alerts/${id}/acknowledge`, {method:'POST'});
-      if (!response.ok) throw new Error(`Could not acknowledge alert (HTTP ${response.status}). Please retry.`);
-      const updated = await response.json() as Alert;
+      const updated = await apiFetch<Alert>(paths.acknowledge(patient, id), {method:'POST'});
       revision.current += 1;
       setAlerts(items => items.map(item => item.id === id ? updated : item));
-    } catch (e) {setActionError(e instanceof Error ? e.message : 'Could not acknowledge alert. Please retry.');}
+    } catch (e) {setActionError(`Could not acknowledge alert. ${errorMessage(e, 'Please retry.')}`);}
     finally {setPending(null);}
   }
 

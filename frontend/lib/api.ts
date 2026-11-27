@@ -1,0 +1,186 @@
+// The one HTTP client every page uses to talk to the SafeZone API.
+// Base URL comes from NEXT_PUBLIC_API_BASE_URL (see frontend/.env.example). It is inlined at build time,
+// so set it in Vercel before building. NEXT_PUBLIC_API_URL is still read as a fallback for older setups.
+// No React and no runtime imports, so node tests can load this file directly.
+
+const RAW_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+export const API_BASE_URL = RAW_BASE.replace(/\/+$/, '');
+
+export type ApiErrorKind = 'network' | 'client' | 'server';
+
+/** Thrown for every failed call. `status` is 0 for network failures (API down, CORS refused, DNS). */
+export class ApiError extends Error {
+  readonly kind: ApiErrorKind;
+  readonly status: number;
+  readonly path: string;
+  readonly detail: string;
+  constructor(kind: ApiErrorKind, status: number, path: string, detail: string) {
+    super(describe(kind, status, detail));
+    this.name = 'ApiError';
+    this.kind = kind;
+    this.status = status;
+    this.path = path;
+    this.detail = detail;
+  }
+}
+
+function describe(kind: ApiErrorKind, status: number, detail: string): string {
+  if (kind === 'network') return `Cannot reach the SafeZone API at ${API_BASE_URL}. Check it is running and allows this site (SAFEZONE_CORS_ORIGINS).`;
+  if (kind === 'server') return `The SafeZone API had a problem (HTTP ${status}). Try again in a moment.`;
+  return detail ? `${detail} (HTTP ${status})` : `Request refused (HTTP ${status})`;
+}
+
+/** FastAPI puts a string or a list of validation errors in `detail`. */
+export function detailText(body: unknown): string {
+  if (!body || typeof body !== 'object' || !('detail' in body)) return '';
+  const detail = (body as { detail: unknown }).detail;
+  if (typeof detail === 'string') return detail;
+  if (Array.isArray(detail)) {
+    return detail.map((d) => (d && typeof d === 'object' && 'msg' in d ? String((d as { msg: unknown }).msg) : String(d))).join('; ');
+  }
+  return '';
+}
+
+export type RequestOptions = {
+  method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
+  body?: unknown;
+  signal?: AbortSignal;
+};
+
+/** Low-level call. Resolves with the JSON body, or throws ApiError (AbortError passes through untouched). */
+export async function apiFetch<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const { method = 'GET', body, signal } = options;
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      method, signal, cache: 'no-store',
+      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch (e) {
+    if (e instanceof DOMException && e.name === 'AbortError') throw e;
+    throw new ApiError('network', 0, path, e instanceof Error ? e.message : String(e));
+  }
+  if (!response.ok) {
+    let detail = '';
+    try { detail = detailText(await response.json()); } catch { /* not JSON: keep the status */ }
+    throw new ApiError(response.status >= 500 ? 'server' : 'client', response.status, path, detail);
+  }
+  return (await response.json()) as T;
+}
+
+/** Same as apiFetch, but a 404 resolves to null (endpoints that are optional or off outside demo mode). */
+export async function apiFetchOptional<T>(path: string, options: RequestOptions = {}): Promise<T | null> {
+  try {
+    return await apiFetch<T>(path, options);
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return null;
+    throw e;
+  }
+}
+
+export const isAbort = (e: unknown) => e instanceof DOMException && e.name === 'AbortError';
+
+/** A message that is safe to show a caregiver for any thrown value. */
+export function errorMessage(e: unknown, fallback = 'Something went wrong. Try again.'): string {
+  if (e instanceof ApiError) return e.message;
+  if (e instanceof Error && e.message) return e.message;
+  return fallback;
+}
+
+const p = (patientId: string) => `/patients/${encodeURIComponent(patientId)}`;
+
+/** Paths of every endpoint the frontend uses, in one place (must match backend/main.py). */
+export const paths = {
+  health: () => '/health',
+  locations: () => '/locations',
+  location: (id: string) => `${p(id)}/location`,
+  history: (id: string, limit = 1000) => `${p(id)}/history?limit=${limit}`,
+  safeZones: (id: string) => `${p(id)}/safe-zones`,
+  places: (id: string) => `${p(id)}/places`,
+  contacts: (id: string) => `${p(id)}/contacts`,
+  risk: (id: string) => `${p(id)}/risk`,
+  riskHistory: (id: string, limit = 1000) => `${p(id)}/risk/history?limit=${limit}`,
+  alerts: (id: string, limit = 100) => `${p(id)}/alerts?limit=${limit}`,
+  acknowledge: (id: string, alertId: number) => `${p(id)}/alerts/${alertId}/acknowledge`,
+  outings: (id: string) => `${p(id)}/outings`,
+  outing: (id: string, outingId: string) => `${p(id)}/outings/${encodeURIComponent(outingId)}`,
+  outingEvents: (id: string, outingId: string) => `${p(id)}/outings/${encodeURIComponent(outingId)}/events`,
+  outingAsk: (id: string, outingId: string) => `${p(id)}/outings/${encodeURIComponent(outingId)}/ask`,
+  checkin: (token: string) => `/checkin/${encodeURIComponent(token)}`,
+  incidents: (id: string, status: 'open' | 'found' | 'all' = 'all') => `${p(id)}/incidents?status=${status}`,
+  incident: (id: string, incidentId: number) => `${p(id)}/incidents/${incidentId}`,
+  incidentReply: (id: string, incidentId: number) => `${p(id)}/incidents/${incidentId}/reply`,
+  incidentFound: (id: string, incidentId: number) => `${p(id)}/incidents/${incidentId}/found`,
+  incidentsEscalate: (id: string) => `${p(id)}/incidents/escalate`,
+  recipients: (id: string) => `${p(id)}/recipients`,
+  healthSample: (id: string) => `${p(id)}/health/sample`,
+  /** Voice check-in seam: the backend answers 501 until Lucas's voice bot lands. */
+  voiceCheckin: (id: string) => `${p(id)}/checkins/voice`,
+  demoClock: () => '/demo/clock',
+  demoReset: () => '/demo/reset',
+} as const;
+
+// ---- Response shapes the backend returns (backend/main.py, backend/outings.py) ----------------
+// Domain types (Location, Zone, Risk, Outing, ...) live in lib/caregiver/data.ts and lib/caregiver/outings.ts;
+// these are the envelope shapes around them.
+
+export type Health = { status: 'ok'; mode: string; demo?: boolean };
+export type StoredReading = { id: number; status: 'stored' };
+export type LocationIn = { patient_id: string; latitude: number; longitude: number; timestamp: string; accuracy_m: number; scenario: string };
+export type ZonesResponse<Z> = { patient_id: string; revision: string; zones: Z[] };
+export type PlacesResponse<P> = { patient_id: string; places: P[] };
+export type ContactsResponse<C> = { patient_id: string; contacts: C[]; helper_note: string };
+export type OutingsResponse<O> = { patient_id: string; at: string; outings: O[] };
+export type AskResponse = { kind: string; delivered: boolean; companion_connected: boolean };
+export type CheckinView = {
+  title: string; place_name: string; start: string; end: string; phase: string;
+  prompt: 'depart' | 'arrive' | 'checkin' | 'none'; travel_min: number; travel_until: string | null; companion_name: string;
+};
+export type CheckinRecorded = { status: 'recorded'; action: string };
+export type ClockSnapshot = { enabled: boolean; now: string; speed: number };
+
+// ---- Alert ladder (backend/incidents.py). Every step is a mock: nothing is sent or dialled. ----
+export type IncidentStepKind = 'line' | 'reply' | 'call' | 'found';
+export type Channel = 'line' | 'call';
+export type DeliveryStatus = 'pending' | 'mock_recorded' | 'sent' | 'failed' | 'skipped';
+/** One message to one relative for one ladder step. Mock notifiers record 'mock_recorded'. */
+export type Delivery = {
+  recipient_id: string; recipient_name: string; channel: Channel; status: DeliveryStatus;
+  detail: string; provider_ref: string | null; updated_at: string;
+};
+export type IncidentStep = { kind: IncidentStepKind; at: string; delivery: 'mock' | null; note: string; by: string | null; deliveries: Delivery[] };
+/** Ladder state machine (backend/ladder/states.py): line_sent → replied | calling → found. */
+export type IncidentStage = 'line_sent' | 'replied' | 'calling' | 'found';
+export type Incident = {
+  id: number; patient_id: string; alert_id: number; status: 'open' | 'found'; stage: IncidentStage;
+  opened_at: string; found_at: string | null; found_by: string | null;
+  /** When the mock phone call happens if nobody replies; null once replied, called or found. */
+  call_due_at: string | null; call_after_s: number;
+  /** True while both notifiers are mocks (nothing is really sent or dialled). */
+  mock: boolean; steps: IncidentStep[];
+  state: IncidentStage; allowed_actions: ('reply' | 'found')[];
+};
+/** Relatives the ladder alerts, in priority order. Served only in demo mode (personal data). */
+export type Recipient = {
+  id: string; name: string; relation: string; channels: Channel[];
+  line_user_id?: string | null; phone?: string | null; priority: number;
+};
+export type RecipientsResponse = { patient_id: string; recipients: Recipient[]; placeholder: boolean };
+export type EscalateResponse = { escalated: number[] };
+
+// ---- Health tab sample data (backend/health_sample.py). Sample only; connectors are roadmap. ----
+export type HealthSource = { id: 'whoop' | 'apple_watch'; name: string; status: 'roadmap'; note?: string };
+export type HealthDay = { date: string; steps: number; resting_hr: number; sleep_h: number; hrv_ms: number };
+export type HealthSample = {
+  patient_id: string; sample: true; label: string; sources: HealthSource[];
+  metrics: { key: keyof Omit<HealthDay, 'date'>; unit: string }[]; days: HealthDay[]; thresholds_note: string;
+};
+
+// ---- Voice check-in seam (backend/voice_checkin_contract.py). Agreed shape only; Lucas implements it. ----
+export type VoiceCheckinSummaryIn = {
+  recorded_at: string; duration_s: number; language: 'th' | 'en'; transcript: string; summary: string;
+  mood?: 'good' | 'ok' | 'low' | 'unknown'; movement_note?: string | null; source?: 'ai' | 'manual';
+};
+/** Planned 201 response once implemented. Today the route answers 501. */
+export type VoiceCheckinStored = { id: number; patient_id: string; recorded_at: string; summary: string; mood: string; stored: true };

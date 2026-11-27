@@ -1,11 +1,12 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { API, DEMO_STALE_AFTER_S, PATIENT_ID, POLL_MS, ROUTE_TOLERANCE_M, STALE_AFTER_S } from './config';
+import { DEMO_STALE_AFTER_S, PATIENT_ID, PATIENT_TZ, POLL_MS, ROUTE_TOLERANCE_M, STALE_AFTER_S } from './config';
 import { assessRoutePoint, distance, type Coordinate, type RouteReading } from '../simulator';
 import { USUAL_ROUTE as PATIENT_ROUTE } from './patient';
 import type { Lang } from './i18n';
 import { localise } from './patient';
 import { clockNow, clockSpeed, isDemoClock, syncClock, type ClockInfo } from './clock';
+import { apiFetch, apiFetchOptional, errorMessage, isAbort, paths, type AskResponse, type ContactsResponse, type Incident, type OutingsResponse, type PlacesResponse, type ZonesResponse } from '../api';
 import { outingAlertSpecs, type Outing, type OutingAlertKind, type OutingInput } from './outings';
 
 export type { Outing, OutingInput } from './outings';
@@ -40,16 +41,11 @@ export type Snapshot = {
   contacts: EmergencyContact[];
   helperNote: string;
   outings: Outing[];
+  /** Alert-ladder incidents, newest first (mock LINE → mock call → Found). */
+  incidents: Incident[];
 };
 
-const EMPTY: Snapshot = { history: [], latest: null, zones: [], risks: [], risk: null, alerts: [], places: [], contacts: [], helperNote: '', outings: [] };
-
-async function getJson<T>(path: string, signal: AbortSignal, allow404 = false): Promise<T | null> {
-  const response = await fetch(`${API}${path}`, { cache: 'no-store', signal });
-  if (allow404 && response.status === 404) return null;
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  return (await response.json()) as T;
-}
+const EMPTY: Snapshot = { history: [], latest: null, zones: [], risks: [], risk: null, alerts: [], places: [], contacts: [], helperNote: '', outings: [], incidents: [] };
 
 /** Polls the demo backend. Latest reading = last item of history (backend sorts by time). */
 export function useSafeZone() {
@@ -67,17 +63,21 @@ export function useSafeZone() {
     async function refresh() {
       const startedAt = revision.current;
       try {
-        const id = encodeURIComponent(PATIENT_ID);
+        const id = PATIENT_ID;
         const sentAt = Date.now();
-        const [, history, zones, risks, alerts, places, contacts, outings] = await Promise.all([
-          getJson<ClockInfo>('/demo/clock', controller.signal, true).then((info) => syncClock(info, (sentAt + Date.now()) / 2)),
-          getJson<Location[]>(`/patients/${id}/history?limit=1000`, controller.signal),
-          getJson<{ zones: Zone[] }>(`/patients/${id}/safe-zones`, controller.signal),
-          getJson<Risk[]>(`/patients/${id}/risk/history?limit=1000`, controller.signal),
-          getJson<ApiAlert[]>(`/patients/${id}/alerts?limit=100`, controller.signal),
-          getJson<{ places: Place[] }>(`/patients/${id}/places`, controller.signal, true),
-          getJson<{ contacts: EmergencyContact[]; helper_note: string }>(`/patients/${id}/contacts`, controller.signal, true),
-          getJson<{ outings: Outing[] }>(`/patients/${id}/outings`, controller.signal, true),
+        const signal = controller.signal;
+        // Contacts, places and outings answer 404 when absent or switched off (contacts need SAFEZONE_DEMO=1).
+        const [, history, zones, risks, alerts, places, contacts, outings, incidents] = await Promise.all([
+          apiFetchOptional<ClockInfo>(paths.demoClock(), { signal }).then((info) => syncClock(info, (sentAt + Date.now()) / 2)),
+          apiFetch<Location[]>(paths.history(id), { signal }),
+          apiFetch<ZonesResponse<Zone>>(paths.safeZones(id), { signal }),
+          apiFetch<Risk[]>(paths.riskHistory(id), { signal }),
+          apiFetch<ApiAlert[]>(paths.alerts(id), { signal }),
+          apiFetchOptional<PlacesResponse<Place>>(paths.places(id), { signal }),
+          apiFetchOptional<ContactsResponse<EmergencyContact>>(paths.contacts(id), { signal }),
+          apiFetchOptional<OutingsResponse<Outing>>(paths.outings(id), { signal }),
+          // Reading incidents also lets the backend escalate to the (mock) phone call when it is due.
+          apiFetchOptional<Incident[]>(paths.incidents(id), { signal }),
         ]);
         if (!active || startedAt !== revision.current) return;
         const h = history ?? [];
@@ -85,12 +85,12 @@ export function useSafeZone() {
         setData({
           history: h, latest: h.at(-1) ?? null, zones: zones?.zones ?? [], risks: r, risk: r.at(-1) ?? null, alerts: alerts ?? [],
           places: places?.places ?? [], contacts: contacts?.contacts ?? [], helperNote: contacts?.helper_note ?? '',
-          outings: outings?.outings ?? [],
+          outings: outings?.outings ?? [], incidents: incidents ?? [],
         });
         setError('');
         setLoaded(true);
       } catch (e) {
-        if (active && !(e instanceof DOMException && e.name === 'AbortError')) setError(e instanceof Error ? e.message : 'unreachable');
+        if (active && !isAbort(e)) setError(errorMessage(e, 'unreachable'));
       } finally {
         if (active) timer = setTimeout(refresh, POLL_MS);
       }
@@ -102,44 +102,34 @@ export function useSafeZone() {
   }, []);
 
   const acknowledge = useCallback(async (alertId: number) => {
-    const response = await fetch(`${API}/patients/${encodeURIComponent(PATIENT_ID)}/alerts/${alertId}/acknowledge`, { method: 'POST' });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const updated = (await response.json()) as ApiAlert;
+    const updated = await apiFetch<ApiAlert>(paths.acknowledge(PATIENT_ID, alertId), { method: 'POST' });
     revision.current += 1;
     setData((d) => ({ ...d, alerts: d.alerts.map((a) => (a.id === alertId ? updated : a)) }));
   }, []);
 
   /** PUT a whole list and keep the reply, so the next poll can't show the old version. */
   const put = useCallback(async <T,>(path: string, body: unknown): Promise<T> => {
-    const response = await fetch(`${API}/patients/${encodeURIComponent(PATIENT_ID)}${path}`, {
-      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
-    });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const saved = await apiFetch<T>(path, { method: 'PUT', body });
     revision.current += 1;
-    return (await response.json()) as T;
+    return saved;
   }, []);
 
   const saveZones = useCallback(async (zones: Zone[]) => {
-    const saved = await put<{ zones: Zone[] }>('/safe-zones', { zones });
+    const saved = await put<ZonesResponse<Zone>>(paths.safeZones(PATIENT_ID), { zones });
     setData((d) => ({ ...d, zones: saved.zones }));
   }, [put]);
   const savePlaces = useCallback(async (places: Place[]) => {
-    const saved = await put<{ places: Place[] }>('/places', { places });
+    const saved = await put<PlacesResponse<Place>>(paths.places(PATIENT_ID), { places });
     setData((d) => ({ ...d, places: saved.places }));
   }, [put]);
   const saveContacts = useCallback(async (contacts: EmergencyContact[], helperNote: string) => {
-    const saved = await put<{ contacts: EmergencyContact[]; helper_note: string }>('/contacts', { contacts, helper_note: helperNote });
+    const saved = await put<ContactsResponse<EmergencyContact>>(paths.contacts(PATIENT_ID), { contacts, helper_note: helperNote });
     setData((d) => ({ ...d, contacts: saved.contacts, helperNote: saved.helper_note }));
   }, [put]);
 
   /** Create (id null) or update an outing; the reply is merged in so the list updates before the next poll. */
   const saveOuting = useCallback(async (id: string | null, input: OutingInput): Promise<Outing> => {
-    const base = `${API}/patients/${encodeURIComponent(PATIENT_ID)}/outings`;
-    const response = await fetch(id ? `${base}/${id}` : base, {
-      method: id ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input),
-    });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const saved = (await response.json()) as Outing;
+    const saved = await apiFetch<Outing>(id ? paths.outing(PATIENT_ID, id) : paths.outings(PATIENT_ID), { method: id ? 'PUT' : 'POST', body: input });
     revision.current += 1;
     setData((d) => ({ ...d, outings: id ? d.outings.map((o) => (o.id === id ? saved : o)) : [...d.outings, saved] }));
     return saved;
@@ -147,23 +137,27 @@ export function useSafeZone() {
 
   /** End, extend or cancel an outing. */
   const outingEvent = useCallback(async (id: string, kind: 'ended' | 'extended' | 'cancelled' | 'departed', minutes = 30) => {
-    const response = await fetch(`${API}/patients/${encodeURIComponent(PATIENT_ID)}/outings/${id}/events`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind, minutes }),
-    });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const updated = (await response.json()) as Outing;
+    const updated = await apiFetch<Outing>(paths.outingEvents(PATIENT_ID, id), { method: 'POST', body: { kind, minutes } });
     revision.current += 1;
     setData((d) => ({ ...d, outings: d.outings.map((o) => (o.id === id ? updated : o)) }));
   }, []);
 
   /** "Ask Priya now": sends the next prompt to the companion on LINE when they are connected. */
-  const askCompanion = useCallback(async (id: string): Promise<{ delivered: boolean; companion_connected: boolean }> => {
-    const response = await fetch(`${API}/patients/${encodeURIComponent(PATIENT_ID)}/outings/${id}/ask`, { method: 'POST' });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    return (await response.json()) as { delivered: boolean; companion_connected: boolean };
+  const askCompanion = useCallback(
+    (id: string): Promise<AskResponse> => apiFetch<AskResponse>(paths.outingAsk(PATIENT_ID, id), { method: 'POST' }), []);
+
+  /** "Found": closes the incident and its alerts for everyone. */
+  const markFound = useCallback(async (incidentId: number, by: string) => {
+    const updated = await apiFetch<Incident>(paths.incidentFound(PATIENT_ID, incidentId), { method: 'POST', body: { by } });
+    revision.current += 1;
+    setData((d) => ({
+      ...d,
+      incidents: d.incidents.map((i) => (i.id === incidentId ? updated : i)),
+      alerts: d.alerts.map((a) => (a.acknowledged_at ? a : { ...a, acknowledged_at: updated.found_at })),
+    }));
   }, []);
 
-  return { data, error, loaded, now, acknowledge, saveZones, savePlaces, saveContacts, saveOuting, outingEvent, askCompanion };
+  return { data, error, loaded, now, markFound, acknowledge, saveZones, savePlaces, saveContacts, saveOuting, outingEvent, askCompanion };
 }
 
 export const ageSeconds = (iso: string, now: number) => Math.max(0, Math.round((now - new Date(iso).getTime()) / 1000));
@@ -251,7 +245,7 @@ export const mapZones = (d: Snapshot): Zone[] => [
 ];
 
 export const clockTime = (iso: string, lang: string) =>
-  new Date(iso).toLocaleTimeString(lang === 'th' ? 'th-TH' : 'en-GB', { hour: '2-digit', minute: '2-digit' });
+  new Date(iso).toLocaleTimeString(lang === 'th' ? 'th-TH' : 'en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: PATIENT_TZ });
 
 export const mapsUrl = (l: Location) => `https://www.google.com/maps/search/?api=1&query=${l.latitude.toFixed(6)},${l.longitude.toFixed(6)}`;
 export const directionsUrl = (l: Location) => `https://www.google.com/maps/dir/?api=1&destination=${l.latitude.toFixed(6)},${l.longitude.toFixed(6)}`;

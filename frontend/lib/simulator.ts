@@ -1,7 +1,7 @@
 export type Coordinate = [number, number]; // longitude, latitude
-export const HOME: Coordinate = [-0.1278, 51.5074];
-export const USUAL_ROUTE: Coordinate[] = [HOME, [-0.1287, 51.5061], [-0.1258, 51.5055], HOME];
-export const EXIT_ROUTE: Coordinate[] = [HOME, [-0.1287, 51.5061], [-0.1212, 51.5101]];
+export const HOME: Coordinate = [99.5305, 14.019]; // HOME_AT in lib/caregiver/patient.ts (Mueang Kanchanaburi)
+export const USUAL_ROUTE: Coordinate[] = [HOME, [99.52992, 14.0177], [99.53178, 14.0171], HOME];
+export const EXIT_ROUTE: Coordinate[] = [HOME, [99.52992, 14.0177], [99.53473, 14.0217]];
 const R = 6371000;
 const rad = (v:number) => v*Math.PI/180;
 
@@ -47,10 +47,10 @@ export function circle(center:Coordinate, radius:number):Coordinate[] {
   });
 }
 
-export const DETOUR_ROUTE: Coordinate[] = [HOME, [-0.1270, 51.5091], USUAL_ROUTE[1], HOME];
+export const DETOUR_ROUTE: Coordinate[] = [HOME, [99.53101, 14.0207], USUAL_ROUTE[1], HOME];
 export const CONFIRM_READINGS = 3;
 
-// Use a local tangent plane to project onto each short London route segment.
+// Use a local tangent plane to project onto each short route segment.
 export function metresFromUsualRoute(point: Coordinate, route: Coordinate[] = USUAL_ROUTE): number {
   let nearest = Infinity;
   for (let i = 1; i < route.length; i++) {

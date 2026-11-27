@@ -20,6 +20,7 @@ export type Ctx = {
   alerts: UiAlert[];
   dismiss: (key: string) => void;
   acknowledge: (id: number) => Promise<void>;
+  markFound: (incidentId: number, by: string) => Promise<void>;
   saveZones: (zones: Zone[]) => Promise<void>;
   savePlaces: (places: Place[]) => Promise<void>;
   saveContacts: (contacts: EmergencyContact[], helperNote: string) => Promise<void>;

@@ -3,7 +3,7 @@
 **Demo only.** Uses synthetic GPS coordinates. Not a medical device, emergency system, or secure patient-tracking product. No authentication is provided in this prototype. Do not insert real personal/location data.
 
 ## What works
-- Python simulator creates `normal`, `deviation`, and `wandering` GPS traces around central London.
+- Python simulator creates `normal`, `deviation`, and `wandering` GPS traces near the demo home in Mueang Kanchanaburi (moved from London route templates, which the offline ML datasets still use).
 - FastAPI validates, receives, and stores GPS points in SQLite.
 - Next.js + MapLibre dashboard polls the API every 2 seconds, draws a historical route, and moves the patient marker.
 - The latest GPS timestamp and scenario are shown; a stale GPS reading is flagged.
@@ -41,6 +41,11 @@ python simulator/simulate.py --scenario normal --interval 1
 ```
 Run from the repository root. Change scenario to `deviation` or `wandering`. Use `--repeat` to loop endlessly, or `--interval 0.2` for a fast demo.
 
+## Configuration and deploy
+Environment variables, Vercel setup and the rules for putting the API behind a URL are in
+[docs/DEPLOY.md](docs/DEPLOY.md). Templates: `backend/.env.example`, `frontend/.env.example`.
+Before going on stage run `scripts/prestage-check.sh` (one command: fresh DB, both apps, wandering smoke test).
+
 ## Test without the dashboard
 ```bash
 curl http://localhost:8000/health
@@ -66,7 +71,7 @@ Run this before starting the simulator (or use the interactive API docs):
 ```bash
 curl -X PUT http://localhost:8000/patients/patient_001/safe-zones \
   -H 'Content-Type: application/json' \
-  -d '{"zones":[{"name":"Familiar neighbourhood","latitude":51.5074,"longitude":-0.1278,"radius_m":300}]}'
+  -d '{"zones":[{"name":"Familiar neighbourhood","latitude":14.019,"longitude":99.5305,"radius_m":300}]}'
 ```
 
 PUT replaces the patient's complete zone configuration. Send `{"zones":[]}` to remove

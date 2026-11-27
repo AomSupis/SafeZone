@@ -1,0 +1,90 @@
+# Alert ladder (backend)
+
+Zone exit → **LINE alert** to the care circle → if nobody replies in time, **phone call** to the first
+phone contact → **Found** closes it for everyone. On this branch every send is a **mock**: deliveries are
+recorded as `mock_recorded` with "mock, nothing was sent" / "mock, nothing was dialled". Nothing is sent
+or dialled. The real LINE client is Sara's; it plugs into the notifier seam below.
+
+## Modules (`backend/ladder/`)
+
+| File | What it holds |
+|---|---|
+| `states.py` | `State` (`line_sent`, `replied`, `calling`, `found`), `Event` (`reply`, `call_timeout`, `found`), the `TRANSITIONS` table, `transition()` (raises `IllegalTransition`), `allowed_events()`. Pure, no I/O. |
+| `models.py` | `Recipient`, `AlertMessage`, `DeliveryResult`, `Channel`, `DeliveryStatus`, `DEFAULT_RECIPIENTS` (placeholders Nok and Nam, with no contact details). |
+| `notifier.py` | `Notifier` protocol, `MockLineNotifier`, `MockCallNotifier`, `Notifiers`, `load_notifiers()`: **the seam**. |
+| `store.py` | Tables: `incidents`, `incident_steps`, `recipients`, `incident_deliveries`. Migrates a round-1 DB by adding `incidents.state`. |
+| `service.py` | `open_for_exit`, `escalate_due`, `reply`, `mark_found`, `dispatch_pending`, `render`. Every state change goes through `transition()`. |
+
+## State machine
+
+```
+            reply                      reply
+ line_sent ───────► replied ◄──────────────── calling
+     │  └──────────── call_timeout ──────────►  │
+     │ found               │ found              │ found
+     └────────────────────►found◄───────────────┘
+```
+
+Allowed: line_sent→replied, line_sent→calling (timeout), line_sent→found, replied→replied (another relative
+replies), replied→found, calling→replied, calling→found. Everything else is illegal: the API answers 409
+`Cannot <event> an incident that is <state>`. Found is idempotent: a second Found returns 200 with the same
+JSON and writes nothing.
+
+- One incident per patient at a time. More exits while it is open add alerts, not incidents.
+- Timeout: `SAFEZONE_CALL_AFTER_S` (default 120 s) on the API clock, so the demo clock speeds it up. The call
+  step is stamped at exactly `line.at + timeout`. Escalation runs whenever incidents are read (the dashboard
+  polls every 2 s) or on `POST /patients/{id}/incidents/escalate` (for a scheduler).
+- Reply: `POST .../incidents/{iid}/reply {"by"}`. Acknowledging the alert on the dashboard also counts as a reply (`by: "dashboard"`).
+- Found: `POST .../incidents/{iid}/found {"by"}` closes the incident and acknowledges every alert of that patient up to now.
+
+## Recipients and delivery records
+
+- `GET/PUT /patients/{id}/recipients`: name, relation, channels (`line`, `call`), optional `line_user_id` / `phone`,
+  priority. Demo mode only (404 otherwise; personal data). When none are set, the placeholders are used and `placeholder: true`.
+- Each step stores one delivery per recipient: the LINE step goes to everyone with `line`; the call step goes to the
+  first recipient (lowest priority number) with `call`. Status: `pending` → `mock_recorded` | `sent` | `failed` | `skipped`.
+- `dispatch_pending()` reads pending deliveries under the DB lock, calls notifiers **outside** it, then writes
+  each result. A notifier that raises is recorded as `failed` with only the exception class name, so no token leaks.
+
+## Sending (off the request path)
+
+Requests never talk to a notifier. `POST /locations` and the incident routes write steps and `pending`
+deliveries under the lock, then call `dispatcher.kick()` and return. One background thread
+(`ladder/dispatcher.py`) runs `service.dispatch_pending()`: it reads pending deliveries under the lock,
+calls the notifier with the lock released, then writes the result. A slow or hanging LINE API therefore
+can't hold up GPS readings.
+
+Just before each send it re-checks the incident. A delivery queued before Found is marked `skipped`
+("closed (Found) first"); a call delivery queued before someone replied is marked `skipped`
+("someone replied before the call"). Nothing stale goes out.
+
+**Run a single uvicorn worker** (the default; don't pass `--workers N`). The lock and the sender thread
+are per process, so several workers would each pick up and send the same pending deliveries.
+
+## Plugging in the real LINE client (Sara)
+
+1. Write a factory that returns an object with `channel = 'line'` and
+   `send(recipient: Recipient, message: AlertMessage) -> DeliveryResult`. Never raise; return
+   `DeliveryResult('sent', '...', provider_ref)` or `DeliveryResult('failed', '...')`.
+2. Start the API with `SAFEZONE_LINE_NOTIFIER=your_module.path:make_notifier`. Anything other than `mock` or
+   `module:factory` stops the API at startup, and so does a factory whose `channel` is wrong.
+3. With a non-mock notifier the steps lose the "(mock, nothing was sent)" label, and `mock` in the incident JSON
+   becomes false. `SAFEZONE_CALL_NOTIFIER` works the same way for calls; keep it on `mock` (never dial on stage).
+
+## Incident JSON
+
+`GET /patients/{id}/incidents?status=open|found|all` (list, newest first) and `GET .../incidents/{iid}`:
+
+```json
+{"id": 1, "patient_id": "patient_001", "alert_id": 7, "status": "open", "state": "calling", "stage": "calling",
+ "opened_at": "...", "found_at": null, "found_by": null, "call_due_at": null, "call_after_s": 120, "mock": true,
+ "allowed_actions": ["reply", "found"],
+ "steps": [{"kind": "line", "at": "...", "delivery": "mock", "note": "LINE alert to the care circle (mock, nothing was sent)", "by": null,
+            "deliveries": [{"recipient_id": "nok", "recipient_name": "Nok", "channel": "line", "status": "mock_recorded",
+                            "detail": "mock, nothing was sent", "provider_ref": null, "updated_at": "..."}]},
+           {"kind": "call", "at": "...", "delivery": "mock", "note": "Automated phone call to the first contact (mock, nothing was dialled)", "by": null, "deliveries": ["..."]}]}
+```
+
+TypeScript types: `Incident`, `IncidentStep`, `Delivery`, `Recipient` in `frontend/lib/api.ts`.
+The caregiver app's zone-alert screen shows the steps and a **Found** button (`components/caregiver/Alerts.tsx`).
+Sara owns the final Found UI and LINE mock visual; this is a working placeholder she can restyle.

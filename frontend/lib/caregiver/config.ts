@@ -2,7 +2,8 @@
 // real registered contacts and LINE Official Account IDs before any pilot.
 import type { Lang } from './i18n';
 
-export const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+/** API base URL. Kept for older imports; new code should use lib/api.ts. */
+export { API_BASE_URL as API } from '../api';
 export const PATIENT_ID = 'patient_001';
 /** Timezone the patient lives in; outing times are entered and shown in it, wherever the caregiver is. */
 export const PATIENT_TZ = process.env.NEXT_PUBLIC_PATIENT_TZ || 'Asia/Bangkok';

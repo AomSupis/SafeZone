@@ -4,7 +4,7 @@ from backend.outings import status, due_prompts
 from backend.tests.test_api import client, configure  # noqa: F401  (fixture and helper)
 
 DEST = 0.01  # about 1.1 km north of home at (0, 0)
-DAY = '2026-11-29'
+DAY = '2026-11-22'  # a past Sunday: the B1 guard rejects readings >5 min in the future
 
 
 def reading(client, hhmm, lat, accuracy=8):

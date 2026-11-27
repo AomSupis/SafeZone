@@ -1,13 +1,14 @@
 'use client';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useParams } from 'next/navigation';
-import { API, CAREGIVER_NAME } from '../../../lib/caregiver/config';
+import { CAREGIVER_NAME } from '../../../lib/caregiver/config';
+import { ApiError, apiFetch, paths, type CheckinRecorded, type CheckinView } from '../../../lib/api';
 import { DICTS, type Lang } from '../../../lib/caregiver/i18n';
 
 // The page a companion opens from a LINE message. No account: the secret in the link is the credential.
 type Action = 'depart' | 'not_yet' | 'arrived' | 'ok' | 'need_help' | 'cannot_see' | 'home';
 type Prompt = 'depart' | 'arrive' | 'checkin' | 'none';
-type View = { title: string; place_name: string; phase: string; prompt: Prompt; travel_min: number; travel_until: string | null; companion_name: string };
+type View = CheckinView & { prompt: Prompt };
 
 const LANG_KEY = 'safezone.lang';
 
@@ -33,27 +34,22 @@ export default function CheckInPage() {
 
   useEffect(() => {
     let active = true;
-    fetch(`${API}/checkin/${encodeURIComponent(token)}`, { cache: 'no-store' })
-      .then(async (r) => {
-        if (!active) return;
-        if (!r.ok) { setState('bad'); return; }
-        setView((await r.json()) as View);
-        setState('ready');
-      })
-      .catch(() => { if (active) setState('failed'); });
+    apiFetch<View>(paths.checkin(token))
+      .then((v) => { if (!active) return; setView(v); setState('ready'); })
+      // A 4xx means the link is wrong or expired; network and 5xx errors are worth a retry.
+      .catch((e) => { if (active) setState(e instanceof ApiError && e.kind === 'client' ? 'bad' : 'failed'); });
     return () => { active = false; };
   }, [token]);
 
   const send = useCallback(async (action: Action) => {
     try {
-      const r = await fetch(`${API}/checkin/${encodeURIComponent(token)}`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action }),
-      });
-      if (r.status === 409) { setState('bad'); return; }
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      await apiFetch<CheckinRecorded>(paths.checkin(token), { method: 'POST', body: { action } });
       if (action === 'depart' && view) setUntil(new Date(Date.now() + view.travel_min * 60_000).toLocaleTimeString(lang === 'th' ? 'th-TH' : 'en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }));
       setState('sent');
-    } catch { setState('failed'); }
+    } catch (e) {
+      // 409: the outing is over; 404: unknown link. Both mean this page can no longer help.
+      setState(e instanceof ApiError && (e.status === 409 || e.status === 404) ? 'bad' : 'failed');
+    }
   }, [token, view, lang]);
 
   const choose = (action: Action, label: string, tone: 'primary' | 'help' | 'lost' | 'plain') => {
