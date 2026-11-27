@@ -144,6 +144,34 @@ def test_acknowledging_an_old_alert_is_not_a_reply_to_a_new_incident(demo):
     assert demo.get(f"/patients/p/incidents/{second['id']}").json()['state'] == 'line_sent'
 
 
+def test_queued_deliveries_are_skipped_after_found_or_reply(demo, monkeypatch):
+    main = sys.modules['backend.main']
+    monkeypatch.setattr(main.dispatcher, 'kick', lambda: None)   # hold every delivery in the queue
+    now = datetime(2026, 11, 22, 12, tzinfo=timezone.utc)
+    jump(demo, now)
+    configure(demo)
+    walk(demo, now - timedelta(minutes=3))
+    item = demo.get('/patients/p/incidents').json()[0]
+    assert {d['status'] for d in item['steps'][0]['deliveries']} == {'pending'}
+    path = f"/patients/p/incidents/{item['id']}"
+    demo.post(path + '/found', json={'by': 'Nok'})
+    send = main.incidents.dispatch_pending
+    assert send(main.database, main.LOCK, main.incidents.notifiers, main.clock.now) == 2
+    line = demo.get(path).json()['steps'][0]['deliveries']
+    assert [d['status'] for d in line] == ['skipped', 'skipped'] and 'Found' in line[0]['detail']
+
+    walk(demo, now - timedelta(minutes=2))                     # new incident; let its LINE step go out
+    second = demo.get('/patients/p/incidents?status=open').json()[0]
+    send(main.database, main.LOCK, main.incidents.notifiers, main.clock.now)
+    jump(demo, datetime.fromisoformat(second['call_due_at']))
+    path = f"/patients/p/incidents/{second['id']}"
+    assert demo.get(path).json()['state'] == 'calling'          # call delivery queued, not sent
+    demo.post(path + '/reply', json={'by': 'Nam'})
+    send(main.database, main.LOCK, main.incidents.notifiers, main.clock.now)
+    call = next(s for s in demo.get(path).json()['steps'] if s['kind'] == 'call')
+    assert [d['status'] for d in call['deliveries']] == ['skipped'] and 'replied' in call['deliveries'][0]['detail']
+
+
 def test_a_slow_notifier_does_not_block_gps_readings(demo, monkeypatch):
     import threading
     import time

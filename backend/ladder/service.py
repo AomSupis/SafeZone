@@ -148,11 +148,21 @@ def mark_found(db: sqlite3.Connection, incident_id: int, by: str, now: datetime)
                (at, row['patient_id'], row['alert_id'], at))
 
 
+def skip_reason(incident_status: str, incident_state: str, channel: str) -> str | None:
+    """Why a still-pending delivery must not be sent any more, or None to send it."""
+    if incident_status != 'open' or incident_state == State.FOUND.value:
+        return 'not sent: the incident was closed (Found) first'
+    if channel == 'call' and incident_state != State.CALLING.value:
+        return 'not sent: someone replied before the call'
+    return None
+
+
 def dispatch_pending(connect: Callable[[], AbstractContextManager[sqlite3.Connection]], lock: Lock,
                      notifiers: Notifiers, now: Callable[[], datetime]) -> int:
     """Send every pending delivery: read under the lock, send outside it, write each result under it.
 
-    Returns how many deliveries were settled (sent, failed or skipped).
+    Each delivery is re-checked just before sending, so one queued before a Found or a reply is marked
+    'skipped' instead of being sent. Returns how many deliveries were settled (sent, failed or skipped).
     """
     with _dispatch_lock:
         with lock, connect() as db:
@@ -168,8 +178,11 @@ def dispatch_pending(connect: Callable[[], AbstractContextManager[sqlite3.Connec
                     (r for r in store.recipients(db, row['patient_id']) if r.id == row['recipient_id']), None)
             if row is None:
                 continue  # settled by someone else meanwhile
+            reason = skip_reason(row['incident_status'], row['incident_state'], row['channel'])
             try:
-                if recipient is None:
+                if reason:
+                    result = DeliveryResult('skipped', reason)
+                elif recipient is None:
                     result = DeliveryResult('skipped', 'recipient no longer configured')
                 else:
                     adapter = notifiers.line if row['channel'] == 'line' else notifiers.call
