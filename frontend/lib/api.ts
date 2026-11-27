@@ -115,6 +115,8 @@ export const paths = {
   incidentsEscalate: (id: string) => `${p(id)}/incidents/escalate`,
   recipients: (id: string) => `${p(id)}/recipients`,
   healthSample: (id: string) => `${p(id)}/health/sample`,
+  /** Live sample heart rate on the demo clock (backend/health_live.py). Sample only. */
+  healthLive: (id: string) => `${p(id)}/health/live`,
   /** Voice check-in seam: the backend answers 501 until Lucas's voice bot lands. */
   voiceCheckin: (id: string) => `${p(id)}/checkins/voice`,
   demoClock: () => '/demo/clock',
@@ -175,6 +177,14 @@ export type HealthDay = { date: string; steps: number; resting_hr: number; sleep
 export type HealthSample = {
   patient_id: string; sample: true; label: string; sources: HealthSource[];
   metrics: { key: keyof Omit<HealthDay, 'date'>; unit: string }[]; days: HealthDay[]; thresholds_note: string;
+};
+/** One heart-rate tick. `activity` comes from the latest readings: outside every zone (not paused) is 'wandering'.
+ * `above_threshold` drives a display-only warning on the Health tab; it never opens an incident. */
+export type HealthLive = {
+  patient_id: string; sample: true; label: string; at: string; tick_s: number;
+  activity: 'resting' | 'walking' | 'wandering'; activity_since: string | null;
+  heart_rate: { bpm: number; unit: 'bpm'; resting_bpm: number; threshold_bpm: number; above_threshold: boolean };
+  thresholds_note: string;
 };
 
 // ---- Voice check-in seam (backend/voice_checkin_contract.py). Agreed shape only; Lucas implements it. ----
