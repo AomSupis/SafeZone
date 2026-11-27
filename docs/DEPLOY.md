@@ -12,9 +12,12 @@ writable by anyone who finds it.
 |---|---|---|
 | `GPS_DB_PATH` | `backend/gps.db` | SQLite file. Use a fresh path per stage run. |
 | `SAFEZONE_CORS_ORIGINS` | `http://localhost:3000,http://127.0.0.1:3000` | Comma list of browser origins allowed to call the API. `*` is refused at startup. Add the Vercel URL here when the frontend is hosted. |
-| `SAFEZONE_DEMO` | off | `1` turns on demo mode: `POST /demo/clock`, `POST /demo/reset` and `GET/PUT /patients/{id}/contacts`. Off, those answer 404. |
+| `SAFEZONE_DEMO` | off | `1` turns on demo mode: `POST /demo/clock`, `POST /demo/reset`, `GET/PUT /patients/{id}/contacts` and `GET/PUT /patients/{id}/recipients`. Off, those answer 404. |
 | `SAFEZONE_PUBLIC_URL` | `http://localhost:3000` | Base of the companion check-in links sent on LINE. |
-| `LINE_CHANNEL_ACCESS_TOKEN` | unset | Optional. Without it no LINE message is sent. Never commit it. |
+| `LINE_CHANNEL_ACCESS_TOKEN` | unset | Optional, used only by the existing outing check-in prompts (`line_notify.py`). Without it no LINE message is sent. Never commit it. |
+| `SAFEZONE_CALL_AFTER_S` | `120` | Alert ladder: seconds (on the API clock, so sped up in demo mode) without a reply before the mock phone-call step. |
+| `SAFEZONE_LINE_NOTIFIER` | `mock` | Alert ladder LINE step: `mock` records "mock, nothing was sent". `module.path:factory` loads a real adapter (Sara's LINE client). See `docs/ALERT_LADDER.md`. |
+| `SAFEZONE_CALL_NOTIFIER` | `mock` | Alert ladder phone step. Keep `mock`: nothing is dialled. |
 
 ### Frontend (`frontend/.env.example`)
 
@@ -52,16 +55,17 @@ laptop in Chrome). The plain options are:
 
 ## Rules for a backend on a public URL
 
-- Keep `SAFEZONE_DEMO` **unset**. Then `/demo/reset`, `POST /demo/clock` and the contacts endpoints answer 404.
+- Keep `SAFEZONE_DEMO` **unset**. Then `/demo/reset`, `POST /demo/clock`, contacts and recipients answer 404.
 - Without demo mode the console at `/demo` cannot speed time or reset, and the Contacts screen says contacts are off.
   If the stage run needs them, run the API locally instead of opening demo mode to the internet.
 - Never set `SAFEZONE_CORS_ORIGINS` to `*` (the API refuses to start).
 - Still exposed without auth, even with demo mode off: GPS history and location, safe zones, places (home
   coordinates), alerts, and `/patients/{id}/outings`, which returns each outing's `companion_token` (the only
-  credential for `/checkin/{token}`). That is acceptable only with synthetic data. Shut the tunnel down after the demo.
+  credential for `/checkin/{token}`), and the alert-ladder routes (anyone can read incidents, reply or press Found). That is acceptable only with synthetic data. Shut the tunnel down after the demo.
 - Use a fresh `GPS_DB_PATH` and never load real people's data.
 
 ## Pre-stage check
 
 `scripts/prestage-check.sh` starts both apps on a fresh temporary database, waits for health, runs the
-`wandering` scenario and checks the result, then shuts everything down. See the script header for options.
+`wandering` scenario, walks the alert ladder (incident → mock LINE → demo clock past the timeout → mock call →
+Found twice), then shuts everything down. See the script header for options.
