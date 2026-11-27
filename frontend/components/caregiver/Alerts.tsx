@@ -83,7 +83,7 @@ function ZoneAlert({ alert }: { alert: UiAlert }) {
       {incident && <Ladder incident={incident} />}
       <div className="cg-bottom">
         {api.acknowledged_at ? <div className="cg-done"><Check size={22} /><span><strong>{t.ackedHead}</strong> {t.ackedBody}</span></div> : <>
-          <Plan kind="zone" />
+          {incident ? <p className="cg-small cg-muted">{t.ladderPlan(incident.call_after_s)}</p> : <Plan kind="zone" />}
           {state === 'failed' && <p role="alert" className="cg-error">{t.ackFail}</p>}
           <button type="button" className="cg-btn cg-btn-dark cg-btn-xl" disabled={state === 'saving'} onClick={() => void ack()}>{state === 'saving' ? t.acking : t.ack}</button>
         </>}
