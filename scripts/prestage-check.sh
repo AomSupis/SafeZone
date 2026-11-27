@@ -84,10 +84,14 @@ port_free "$WEB_PORT" || { fail "port $WEB_PORT is busy (set WEB_PORT=)"; exit 1
 ok "python: $PYTHON"
 ok "fresh GPS_DB_PATH: $GPS_DB_PATH"
 
+# Run a child in its own session so stop() can kill the whole group. macOS has no setsid(1): use perl's POSIX::setsid.
+if command -v setsid >/dev/null; then SETSID=(setsid)
+else SETSID=(perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV or die "exec $ARGV[0]: $!"' --); fi
+
 start_api() {  # $1: SAFEZONE_DEMO value ("" = off, 1 = on)
   ( cd "$ROOT/backend" && exec env -u SAFEZONE_DEMO ${1:+SAFEZONE_DEMO=$1} \
       SAFEZONE_CORS_ORIGINS="$WEB,http://localhost:${WEB_PORT}" \
-      setsid "$PYTHON" -m uvicorn main:app --host 127.0.0.1 --port "$API_PORT" ) >>"$TMP/api.log" 2>&1 &
+      "${SETSID[@]}" "$PYTHON" -m uvicorn main:app --host 127.0.0.1 --port "$API_PORT" ) >>"$TMP/api.log" 2>&1 &
   API_PID=$!
   wait_for "$API/health" 30 "API" "$API_PID"
 }
@@ -102,7 +106,7 @@ if [[ "${SKIP_BUILD:-}" != "1" ]]; then
   NEXT_PUBLIC_API_BASE_URL="$API" npx next build >"$TMP/build.log" 2>&1 || { tail -n 40 "$TMP/build.log"; fail "next build failed"; exit 1; }
   ok "next build"
 fi
-( NEXT_PUBLIC_API_BASE_URL="$API" exec setsid npx next start -H 127.0.0.1 -p "$WEB_PORT" ) >"$TMP/web.log" 2>&1 &
+( NEXT_PUBLIC_API_BASE_URL="$API" exec "${SETSID[@]}" npx next start -H 127.0.0.1 -p "$WEB_PORT" ) >"$TMP/web.log" 2>&1 &
 WEB_PID=$!
 wait_for "$WEB/" 90 "frontend" "$WEB_PID"
 cd "$ROOT"
