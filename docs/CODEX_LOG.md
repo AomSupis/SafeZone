@@ -58,7 +58,12 @@ All `Claude-Session` trailers (8 commits, `a5223e7` … `bdf7958`) point to the 
 | `f2f30e4` | One shared frontend API client (`frontend/lib/api.ts`) | written directly, no Codex |
 | `0360968` | Deploy config and env docs | written directly, no Codex |
 | `c7f6d85` | `scripts/prestage-check.sh` | written directly, no Codex |
-| (this file) | Codex log template | written directly, no Codex |
+| `b74bbbb` | This Codex log template | written directly, no Codex |
+| `f0f024e` | B1 future-timestamp guard (Lucas's item, done here for the ladder) | **Codex** stand-in; test-day shift and guard tests by hand |
+| `6e4be8d` | Alert ladder state machine, notifier seam, recipients, deliveries, health sample, voice seam | **Codex** stand-in (two briefs); `service.py` rewrite for strict typing/lint and extra transition/idempotency tests by hand |
+| `a7d2355` | Ladder panel + Found button in the caregiver app | written directly, no Codex |
+| `cf82efb` | Pre-stage check walks the ladder | written directly, no Codex |
+| `506a0ff` | Ladder / voice seam docs | written directly, no Codex |
 
 ## 4. Codex outside git (verifiable from review files, not from git)
 
