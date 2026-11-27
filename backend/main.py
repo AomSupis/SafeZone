@@ -21,6 +21,7 @@ if __package__:
     from . import line_notify, health_sample, voice_checkin_contract
     from .ladder import service as incidents, store as ladder_store
     from .ladder.states import IllegalTransition
+    from .ladder.dispatcher import Dispatcher
     from .outings import due_prompts, iso, outing_zone, parse, status as outing_status
 else:
     from clock import MAX_SPEED, clock
@@ -28,6 +29,7 @@ else:
     import line_notify
     from ladder import service as incidents, store as ladder_store
     from ladder.states import IllegalTransition
+    from ladder.dispatcher import Dispatcher
     import health_sample
     import voice_checkin_contract
     from outings import due_prompts, iso, outing_zone, parse, status as outing_status
@@ -36,6 +38,8 @@ DB_PATH = Path(os.environ.get('GPS_DB_PATH', str(Path(__file__).parent / 'gps.db
 DB_PATH.parent.mkdir(parents=True, exist_ok=True)
 LOCK = Lock()
 CALL_AFTER = int(os.environ.get("SAFEZONE_CALL_AFTER_S", "120"))
+# Sends ladder deliveries on its own thread (one per process: run a single uvicorn worker).
+dispatcher = Dispatcher(lambda: incidents.dispatch_pending(database, LOCK, incidents.notifiers, clock.now))
 def cors_origins():
     origins = [entry.strip().removesuffix('/') for entry in os.environ.get('SAFEZONE_CORS_ORIGINS', '').split(',') if entry.strip()]
     if any('*' in origin for origin in origins):
@@ -181,7 +185,7 @@ def post_location(location: LocationIn):
                                         result['reasons'][0]))
             incidents.open_for_exit(db, location.patient_id, alert.lastrowid, clock.now())
         db.commit()
-    incidents.dispatch_pending(database, LOCK, incidents.notifiers, clock.now)
+    dispatcher.kick()  # deliveries are sent by the background thread; this reading never waits on a notifier
     return {'id': location_id, 'status': 'stored'}
 
 def get_rows(query, parameters=()):
@@ -704,7 +708,7 @@ def set_recipients(patient_id: str, body: RecipientList):
     return get_recipients(patient_id)
 
 def dispatch_ladder() -> None:
-    incidents.dispatch_pending(database, LOCK, incidents.notifiers, clock.now)
+    dispatcher.kick()
 
 @app.get('/patients/{patient_id}/incidents')
 def list_incidents(patient_id: str, status: Literal['open', 'found', 'all'] = 'all'):

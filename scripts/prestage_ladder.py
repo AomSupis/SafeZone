@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+import time
 import urllib.error
 import urllib.request
 from datetime import datetime, timedelta
@@ -42,8 +43,19 @@ def open_incidents() -> list[dict[str, Any]]:
     return items if status == 200 else []
 
 
+def settled_open_incidents() -> list[dict[str, Any]]:
+    """Open incidents once the background sender has settled every delivery (it runs off the request path)."""
+    deadline = time.monotonic() + 5
+    while True:
+        status, items = call('GET', f'/patients/{PATIENT}/incidents?status=open')
+        pending = [d for i in items for s in i['steps'] for d in s['deliveries'] if d['status'] == 'pending'] if status == 200 else []
+        if not pending or time.monotonic() > deadline:
+            return open_incidents()
+        time.sleep(0.1)
+
+
 def opened() -> None:
-    items = open_incidents()
+    items = settled_open_incidents()
     check(len(items) == 1, f'exactly one open incident (got {len(items)})')
     if not items:
         return
@@ -66,6 +78,8 @@ def escalate_and_find() -> None:
     due = datetime.fromisoformat(incident['call_due_at'])
     status, _ = call('POST', '/demo/clock', {'to': (due + timedelta(seconds=1)).isoformat()})
     check(status == 200, f'demo clock moved past the call timeout -> {status}')
+    call('GET', f"/patients/{PATIENT}/incidents/{incident['id']}")   # this read escalates and queues the call
+    time.sleep(0.5)                                                   # let the background sender settle it
     status, incident = call('GET', f"/patients/{PATIENT}/incidents/{incident['id']}")
     check(status == 200 and incident['state'] == 'calling', f"state calling after timeout (got {incident.get('state')})")
     calls = [s for s in incident['steps'] if s['kind'] == 'call']

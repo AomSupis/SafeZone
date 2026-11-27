@@ -1,3 +1,4 @@
+import sys
 from datetime import datetime, timedelta, timezone
 
 from backend.tests.test_api import client, configure  # noqa: F401
@@ -25,6 +26,7 @@ def test_ladder(demo, monkeypatch):
     configure(demo)
     walk(demo, now - timedelta(minutes=2))
     walk(demo, now - timedelta(minutes=1))
+    sys.modules['backend.main'].dispatcher.drain()
     items = demo.get('/patients/p/incidents').json()
     assert len(items) == 1 and len(items[0]['steps']) == 1
     item = items[0]
@@ -140,3 +142,45 @@ def test_acknowledging_an_old_alert_is_not_a_reply_to_a_new_incident(demo):
     second = demo.get('/patients/p/incidents?status=open').json()[0]
     demo.post(f"/patients/p/alerts/{first['alert_id']}/acknowledge")
     assert demo.get(f"/patients/p/incidents/{second['id']}").json()['state'] == 'line_sent'
+
+
+def test_a_slow_notifier_does_not_block_gps_readings(demo, monkeypatch):
+    import threading
+    import time
+
+    from backend.ladder import service
+    from backend.ladder.models import DeliveryResult
+    from backend.ladder.notifier import MockCallNotifier, Notifiers
+
+    release = threading.Event()
+
+    class SlowLine:
+        channel = 'line'
+        calls = 0
+
+        def send(self, recipient, message):
+            SlowLine.calls += 1
+            release.wait(10)                                        # a LINE API that hangs until we let it go
+            return DeliveryResult('sent', 'slow fake', 'ref')
+
+    monkeypatch.setattr(service, 'notifiers', Notifiers(SlowLine(), MockCallNotifier()))
+    main = sys.modules['backend.main']
+    now = datetime(2026, 11, 22, 12, tzinfo=timezone.utc)
+    jump(demo, now)
+    configure(demo)
+    started = time.monotonic()
+    walk(demo, now - timedelta(minutes=3))                      # the exit queues deliveries and kicks the sender
+    for i in range(5):                                          # more readings while the sender is stuck
+        r = demo.post('/locations', json={'patient_id': 'p', 'latitude': .002, 'longitude': 0, 'accuracy_m': 8,
+                                          'timestamp': (now - timedelta(minutes=2, seconds=-i)).isoformat()})
+        assert r.status_code == 201
+    assert time.monotonic() - started < 2, 'GPS readings waited on the notifier'
+    assert demo.get('/patients/p/incidents').status_code == 200  # reads don't wait either
+    deadline = time.monotonic() + 5
+    while SlowLine.calls == 0 and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert SlowLine.calls == 1                                  # the sender really was busy during the readings
+    release.set()
+    assert main.dispatcher.drain(5)
+    deliveries = demo.get('/patients/p/incidents').json()[0]['steps'][0]['deliveries']
+    assert [d['status'] for d in deliveries] == ['sent', 'sent']

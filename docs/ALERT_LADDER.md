@@ -46,6 +46,21 @@ JSON and writes nothing.
 - `dispatch_pending()` reads pending deliveries under the DB lock, calls notifiers **outside** it, then writes
   each result. A notifier that raises is recorded as `failed` with only the exception class name, so no token leaks.
 
+## Sending (off the request path)
+
+Requests never talk to a notifier. `POST /locations` and the incident routes write steps and `pending`
+deliveries under the lock, then call `dispatcher.kick()` and return. One background thread
+(`ladder/dispatcher.py`) runs `service.dispatch_pending()`: it reads pending deliveries under the lock,
+calls the notifier with the lock released, then writes the result. A slow or hanging LINE API therefore
+can't hold up GPS readings.
+
+Just before each send it re-checks the incident. A delivery queued before Found is marked `skipped`
+("closed (Found) first"); a call delivery queued before someone replied is marked `skipped`
+("someone replied before the call"). Nothing stale goes out.
+
+**Run a single uvicorn worker** (the default; don't pass `--workers N`). The lock and the sender thread
+are per process, so several workers would each pick up and send the same pending deliveries.
+
 ## Plugging in the real LINE client (Sara)
 
 1. Write a factory that returns an object with `channel = 'line'` and

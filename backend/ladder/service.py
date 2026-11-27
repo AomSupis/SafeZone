@@ -60,7 +60,8 @@ class IncidentJSON(TypedDict):
     allowed_actions: list[str]
 
 
-def is_mock(n: Notifiers = notifiers) -> bool:
+def is_mock(n: Notifiers | None = None) -> bool:
+    n = n or notifiers  # read the module global at call time, so a swapped notifier is seen
     return isinstance(n.line, MockLineNotifier) and isinstance(n.call, MockCallNotifier)
 
 
@@ -149,15 +150,24 @@ def mark_found(db: sqlite3.Connection, incident_id: int, by: str, now: datetime)
 
 def dispatch_pending(connect: Callable[[], AbstractContextManager[sqlite3.Connection]], lock: Lock,
                      notifiers: Notifiers, now: Callable[[], datetime]) -> int:
-    """Send every pending delivery: read under the lock, send outside it, write each result under it."""
+    """Send every pending delivery: read under the lock, send outside it, write each result under it.
+
+    Returns how many deliveries were settled (sent, failed or skipped).
+    """
     with _dispatch_lock:
         with lock, connect() as db:
-            rows = db.execute("""SELECT d.*, i.patient_id, s.note FROM incident_deliveries d
-                                 JOIN incidents i ON i.id=d.incident_id JOIN incident_steps s ON s.id=d.step_id
-                                 WHERE d.status='pending' ORDER BY d.id""").fetchall()
-            work = [(dict(row), next((r for r in store.recipients(db, row['patient_id']) if r.id == row['recipient_id']), None))
-                    for row in rows]
-        for row, recipient in work:
+            ids = [r['id'] for r in db.execute("SELECT id FROM incident_deliveries WHERE status='pending' ORDER BY id")]
+        settled = 0
+        for delivery_id in ids:
+            with lock, connect() as db:
+                row = db.execute("""SELECT d.*, i.patient_id, i.status AS incident_status, i.state AS incident_state, s.note
+                                    FROM incident_deliveries d JOIN incidents i ON i.id=d.incident_id
+                                    JOIN incident_steps s ON s.id=d.step_id WHERE d.id=? AND d.status='pending'""",
+                                 (delivery_id,)).fetchone()
+                recipient = None if row is None else next(
+                    (r for r in store.recipients(db, row['patient_id']) if r.id == row['recipient_id']), None)
+            if row is None:
+                continue  # settled by someone else meanwhile
             try:
                 if recipient is None:
                     result = DeliveryResult('skipped', 'recipient no longer configured')
@@ -169,9 +179,10 @@ def dispatch_pending(connect: Callable[[], AbstractContextManager[sqlite3.Connec
             with lock, connect() as db:
                 db.execute("""UPDATE incident_deliveries SET status=?, detail=?, provider_ref=?, updated_at=?
                               WHERE id=? AND status='pending'""",
-                           (result.status, result.detail, result.provider_ref, now().isoformat(), row['id']))
+                           (result.status, result.detail, result.provider_ref, now().isoformat(), delivery_id))
                 db.commit()
-        return len(work)
+            settled += 1
+        return settled
 
 
 def _deliveries(db: sqlite3.Connection, step_id: int) -> list[DeliveryJSON]:

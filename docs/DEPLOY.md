@@ -39,6 +39,9 @@ cd frontend && cp .env.example .env.local && npm ci && npm run build && npm run 
 
 `SAFEZONE_DEMO=1` is fine here because the API is only reachable from this laptop.
 
+Keep it to **one uvicorn worker** (no `--workers`): the DB lock and the alert sender thread are per
+process, so more workers would send the same LINE/call delivery more than once.
+
 ## Frontend on Vercel (config only, nothing is deployed by this branch)
 
 1. Vercel → New Project → import the repo → **Root Directory: `frontend`**. `frontend/vercel.json` pins the Next.js framework, `npm ci` and `npm run build`.
