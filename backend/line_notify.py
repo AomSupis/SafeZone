@@ -7,11 +7,13 @@ import base64
 import hashlib
 import hmac
 import json
+import logging
 import os
 import urllib.error
 import urllib.request
 
 PUSH_URL = 'https://api.line.me/v2/bot/message/push'
+log = logging.getLogger('uvicorn.error')
 REPLY_URL = 'https://api.line.me/v2/bot/message/reply'
 
 TEXT = {
@@ -64,10 +66,18 @@ def _post(url, payload):
         return False
     request = urllib.request.Request(url, data=json.dumps(payload).encode(),
                                      headers={'Content-Type': 'application/json', 'Authorization': f'Bearer {token}'})
+    return _send(request)
+
+
+def _send(request):
     try:
         with urllib.request.urlopen(request, timeout=10):
             return True
-    except (urllib.error.URLError, TimeoutError):
+    except urllib.error.HTTPError as error:
+        log.warning('LINE rejected %s: %s %s', request.full_url, error.code, error.read().decode(errors='replace')[:500])
+        return False
+    except (urllib.error.URLError, TimeoutError) as error:
+        log.warning('LINE request to %s failed: %s', request.full_url, error)
         return False
 
 
@@ -86,8 +96,4 @@ def push(user_id, messages):
         return False
     request = urllib.request.Request(PUSH_URL, data=json.dumps({'to': user_id, 'messages': messages}).encode(),
                                      headers={'Content-Type': 'application/json', 'Authorization': f'Bearer {token}'})
-    try:
-        with urllib.request.urlopen(request, timeout=10):
-            return True
-    except (urllib.error.URLError, TimeoutError):
-        return False
+    return _send(request)
