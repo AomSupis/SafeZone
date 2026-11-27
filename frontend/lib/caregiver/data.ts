@@ -2,10 +2,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { API, DEMO_STALE_AFTER_S, PATIENT_ID, POLL_MS, ROUTE_TOLERANCE_M, STALE_AFTER_S } from './config';
 import { assessRoutePoint, distance, type Coordinate, type RouteReading } from '../simulator';
+import { USUAL_ROUTE as PATIENT_ROUTE } from './patient';
+import type { Lang } from './i18n';
+import { localise } from './patient';
 import { clockNow, clockSpeed, isDemoClock, syncClock, type ClockInfo } from './clock';
 import { outingAlertSpecs, type Outing, type OutingAlertKind, type OutingInput } from './outings';
 
 export type { Outing, OutingInput } from './outings';
+
+export const localiseZone = <Z extends { name: string }>(z: Z, lang: Lang): Z => ({ ...z, name: localise(z.name, lang) });
 
 export type Location = { id: number; patient_id: string; latitude: number; longitude: number; timestamp: string; accuracy_m: number; scenario: string };
 export type CircleZone = { shape?: 'circle'; name: string; latitude: number; longitude: number; radius_m: number };
@@ -141,7 +146,7 @@ export function useSafeZone() {
   }, []);
 
   /** End, extend or cancel an outing. */
-  const outingEvent = useCallback(async (id: string, kind: 'ended' | 'extended' | 'cancelled', minutes = 30) => {
+  const outingEvent = useCallback(async (id: string, kind: 'ended' | 'extended' | 'cancelled' | 'departed', minutes = 30) => {
     const response = await fetch(`${API}/patients/${encodeURIComponent(PATIENT_ID)}/outings/${id}/events`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind, minutes }),
     });
@@ -207,7 +212,7 @@ export function routeSteps(history: Location[]): RouteStep[] {
   let previous: RouteReading | null = null;
   return history.map((location) => {
     const point: Coordinate = [location.longitude, location.latitude];
-    previous = assessRoutePoint(previous, point, location.accuracy_m, ROUTE_TOLERANCE_M);
+    previous = assessRoutePoint(previous, point, location.accuracy_m, ROUTE_TOLERANCE_M, PATIENT_ROUTE);
     return { location, reading: previous };
   });
 }
@@ -250,3 +255,16 @@ export const clockTime = (iso: string, lang: string) =>
 
 export const mapsUrl = (l: Location) => `https://www.google.com/maps/search/?api=1&query=${l.latitude.toFixed(6)},${l.longitude.toFixed(6)}`;
 export const directionsUrl = (l: Location) => `https://www.google.com/maps/dir/?api=1&destination=${l.latitude.toFixed(6)},${l.longitude.toFixed(6)}`;
+
+/** Show place and companion names in the chosen language. Names the family typed themselves are left alone. */
+export function localiseData(d: Snapshot, lang: Lang): Snapshot {
+  const risk = (r: Risk): Risk => ({ ...r, zones: r.zones.map((z) => localiseZone(z, lang)) });
+  const risks = d.risks.map(risk);
+  return {
+    ...d,
+    zones: d.zones.map((z) => localiseZone(z, lang)),
+    places: d.places.map((p) => localiseZone(p, lang)),
+    risks, risk: risks.at(-1) ?? null,
+    outings: d.outings.map((o) => ({ ...o, place_name: localise(o.place_name, lang), companion_name: localise(o.companion_name, lang) })),
+  };
+}

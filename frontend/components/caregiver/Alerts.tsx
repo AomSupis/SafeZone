@@ -5,7 +5,7 @@ import { Check, Clock, Nav, NoSignal, Route, Users, Warn } from './Icons';
 import { Badge, BackBar, CallMumButton } from './ui';
 import { useApp } from './context';
 import { placeText } from './Home';
-import { CARE_CIRCLE, ESCALATION, telHref } from '../../lib/caregiver/config';
+import { CARE_CIRCLE, COMPANIONS, ESCALATION, telHref } from '../../lib/caregiver/config';
 import { ageSeconds, clockTime, directionsUrl, mapZones, nearbyPlace, routeSteps, type UiAlert } from '../../lib/caregiver/data';
 import { companionPhone, fmtTime, type Outing } from '../../lib/caregiver/outings';
 
@@ -125,7 +125,7 @@ function SignalAlert({ alert }: { alert: UiAlert }) {
 /** Rings the person who is with Mum, using the Care team or emergency contacts. */
 function CallCompanion({ outing }: { outing: Outing }) {
   const { t, data } = useApp();
-  const people = [...CARE_CIRCLE.flatMap((c) => [{ name: c.name.en, phone: c.phone }, { name: c.name.th, phone: c.phone }]), ...data.contacts];
+  const people = [...[...CARE_CIRCLE, ...COMPANIONS].flatMap((c) => [{ name: c.name.en, phone: c.phone }, { name: c.name.th, phone: c.phone }]), ...data.contacts];
   const phone = companionPhone(outing.companion_name, people);
   const href = phone ? telHref(phone) : null;
   return <a className="cg-btn cg-btn-primary cg-btn-xl" href={href ?? undefined} role={href ? undefined : 'button'} aria-disabled={!href} tabIndex={0}>{t.callName(outing.companion_name)}</a>;

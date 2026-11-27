@@ -1,64 +1,83 @@
-// Scripted demo scenarios. A scenario plans one outing, then plays a list of timed actions.
-// Times are minutes of demo time since the scenario started. Pure data, no imports.
+// Scripted demo scenarios for Nok's story. A scenario plans one outing (or none), then plays timed actions.
+// Times are minutes of demo time since the scenario started. Pure data, no runtime imports.
+import type { Mode } from './engine';
 
 export type CompanionAction = 'depart' | 'arrived' | 'ok' | 'need_help' | 'cannot_see' | 'home';
+export type PersonKey = 'nok' | 'nam' | 'friend' | 'nurse' | 'grandkids';
 
 export type Step =
-  | { atMin: number; do: 'move' | 'stop' | 'wander' | 'resume' | 'signal-off' | 'signal-on' }
+  | { atMin: number; do: 'move' | 'stop' | 'wander' | 'resume' | 'signal-off' | 'signal-on' | 'leave' }
   | { atMin: number; do: 'tap'; action: CompanionAction };
 
 export type Scenario = {
   id: string;
   title: string;
+  /** What this shows, in one or two sentences. */
   blurb: string;
-  /** Minutes after the scenario starts that the outing begins, and how long it lasts. */
+  /** Where she is heading (a place id from lib/caregiver/patient.ts) and how she gets there. */
+  placeId: string;
+  mode: Mode;
+  /** Who is on the outing, or null when nobody planned one. */
+  companion: PersonKey | null;
+  outingTitle: string;
   startsInMin: number;
   lastsMin: number;
+  travelMin?: number;
   speed: number;
   steps: Step[];
 };
 
+const set = (atMin: number): Step[] => [{ atMin, do: 'tap', action: 'depart' }, { atMin, do: 'move' }];
+const checkins = (...at: number[]): Step[] => at.map((atMin): Step => ({ atMin, do: 'tap', action: 'ok' }));
+
 export const SCENARIOS: Scenario[] = [
   {
-    id: 'on-time', title: 'Arrives on time', speed: 20, startsInMin: 10, lastsMin: 90,
-    blurb: 'Priya taps Leaving, the exit alert pauses, Mum arrives on her own and is checked on twice.',
-    steps: [
-      { atMin: 5, do: 'tap', action: 'depart' }, { atMin: 5, do: 'move' },
-      { atMin: 42, do: 'tap', action: 'ok' }, { atMin: 72, do: 'tap', action: 'ok' },
-    ],
+    id: 'temple', title: 'Saturday merit-making with Nam', placeId: 'temple', mode: 'walk', companion: 'nam', outingTitle: 'Saturday merit-making',
+    startsInMin: 10, lastsMin: 120, speed: 20,
+    blurb: 'The weekly temple trip. Nam taps Leaving, the exit alert pauses, Mum arrives at the temple and Nam checks in.',
+    steps: [...set(5), ...checkins(42, 72, 102)],
   },
   {
-    id: 'no-tap', title: 'Leaves without telling anyone', speed: 20, startsInMin: 10, lastsMin: 90,
-    blurb: 'No one taps Leaving, so the normal "left the safe zone" alert fires as she walks out.',
-    steps: [{ atMin: 5, do: 'move' }],
+    id: 'friend', title: "Walks to Yai Boon's house", placeId: 'friend', mode: 'walk', companion: 'friend', outingTitle: 'Visit Yai Boon',
+    startsInMin: 10, lastsMin: 120, speed: 20,
+    blurb: "A 15 minute walk to her friend. Yai Boon is on LINE only. Nam starts the travel pause in the app, and Yai Boon confirms she is there.",
+    steps: [{ atMin: 5, do: 'leave' }, { atMin: 5, do: 'move' }, ...checkins(42, 72, 102)],
   },
   {
-    id: 'stops', title: 'Stops on the way', speed: 20, startsInMin: 10, lastsMin: 90,
-    blurb: 'Travel pause starts, then she stops part way. Travel time runs out and "not arrived" alerts.',
-    steps: [{ atMin: 5, do: 'tap', action: 'depart' }, { atMin: 5, do: 'move' }, { atMin: 12, do: 'stop' }],
+    id: 'hospital', title: 'Hospital appointment Nok booked', placeId: 'hospital', mode: 'car', companion: 'nam', outingTitle: 'Doctor appointment',
+    startsInMin: 20, lastsMin: 150, speed: 20,
+    blurb: 'Nok planned the appointment from Bangkok. Nam drives Mum to Phahol Hospital and checks in during the visit.',
+    steps: [...set(10), ...checkins(52, 82, 112)],
   },
   {
-    id: 'wanders', title: 'Wanders off course', speed: 20, startsInMin: 10, lastsMin: 90,
-    blurb: 'She sets off properly, then turns away from the destination. When travel time ends she is outside every zone.',
-    steps: [{ atMin: 5, do: 'tap', action: 'depart' }, { atMin: 5, do: 'move' }, { atMin: 10, do: 'wander' }],
+    id: 'nok-out', title: 'Nok takes Mum to the market', placeId: 'market', mode: 'walk', companion: 'nok', outingTitle: 'Market with Nok',
+    startsInMin: 10, lastsMin: 90, speed: 20,
+    blurb: 'Nok is visiting and plans an outing for herself, so Nam gets a quiet morning. Nok is the companion and taps from LINE.',
+    steps: [...set(5), ...checkins(42, 72)],
   },
   {
-    id: 'silence', title: 'Arrives, then nobody checks in', speed: 60, startsInMin: 10, lastsMin: 60,
-    blurb: 'She arrives safely. The check-in is missed, then the outing runs over its end time.',
-    steps: [{ atMin: 5, do: 'tap', action: 'depart' }, { atMin: 5, do: 'move' }],
+    id: 'slips-out', title: 'Slips out while Nam is busy', placeId: 'friend', mode: 'walk', companion: null, outingTitle: '',
+    startsInMin: 0, lastsMin: 0, speed: 20,
+    blurb: 'No outing is planned and no one taps Leaving. She walks out of the home zone and the app raises a left-safe-zone alert.',
+    steps: [{ atMin: 3, do: 'move' }],
   },
   {
-    id: 'help', title: 'Companion asks for help', speed: 20, startsInMin: 10, lastsMin: 90,
-    blurb: 'She arrives, then Priya says she needs help. The caregiver app shows a help alert.',
-    steps: [{ atMin: 5, do: 'tap', action: 'depart' }, { atMin: 5, do: 'move' }, { atMin: 32, do: 'tap', action: 'need_help' }],
+    id: 'wrong-turn', title: 'Wrong turn on the way to the temple', placeId: 'temple', mode: 'walk', companion: 'nam', outingTitle: 'Saturday merit-making',
+    startsInMin: 10, lastsMin: 120, speed: 20,
+    blurb: 'She sets off properly, then turns away from the temple. When the travel pause ends she is outside every zone.',
+    steps: [...set(5), { atMin: 10, do: 'wander' }],
   },
   {
-    id: 'signal', title: 'Phone loses signal on the way', speed: 20, startsInMin: 10, lastsMin: 90,
+    id: 'signal', title: 'Phone loses signal on the way', placeId: 'temple', mode: 'walk', companion: 'nam', outingTitle: 'Saturday merit-making',
+    startsInMin: 10, lastsMin: 120, speed: 20,
     blurb: 'Readings stop while she is travelling. The app shows signal lost after about 8 seconds, then picks up again.',
-    steps: [
-      { atMin: 5, do: 'tap', action: 'depart' }, { atMin: 5, do: 'move' },
-      { atMin: 9, do: 'signal-off' }, { atMin: 14, do: 'signal-on' },
-    ],
+    steps: [...set(5), { atMin: 9, do: 'signal-off' }, { atMin: 14, do: 'signal-on' }],
+  },
+  {
+    id: 'help', title: 'Yai Boon says Mum is confused', placeId: 'friend', mode: 'walk', companion: 'friend', outingTitle: 'Visit Yai Boon',
+    startsInMin: 10, lastsMin: 120, speed: 20,
+    blurb: 'She arrives at her friend’s house, then Yai Boon taps Need help. The caregiver app shows a help alert with a call button.',
+    steps: [{ atMin: 5, do: 'leave' }, { atMin: 5, do: 'move' }, { atMin: 32, do: 'tap', action: 'need_help' }],
   },
 ];
 

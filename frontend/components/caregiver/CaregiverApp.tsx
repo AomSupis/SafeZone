@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { DICTS, type Lang } from '../../lib/caregiver/i18n';
-import { activeAlerts, useSafeZone } from '../../lib/caregiver/data';
+import { activeAlerts, localiseData, useSafeZone } from '../../lib/caregiver/data';
 import { AppContext, type Screen } from './context';
 import Home from './Home';
 import History from './History';
@@ -16,7 +16,7 @@ import { OutingForm, OutingsScreen } from './Outings';
 const LANG_KEY = 'safezone.lang';
 
 export default function CaregiverApp() {
-  const { data, error, loaded, now, acknowledge, saveZones, savePlaces, saveContacts, saveOuting, outingEvent, askCompanion } = useSafeZone();
+  const { data: raw, error, loaded, now, acknowledge, saveZones, savePlaces, saveContacts, saveOuting, outingEvent, askCompanion } = useSafeZone();
   const [lang, setLangState] = useState<Lang>('en');
   const [stack, setStack] = useState<Screen[]>([{ name: 'home' }]);
   const [dismissed, setDismissed] = useState<Set<string>>(() => new Set());
@@ -38,6 +38,7 @@ export default function CaregiverApp() {
   const go = useCallback((s: Screen) => { setStack((st) => [...st, s]); window.scrollTo(0, 0); }, []);
   const back = useCallback(() => setStack((st) => (st.length > 1 ? st.slice(0, -1) : st)), []);
   const dismiss = useCallback((key: string) => setDismissed((d) => new Set(d).add(key)), []);
+  const data = useMemo(() => localiseData(raw, lang), [raw, lang]);
   const alerts = useMemo(() => activeAlerts(data, now, dismissed), [data, now, dismissed]);
 
   const ctx = { t: DICTS[lang], lang, setLang, data, error, loaded, now, alerts, dismiss, acknowledge, saveZones, savePlaces, saveContacts, saveOuting, outingEvent, askCompanion, go, back };

@@ -51,11 +51,11 @@ export const DETOUR_ROUTE: Coordinate[] = [HOME, [-0.1270, 51.5091], USUAL_ROUTE
 export const CONFIRM_READINGS = 3;
 
 // Use a local tangent plane to project onto each short London route segment.
-export function metresFromUsualRoute(point: Coordinate): number {
+export function metresFromUsualRoute(point: Coordinate, route: Coordinate[] = USUAL_ROUTE): number {
   let nearest = Infinity;
-  for (let i = 1; i < USUAL_ROUTE.length; i++) {
-    const start = USUAL_ROUTE[i - 1];
-    const end = USUAL_ROUTE[i];
+  for (let i = 1; i < route.length; i++) {
+    const start = route[i - 1];
+    const end = route[i];
     const longitudeScale = Math.cos(rad(start[1]));
     const dx = (end[0] - start[0]) * longitudeScale;
     const dy = end[1] - start[1];
@@ -80,8 +80,8 @@ export type RouteReading = {
   detours: number;
 };
 
-export function assessRoutePoint(previous: RouteReading | null, point: Coordinate, accuracy: number, tolerance: number): RouteReading {
-  const distanceM = metresFromUsualRoute(point);
+export function assessRoutePoint(previous: RouteReading | null, point: Coordinate, accuracy: number, tolerance: number, route: Coordinate[] = USUAL_ROUTE): RouteReading {
+  const distanceM = metresFromUsualRoute(point, route);
   const detours = previous?.detours ?? 0;
   if (distanceM + accuracy <= tolerance) {
     return {status: 'On usual route', distanceM, streak: 0, start: null, active: false, detours};

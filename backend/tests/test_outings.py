@@ -215,3 +215,13 @@ def test_pure_status_has_no_prompts_when_closed():
     from backend.outings import parse
     assert status(row, [], parse('2026-11-30T00:00:00Z'))['phase'] == 'closed'
     assert due_prompts(row, [], parse('2026-11-30T00:00:00Z')) == []
+
+
+def test_caregiver_can_mark_departure_from_the_app(client):  # noqa: F811
+    configure(client)
+    made = make(client)
+    assert listing(client, '11:50')['travel_active'] is False
+    response = client.post(f"/patients/p/outings/{made['id']}/events", json={'kind': 'departed', 'at': f'{DAY}T11:50:00Z'})
+    assert response.status_code == 200 and response.json()['travel_active'] is True
+    assert reading(client, '12:00', DEST * 0.3)['paused'] is True     # the exit alert is paused, same as a companion tap
+    assert listing(client, '12:15')['phase'] == 'travelling' and listing(client, '12:25')['phase'] == 'not_arrived'

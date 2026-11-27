@@ -446,7 +446,7 @@ def list_outings(patient_id: str, at: Optional[datetime] = None):
 
 
 class OutingEventIn(BaseModel):
-    kind: Literal['ended', 'extended', 'cancelled']
+    kind: Literal['ended', 'extended', 'cancelled', 'departed']
     minutes: int = Field(default=30, ge=5, le=240)
     at: Optional[datetime] = None
 

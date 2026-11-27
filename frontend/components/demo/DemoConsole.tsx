@@ -10,21 +10,18 @@ import type { Zone, Risk, Location } from '../../lib/caregiver/data';
 import { awayHeading, demoSecondsToHhmmss, idle, metres, offset, startRoute, startWander, step, tickPlan, type Coord, type Mode, type Walker } from '../../lib/demo/engine';
 import { fetchRoute } from '../../lib/demo/routing';
 import { SCENARIOS, dueSteps, type CompanionAction, type Scenario } from '../../lib/demo/scenarios';
+import { HOME_AT, PEOPLE, PLACES, person, place as placeById, type PersonId } from '../../lib/caregiver/patient';
+import { zonedIso, zonedParts } from '../../lib/caregiver/outings';
 
-const HOME: Coord = [-0.1278, 51.5074];
-const HOME_ZONE_M = 300;
-const PLACES: { id: string; name: string; at: Coord }[] = [
-  { id: 'tom', name: "Tom's house", at: [-0.1269, 51.518] },
-  { id: 'priya', name: "Priya's house", at: [-0.141, 51.5033] },
-  { id: 'centre', name: 'Day centre', at: [-0.1195, 51.5055] },
-];
+const HOME: Coord = HOME_AT;
+const DESTINATIONS = PLACES.filter((p) => p.id !== 'home');
 const SPEEDS = [1, 5, 20, 60];
 const TAPS: { action: CompanionAction; label: string }[] = [
   { action: 'depart', label: 'Leaving now' }, { action: 'arrived', label: 'Arrived' }, { action: 'ok', label: 'All fine' },
   { action: 'need_help', label: 'Need help' }, { action: 'cannot_see', label: "Can't see her" }, { action: 'home', label: 'Taking her home' },
 ];
 
-type Dest = { name: string; at: Coord };
+type Dest = { name: string; at: Coord; radius?: number };
 type Remote = { zones: Zone[]; outings: Outing[]; risk: Risk | null; latest: Location | null; alerts: number };
 type Entry = { id: number; at: number; text: string; tone: 'info' | 'good' | 'warn' | 'bad' };
 
@@ -83,6 +80,7 @@ export default function DemoConsole() {
   const [log, setLog] = useState<Entry[]>([]);
   const [busy, setBusy] = useState('');
   const [startsIn, setStartsIn] = useState(10);
+  const [who, setWho] = useState<PersonId>('nam');
   const [lasts, setLasts] = useState(90);
   const [running, setRunning] = useState<string | null>(null);
   const [error, setError] = useState('');
@@ -137,22 +135,48 @@ export default function DemoConsole() {
     catch (e) { fail(e); }
   }, [addLog, fail]);
 
+  /** Home as the safe zone, and the family's named places so the outing form has them. */
+  /** Nam (or Nok) taps "setting off now" in the app, for a companion who cannot tap Leaving herself. */
+  const leave = useCallback(async () => {
+    const o = outingRef.current;
+    if (!o) { setError('Plan an outing first.'); return; }
+    try { await call(`/patients/${PATIENT_ID}/outings/${o.id}/events`, 'POST', { kind: 'departed' }); addLog('Marked as setting off in the app', 'info'); }
+    catch (e) { fail(e); }
+  }, [addLog, fail]);
+
   const ensureHomeZone = useCallback(async () => {
-    await call(`/patients/${PATIENT_ID}/safe-zones`, 'PUT', { zones: [{ name: 'Home', latitude: HOME[1], longitude: HOME[0], radius_m: HOME_ZONE_M }] });
+    const home = placeById('home');
+    await call(`/patients/${PATIENT_ID}/safe-zones`, 'PUT', { zones: [{ name: home.name.en, latitude: home.at[1], longitude: home.at[0], radius_m: home.radius }] });
+    await call(`/patients/${PATIENT_ID}/places`, 'PUT', { places: PLACES.map((p) => ({ name: p.name.en, kind: p.kind, latitude: p.at[1], longitude: p.at[0], use_in_alerts: true })) });
   }, []);
 
-  const createOuting = useCallback(async (target: Dest, startMin: number, lengthMin: number): Promise<Outing> => {
+  const createOuting = useCallback(async (target: Dest, startMin: number, lengthMin: number, who: PersonId = 'nam', title?: string, travelMin = 30): Promise<Outing> => {
     const start = clockNow() + startMin * 60_000;
     const body: OutingInput = {
-      title: `Visit: ${target.name}`, place_name: target.name, latitude: target.at[1], longitude: target.at[0], radius_m: 150,
+      title: title || `Visit: ${target.name}`, place_name: target.name, latitude: target.at[1], longitude: target.at[0], radius_m: target.radius ?? 150,
       start: new Date(start).toISOString(), end: new Date(start + lengthMin * 60_000).toISOString(), repeat: 'once', tz: PATIENT_TZ,
-      companion_name: 'Priya', checkin_interval_min: 30, travel_min: 30,
+      companion_name: person(who).en, checkin_interval_min: 30, travel_min: travelMin,
     };
     const created = await call<Outing>(`/patients/${PATIENT_ID}/outings`, 'POST', body);
     outingRef.current = created;
-    addLog(`Outing planned: ${target.name}, starts in ${startMin} min`, 'good');
+    addLog(`Outing planned with ${person(who).en}: ${title || target.name}, starts in ${startMin} min`, 'good');
     return created;
   }, [addLog]);
+
+  /** What Nok has already put in the diary: the weekly temple trip with Nam and a hospital appointment. */
+  const seedDiary = useCallback(async () => {
+    const day = (date: string, add: number) => new Date(Date.parse(`${date}T00:00:00Z`) + add * 86_400_000).toISOString().slice(0, 10);
+    const today = zonedParts(new Date(clockNow()).toISOString(), PATIENT_TZ).date;
+    const dow = new Date(`${today}T00:00:00Z`).getUTCDay();
+    const next = (target: number) => day(today, ((target - dow + 7) % 7) || 7);
+    const temple = placeById('temple'); const hospital = placeById('hospital');
+    const make = (title: string, p: typeof temple, date: string, from: string, until: string, repeat: 'once' | 'weekly', who: PersonId, travelMin: number): OutingInput => ({
+      title, place_name: p.name.en, latitude: p.at[1], longitude: p.at[0], radius_m: p.radius, start: zonedIso(date, from, PATIENT_TZ), end: zonedIso(date, until, PATIENT_TZ),
+      repeat, tz: PATIENT_TZ, companion_name: person(who).en, checkin_interval_min: 30, travel_min: travelMin,
+    });
+    await call(`/patients/${PATIENT_ID}/outings`, 'POST', make('Saturday merit-making', temple, next(6), '08:00', '10:30', 'weekly', 'nam', 30));
+    await call(`/patients/${PATIENT_ID}/outings`, 'POST', make('Doctor appointment', hospital, next(2), '10:00', '12:30', 'once', 'nam', 45));
+  }, []);
 
   const resetDemo = useCallback(async () => {
     setBusy('reset'); setError('');
@@ -165,22 +189,24 @@ export default function DemoConsole() {
       prev.current = { phases: {}, state: '', alerts: 0, checkin: {}, setup: true };
       setLog([]);
       await place(HOME);
-      addLog('Demo reset. Mum is at home.', 'good');
+      await seedDiary();
+      addLog("Demo reset. Mum is at home. Saturday temple and a doctor's appointment are in the diary.", 'good');
     } catch (e) { fail(e); } finally { setBusy(''); }
-  }, [ensureHomeZone, place, addLog, fail]);
+  }, [ensureHomeZone, place, seedDiary, addLog, fail]);
 
   const runScenario = useCallback(async (def: Scenario) => {
     setBusy('scenario'); setError('');
     try {
       await resetDemo();
-      const target: Dest = { name: PLACES[0].name, at: PLACES[0].at };
+      const p = placeById(def.placeId);
+      const target: Dest = { name: p.name.en, at: p.at, radius: p.radius };
       setDest(target);
       const info = await call<ClockInfo>('/demo/clock', 'POST', { speed: def.speed });
       syncClock(info); setSpeed(info.speed);
-      setMode('walk');
-      const result = await fetchRoute(HOME, target.at, 'walk');
+      setMode(def.mode);
+      const result = await fetchRoute(HOME, target.at, def.mode);
       routeRef.current = result.path; setRoute(result);
-      await createOuting(target, def.startsInMin, def.lastsMin);
+      if (def.companion) await createOuting(target, def.startsInMin, def.lastsMin, def.companion, def.outingTitle, def.travelMin);
       scenario.current = { def, t0: clockNow(), done: 0 };
       setRunning(def.id);
       addLog(`Scenario started: ${def.title} at ${def.speed}x`, 'good');
@@ -214,8 +240,8 @@ export default function DemoConsole() {
     patientMarker.current = pm;
     m.on('click', (e) => {
       const at: Coord = [e.lngLat.lng, e.lngLat.lat];
-      const near = PLACES.find((p) => metres(p.at, at) < 80);
-      setDest({ name: near?.name ?? 'Pinned place', at });
+      const near = DESTINATIONS.find((p) => metres(p.at, at) < 80);
+      setDest(near ? { name: near.name.en, at: near.at, radius: near.radius } : { name: 'Pinned place', at });
     });
     return () => { destMarker.current?.remove(); pm.remove(); m.remove(); map.current = null; patientMarker.current = null; destMarker.current = null; };
     // The map is built once; place and addLog are stable.
@@ -266,7 +292,7 @@ export default function DemoConsole() {
         // First run: make sure there is a home zone and a reading, and put the marker where she is.
         if (!prev.current.setup && info.enabled) {
           prev.current.setup = true;
-          if (zones.zones.length === 0) await ensureHomeZone();
+          if (zones.zones.length === 0) { await ensureHomeZone(); await seedDiary(); }
           if (latest) { walker.current = idle([latest.longitude, latest.latitude]); setPosition([latest.longitude, latest.latitude]); } else await place(HOME);
         }
         // Event log from changes
@@ -290,7 +316,7 @@ export default function DemoConsole() {
     }
     void poll();
     return () => { active = false; clearTimeout(timer); };
-  }, [addLog, ensureHomeZone, place]);
+  }, [addLog, ensureHomeZone, seedDiary, place]);
 
   // ---- Movement and scenario loop -------------------------------------------------------------
   useEffect(() => {
@@ -318,6 +344,7 @@ export default function DemoConsole() {
             for (const s of dueSteps(run.def, elapsed, run.done)) {
               run.done += 1;
               if (s.do === 'tap') await tap(s.action);
+              else if (s.do === 'leave') await leave();
               else if (s.do === 'move') { const path = routeRef.current; if (path) { walker.current = startRoute(walker.current.position, path); setMoving(true); addLog('Mum sets off', 'info'); } }
               else if (s.do === 'stop') { walker.current = idle(walker.current.position); setMoving(false); addLog('Mum stops walking', 'warn'); }
               else if (s.do === 'wander') { const d = destRef.current; walker.current = startWander(walker.current.position, d ? awayHeading(walker.current.position, d.at) : 90); setMoving(true); addLog('Mum turns away from the destination', 'warn'); }
@@ -332,7 +359,7 @@ export default function DemoConsole() {
     }
     timer = setTimeout(loop, 500);
     return () => { stop = true; clearTimeout(timer); };
-  }, [post, tap, go, addLog, fail]);
+  }, [post, tap, leave, go, addLog, fail]);
 
   useEffect(() => { const i = setInterval(() => setNow(clockNow()), 250); return () => clearInterval(i); }, []);
 
@@ -380,11 +407,11 @@ export default function DemoConsole() {
           <p className="dm-label">Place her at</p>
           <div className="dm-row wrap">
             <button disabled={disabled} onClick={() => { void place(HOME); addLog('Mum is back home', 'info'); }}>Home</button>
-            {PLACES.map((p) => <button key={p.id} disabled={disabled} onClick={() => { void place(p.at); addLog(`Mum placed at ${p.name}`, 'info'); }}>{p.name}</button>)}
+            {DESTINATIONS.map((p) => <button key={p.id} disabled={disabled} onClick={() => { void place(p.at); addLog(`Mum placed at ${p.name.en}`, 'info'); }}>{p.name.en}</button>)}
           </div>
           <p className="dm-label">Destination</p>
           <div className="dm-row wrap">
-            {PLACES.map((p) => <button key={p.id} className={dest?.name === p.name ? 'on' : ''} onClick={() => setDest({ name: p.name, at: p.at })}>{p.name}</button>)}
+            {DESTINATIONS.map((p) => <button key={p.id} className={dest?.name === p.name.en ? 'on' : ''} onClick={() => setDest({ name: p.name.en, at: p.at, radius: p.radius })}>{p.name.en}</button>)}
           </div>
           <p className="dm-meta">{dest ? `${dest.name}${route ? ` · route by ${route.source === 'road' ? 'road' : 'straight line'}` : ''}` : 'No destination pinned'}</p>
         </section>
@@ -395,10 +422,16 @@ export default function DemoConsole() {
             <label>Starts in (min)<input type="number" min={0} max={600} value={startsIn} onChange={(e) => setStartsIn(Math.max(0, Number(e.target.value) || 0))} /></label>
             <label>Lasts (min)<input type="number" min={15} max={1440} value={lasts} onChange={(e) => setLasts(Math.max(15, Number(e.target.value) || 15))} /></label>
           </div>
-          <button className="primary full" disabled={disabled || !dest || busy !== ''} onClick={() => { if (dest) createOuting(dest, startsIn, lasts).catch(fail); }}>Plan outing to destination</button>
+          <label className="dm-select">With
+            <select value={who} onChange={(e) => setWho(e.target.value as PersonId)}>
+              {PEOPLE.map((p) => <option key={p.id} value={p.id}>{p.name.en}{p.id === 'nok' ? ' (Nok herself)' : p.id === 'nam' ? ' (app)' : ' (LINE)'}</option>)}
+            </select>
+          </label>
+          <button className="primary full" disabled={disabled || !dest || busy !== ''} onClick={() => { if (dest) createOuting(dest, startsIn, lasts, who).catch(fail); }}>Plan outing to destination</button>
           <p className="dm-meta">{outing ? `${outing.title}: ${outing.phase.replace('_', ' ')}${outing.checkin ? ` · check-in ${outing.checkin.status}` : ''}` : 'No outing planned'}</p>
-          <p className="dm-label">Priya on LINE</p>
+          <p className="dm-label">{outing ? `${outing.companion_name || 'Companion'} on LINE` : 'Companion on LINE'}</p>
           <div className="dm-row wrap">
+            <button disabled={disabled || !outing} onClick={() => void leave()} title="Starts the travel pause from the app">Setting off (in app)</button>
             {TAPS.map((t) => <button key={t.action} disabled={disabled || !outing} onClick={() => void tap(t.action)}>{t.label}</button>)}
           </div>
         </section>

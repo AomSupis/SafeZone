@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 import {metres, makeTrack, pointAt, tickPlan, startRoute, startWander, step, idle, offset, awayHeading, MAX_STEP_M} from '../lib/demo/engine.ts';
 import {SCENARIOS, dueSteps} from '../lib/demo/scenarios.ts';
 import {clockNow, clockSpeed, syncClock} from '../lib/caregiver/clock.ts';
+import {HOME_AT, PLACES, USUAL_ROUTE, PEOPLE, localise, place} from '../lib/caregiver/patient.ts';
+import {assessRoutePoint} from '../lib/simulator.ts';
 
-const A = [-0.1278, 51.5074];
+const A = HOME_AT;
 const B = offset(A, 0, 1200);
 
 test('offset and metres agree', () => {
@@ -57,10 +59,10 @@ test('wander heads away from the destination', () => {
 });
 
 test('scenario steps come due in order and only once', () => {
-  const s = SCENARIOS.find((x) => x.id === 'on-time');
+  const s = SCENARIOS.find((x) => x.id === 'temple');
   assert.deepEqual(dueSteps(s, 4, 0), []);
   const first = dueSteps(s, 5, 0);
-  assert.equal(first.length, 2);
+  assert.equal(first.length, 2);                       // Nam taps Leaving and she sets off at minute 5
   assert.equal(dueSteps(s, 5, first.length).length, 0);
   assert.equal(dueSteps(s, 1000, 0).length, s.steps.length);
   for (const sc of SCENARIOS) {
@@ -80,4 +82,44 @@ test('clock follows the demo speed and falls back to wall time', () => {
   assert.equal(clockSpeed(), 60);
   syncClock({enabled: false, now: '2026-11-29T12:00:00.000Z', speed: 60}, 10_000);
   assert.equal(clockNow(12_000), 12_000);
+});
+
+test('the household is laid out as agreed', () => {
+  const home = place('home'), friend = place('friend');
+  const route = makeTrack(USUAL_ROUTE);
+  assert.ok(route.total > 1050 && route.total < 1250, `usual route is ${Math.round(route.total)} m`);
+  const minutes = route.total / 1.3 / 60;
+  assert.ok(minutes > 13 && minutes < 17, `${minutes.toFixed(1)} min on foot to the friend's house`);
+  assert.ok(metres(USUAL_ROUTE[0], home.at) < 30 && metres(USUAL_ROUTE.at(-1), friend.at) < 30);
+  // every destination is outside the home zone, so leaving for it needs the travel pause
+  for (const p of PLACES.filter((x) => x.id !== 'home')) assert.ok(metres(home.at, p.at) > home.radius + p.radius, p.id);
+  // everything is in the Kanchanaburi town area, the hospital is the furthest
+  assert.ok(PLACES.every((p) => metres(home.at, p.at) < 4000));
+  assert.ok(metres(home.at, place('hospital').at) > 2000);          // 2.3 km straight, 2.9 km by road
+});
+
+test('names switch language, and unknown names are left alone', () => {
+  assert.equal(localise('Home', 'th'), 'บ้าน');
+  assert.equal(localise('บ้าน', 'en'), 'Home');
+  assert.equal(localise('Nam', 'th'), 'น้ำ');
+  assert.equal(localise("Aunt Lek's shop", 'th'), "Aunt Lek's shop");
+  assert.ok(PEOPLE.some((p) => p.id === 'grandkids' && p.name.th === 'หลานๆ'));
+});
+
+test('walking the usual route to the friend is not a detour', () => {
+  let reading = null;
+  for (let d = 0; d <= makeTrack(USUAL_ROUTE).total; d += 10) reading = assessRoutePoint(reading, pointAt(makeTrack(USUAL_ROUTE), d), 8, 60, USUAL_ROUTE);
+  assert.equal(reading.active, false);
+  // heading for the temple is off that route
+  let off = null;
+  for (let i = 0; i < 6; i++) off = assessRoutePoint(off, offset(place('temple').at, 0, i * 5), 8, 60, USUAL_ROUTE);
+  assert.equal(off.active, true);
+});
+
+test('each scenario points at a real place and a real person', () => {
+  for (const sc of SCENARIOS) {
+    assert.ok(PLACES.some((p) => p.id === sc.placeId), sc.id);
+    assert.ok(sc.companion === null || PEOPLE.some((p) => p.id === sc.companion), sc.id);
+    if (sc.companion === null) assert.equal(sc.lastsMin, 0, sc.id);
+  }
 });

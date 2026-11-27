@@ -48,3 +48,6 @@ body{margin:0}
 .dm-phone iframe{width:390px;max-width:100%;height:min(844px,calc(100dvh - 32px));border:10px solid #2b211c;border-radius:36px;background:#fbf6ef}
 @media(max-width:1180px){.dm{grid-template-columns:330px minmax(0,1fr);grid-template-rows:1fr}.dm-phone{display:none}}
 @media(max-width:760px){.dm{grid-template-columns:1fr;grid-template-rows:auto 60dvh;height:auto}.dm-side{max-height:none}}
+
+.dm-select{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#6b5d54;margin-bottom:10px}
+.dm-select select{font:inherit;padding:8px;border:1px solid #dccfdb;border-radius:8px;background:#fff;color:#2b211c}

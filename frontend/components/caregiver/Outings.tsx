@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Calendar, Clock, Pin, Plus, Shield, Users } from './Icons';
 import { BackBar } from './ui';
 import { useApp } from './context';
-import { CARE_CIRCLE, PATIENT_TZ } from '../../lib/caregiver/config';
+import { CARE_CIRCLE, CAREGIVER_NAME, COMPANIONS, PATIENT_TZ } from '../../lib/caregiver/config';
 import { fmtDay, fmtTime, LIVE_PHASES, upcomingOutings, zonedIso, zonedParts, type Outing } from '../../lib/caregiver/outings';
 
 const minutes = (iso: string, by: number) => new Date(new Date(iso).getTime() + by * 60_000).toISOString();
@@ -97,7 +97,7 @@ export function OutingForm({ id }: { id: string | null }) {
   const [from, setFrom] = useState(startParts?.time ?? '12:00');
   const [until, setUntil] = useState(endParts?.time ?? '15:00');
   const [repeat, setRepeat] = useState<'once' | 'weekly'>(existing?.repeat ?? 'once');
-  const [companion, setCompanion] = useState(existing?.companion_name ?? CARE_CIRCLE[1]?.name[lang] ?? '');
+  const [companion, setCompanion] = useState(existing?.companion_name ?? CARE_CIRCLE[0]?.name[lang] ?? '');
   const [travel, setTravel] = useState(existing?.travel_min ?? 30);
   const [checkin, setCheckin] = useState(existing?.checkin_interval_min ?? 30);
   const [status, setStatus] = useState<'idle' | 'saving' | 'failed' | 'title' | 'place' | 'order'>('idle');
@@ -155,7 +155,7 @@ export function OutingForm({ id }: { id: string | null }) {
 
     <div className="cg-field"><label htmlFor="o-with"><Users size={16} /> {t.fWith}</label>
       <div className="cg-chip-row">
-        {CARE_CIRCLE.map((c) => <button key={c.id} type="button" className="cg-pick" aria-pressed={companion === c.name[lang]} onClick={() => setCompanion(c.name[lang])}>{c.name[lang]}</button>)}
+        {[{ id: 'me', name: CAREGIVER_NAME }, ...CARE_CIRCLE, ...COMPANIONS].map((c) => <button key={c.id} type="button" className="cg-pick" aria-pressed={companion === c.name[lang]} onClick={() => setCompanion(c.name[lang])}>{c.name[lang]}</button>)}
       </div>
       <input id="o-with" type="text" value={companion} maxLength={80} onChange={(e) => setCompanion(e.target.value)} />
     </div>

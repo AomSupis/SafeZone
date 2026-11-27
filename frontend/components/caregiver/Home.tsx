@@ -22,7 +22,7 @@ export function placeText(t: Dict, risk: Risk | null, near?: Place | null): stri
 }
 
 function OutingBlock({ o }: { o: Outing }) {
-  const { t, lang, go, askCompanion } = useApp();
+  const { t, lang, go, askCompanion, outingEvent } = useApp();
   const [ask, setAsk] = useState<'idle' | 'sending' | 'sent' | 'noline' | 'failed'>('idle');
   const name = o.companion_name;
   const words = { ok: t.respOk, need_help: t.respHelp, cannot_see: t.respLost, arrived: t.respArrived };
@@ -44,6 +44,7 @@ function OutingBlock({ o }: { o: Outing }) {
       <button type="button" className="cg-link" disabled={ask === 'sending'} onClick={() => void sendAsk()}>{ask === 'sending' ? t.asking : t.askNow(name)}</button>
       <button type="button" className="cg-link" onClick={() => go({ name: 'outing', id: o.id })}>{t.outingDetails}</button>
     </div>
+    {o.phase === 'starting' && !o.travel_active && <button type="button" className="cg-link" title={t.setOffSub} onClick={() => { void outingEvent(o.id, 'departed').catch(() => undefined); }}>{t.setOffNow('')}</button>}
     {ask === 'sent' && <p className="cg-small cg-muted" role="status">{t.askSent(name)}</p>}
     {ask === 'noline' && <p className="cg-small cg-muted" role="status">{t.askNoLine(name)}</p>}
     {ask === 'failed' && <p className="cg-error" role="alert">{t.askFail}</p>}
@@ -94,7 +95,6 @@ export default function Home() {
       <div className="cg-sheet-head">
         <div>
           <h1 className="cg-h1">{PERSON.name[lang]}</h1>
-          <p className="cg-muted">{PERSON.fullName[lang]}</p>
         </div>
         {chip}
       </div>

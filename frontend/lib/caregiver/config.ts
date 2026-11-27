@@ -7,7 +7,7 @@ export const PATIENT_ID = 'patient_001';
 /** Timezone the patient lives in; outing times are entered and shown in it, wherever the caregiver is. */
 export const PATIENT_TZ = process.env.NEXT_PUBLIC_PATIENT_TZ || 'Asia/Bangkok';
 /** Who the companion page says set the outing up. */
-export const CAREGIVER_NAME: Record<Lang, string> = { en: 'Sara', th: 'ซาร่า' };
+export const CAREGIVER_NAME: Record<Lang, string> = { en: 'Nok', th: 'นก' };
 
 /** A reading older than this is treated as a lost signal (demo: simulator posts every ~2 s). */
 export const STALE_AFTER_S = 30;
@@ -21,20 +21,32 @@ type L10n = Record<Lang, string>;
 
 export const PERSON = {
   initial: 'M',
+  /** What Nok calls her. Shown on the map screen. */
   name: { en: 'Mum', th: 'แม่' } as L10n,
-  fullName: { en: 'Margaret Allen', th: 'มาร์กาเร็ต อัลเลน' } as L10n,
+  /** Shown where her details are kept, and sent when the family shares her location. */
+  fullName: { en: 'Mrs Sai Sae-Lee', th: 'นางสาย แซ่ลี้' } as L10n,
+  /** What the grandchildren and neighbours call her. */
+  nickname: { en: 'Yai Sai', th: 'ยายสาย' } as L10n,
   /** Tracker-only tier: Call Mum rings her own mobile. */
   phone: '[MUM_MOBILE]',
 };
 
 export type Contact = { id: string; initial: string; colour: string; name: L10n; role: L10n; phone: string };
 
+/** People who use this app alongside Nok (the person signed in). Nam lives with Mum and cares for her every day. */
 export const CARE_CIRCLE: Contact[] = [
-  { id: 'tom', initial: 'T', colour: '#5B6B8C', name: { en: 'Tom', th: 'ทอม' }, role: { en: 'Son · emergency contact', th: 'ลูกชาย · ผู้ติดต่อฉุกเฉิน' }, phone: '[TOM_PHONE]' },
-  { id: 'priya', initial: 'P', colour: '#6E7F4E', name: { en: 'Priya', th: 'ปรียา' }, role: { en: 'Neighbour · emergency contact', th: 'เพื่อนบ้าน · ผู้ติดต่อฉุกเฉิน' }, phone: '[PRIYA_PHONE]' },
+  { id: 'nam', initial: 'N', colour: '#5B6B8C', name: { en: 'Nam', th: 'น้ำ' }, role: { en: 'Sister · lives with Mum, daily carer', th: 'น้องสาว · อยู่กับแม่ ดูแลทุกวัน' }, phone: '[NAM_PHONE]' },
 ];
 
-export const EMERGENCY_NUMBER = '[EMERGENCY_NUMBER]';
+/** People who help on an outing but do not use the app. They only ever see LINE messages and one-tap pages. */
+export const COMPANIONS: Contact[] = [
+  { id: 'friend', initial: 'Y', colour: '#6E7F4E', name: { en: 'Yai Boon', th: 'ยายบุญ' }, role: { en: "Mum's friend · 15 minute walk away", th: 'เพื่อนของแม่ · เดิน 15 นาที' }, phone: '[FRIEND_PHONE]' },
+  { id: 'nurse', initial: 'M', colour: '#2F6F7A', name: { en: 'Nurse Mali', th: 'พยาบาลมะลิ' }, role: { en: 'Community nurse', th: 'พยาบาลชุมชน' }, phone: '[NURSE_PHONE]' },
+  { id: 'grandkids', initial: 'ห', colour: '#A3563C', name: { en: 'The grandchildren', th: 'หลานๆ' }, role: { en: 'Grandchildren', th: 'หลานๆ' }, phone: '[GRANDKIDS_PHONE]' },
+];
+
+/** Thailand's national emergency medical number. */
+export const EMERGENCY_NUMBER = '1669';
 
 /** LINE Official Accounts. basicId (e.g. "@abc1234") enables a prefilled message; null = not set up yet. */
 export type OfficialAccount = { id: string; name: L10n; detail: L10n; basicId: string | null; best?: boolean };
@@ -48,12 +60,12 @@ export const OFFICIAL_ACCOUNTS: OfficialAccount[] = [
 /** Escalation plan. Values in [brackets] are placeholders the team has not agreed. */
 export const ESCALATION: { kind: 'zone' | 'signal' | 'route'; steps: { who: L10n; when: L10n }[] }[] = [
   { kind: 'zone', steps: [
-    { who: { en: 'You and Tom', th: 'คุณและทอม' }, when: { en: 'Straight away', th: 'ทันที' } },
+    { who: { en: 'You and Nam', th: 'คุณและน้ำ' }, when: { en: 'Straight away', th: 'ทันที' } },
     { who: { en: 'Everyone in the circle', th: 'ทุกคนในวงดูแล' }, when: { en: 'If no one responds within [5] min', th: 'หากไม่มีใครตอบรับภายใน [5] นาที' } },
   ] },
   { kind: 'signal', steps: [
     { who: { en: 'You', th: 'คุณ' }, when: { en: 'After [15] min with no reliable reading', th: 'เมื่อไม่มีข้อมูลที่เชื่อถือได้ [15] นาที' } },
-    { who: { en: 'Tom', th: 'ทอม' }, when: { en: 'If still no signal after [30] min', th: 'หากยังไม่มีสัญญาณหลัง [30] นาที' } },
+    { who: { en: 'Nam', th: 'น้ำ' }, when: { en: 'If still no signal after [30] min', th: 'หากยังไม่มีสัญญาณหลัง [30] นาที' } },
   ] },
   { kind: 'route', steps: [
     { who: { en: 'You', th: 'คุณ' }, when: { en: 'Once, when the detour starts. No one else.', th: 'ครั้งเดียวเมื่อเริ่มเบี่ยงเส้นทาง ไม่แจ้งผู้อื่น' } },

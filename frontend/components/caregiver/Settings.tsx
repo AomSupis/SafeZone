@@ -2,7 +2,7 @@
 import { Chevron } from './Icons';
 import { Avatar, Badge, BackBar, LangToggle } from './ui';
 import { useApp } from './context';
-import { CARE_CIRCLE, ESCALATION, PERSON } from '../../lib/caregiver/config';
+import { CARE_CIRCLE, COMPANIONS, ESCALATION, PERSON } from '../../lib/caregiver/config';
 
 export function SettingsScreen() {
   const { t, lang, data, go } = useApp();
@@ -24,7 +24,7 @@ export function SettingsScreen() {
     <BackBar title={<h1 className="cg-h2 cg-inline">{t.settings}</h1>} label={t.backToMap} />
     <div className="cg-card cg-person">
       <Avatar initial={PERSON.initial} colour="#6B3F69" size={52} />
-      <span className="cg-option-text"><strong>{PERSON.name[lang]}</strong><span>{t.plan1}</span></span>
+      <span className="cg-option-text"><strong>{PERSON.fullName[lang]}</strong><span>{PERSON.nickname[lang]} · {t.plan1}</span></span>
       <button type="button" className="cg-link">{t.switch}</button>
     </div>
     {groups.map((g) => <section key={g.head} className="cg-group">
@@ -54,6 +54,13 @@ export function WhoScreen() {
         <span><Avatar initial={t.you} colour="#2B211C" size={44} /><strong>{t.you}</strong></span>
         {CARE_CIRCLE.map((c) => <span key={c.id}><Avatar initial={c.initial} colour={c.colour} size={44} /><strong>{c.name[lang]}</strong><small>{c.role[lang].split(' · ')[0]}</small></span>)}
       </div>
+    </div>
+    <div className="cg-card">
+      <h2 className="cg-label">{t.teamHelpers}</h2>
+      <div className="cg-people">
+        {COMPANIONS.map((c) => <span key={c.id}><Avatar initial={c.initial} colour={c.colour} size={44} /><strong>{c.name[lang]}</strong><small>{c.role[lang].split(' · ')[0]}</small></span>)}
+      </div>
+      <p className="cg-small cg-muted">{t.teamHelpersNote}</p>
     </div>
     <div><h2 className="cg-h3">{t.whoHears}</h2><p className="cg-small cg-muted">{t.tbc}</p></div>
     {ESCALATION.map((e) => <section key={e.kind} className="cg-card">
