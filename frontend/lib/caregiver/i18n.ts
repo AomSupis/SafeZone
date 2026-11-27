@@ -205,6 +205,7 @@ const en = {
   ecNotePh: 'For example: answers to "Maggie", hard of hearing',
   ecNoteHint: "Only sent when you share Mum's location.",
   ecSave: 'Save contacts',
+  ecOff: 'This SafeZone server keeps contacts switched off. They are only stored in demo mode.',
   ecEmpty: 'No emergency contacts yet.',
   ecSetUp: 'Add emergency contacts',
   // Outings
@@ -517,6 +518,7 @@ const th: Dict = {
   ecNotePh: 'เช่น ตอบรับชื่อ "แม็กกี้" หูไม่ค่อยได้ยิน',
   ecNoteHint: 'ส่งเฉพาะเมื่อคุณแชร์ตำแหน่งของแม่',
   ecSave: 'บันทึกผู้ติดต่อ',
+  ecOff: 'เซิร์ฟเวอร์ SafeZone นี้ปิดการเก็บผู้ติดต่อไว้ ใช้ได้เฉพาะโหมดสาธิต',
   ecEmpty: 'ยังไม่มีผู้ติดต่อฉุกเฉิน',
   ecSetUp: 'เพิ่มผู้ติดต่อฉุกเฉิน',
   // Outings

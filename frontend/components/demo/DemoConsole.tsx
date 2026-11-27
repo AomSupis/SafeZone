@@ -3,7 +3,8 @@
 // Needs the API started with SAFEZONE_DEMO=1 so time can be sped up.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import maplibregl from 'maplibre-gl';
-import { API, PATIENT_ID, PATIENT_TZ } from '../../lib/caregiver/config';
+import { PATIENT_ID, PATIENT_TZ } from '../../lib/caregiver/config';
+import { apiFetch, errorMessage } from '../../lib/api';
 import { clockNow, clockSpeed, isDemoClock, syncClock, type ClockInfo } from '../../lib/caregiver/clock';
 import type { Outing, OutingInput } from '../../lib/caregiver/outings';
 import type { Zone, Risk, Location } from '../../lib/caregiver/data';
@@ -37,14 +38,9 @@ function zoneFeatures(zones: Zone[], outings: Outing[]): GeoJSON.FeatureCollecti
   return { type: 'FeatureCollection', features: rings.map((r) => ({ type: 'Feature', properties: { temporary: r.temporary }, geometry: { type: 'Polygon', coordinates: [r.ring] } })) };
 }
 
-async function call<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
-  const response = await fetch(`${API}${path}`, { method, cache: 'no-store', headers: body ? { 'Content-Type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined });
-  if (!response.ok) {
-    let detail = `HTTP ${response.status}`;
-    try { const j = await response.json(); if (typeof j.detail === 'string') detail = j.detail; } catch { /* keep the status */ }
-    throw new Error(detail);
-  }
-  return (await response.json()) as T;
+/** Thin wrapper over the shared API client; errors carry the API's own `detail` text. */
+function call<T>(path: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE' = 'GET', body?: unknown): Promise<T> {
+  return apiFetch<T>(path, { method, body });
 }
 
 export default function DemoConsole() {
@@ -311,7 +307,7 @@ export default function DemoConsole() {
         p.alerts = open;
         setError((e) => (e.startsWith('Cannot reach') ? '' : e));
       } catch (e) {
-        if (active) { setError(`Cannot reach the API at ${API}. ${e instanceof Error ? e.message : ''}`); }
+        if (active) { setError(errorMessage(e)); }
       } finally { if (active) timer = setTimeout(poll, 2000); }
     }
     void poll();

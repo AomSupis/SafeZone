@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import AlertList from './AlertList';
+import { apiFetch, apiFetchOptional, errorMessage, isAbort, paths } from '../lib/api';
 import maplibregl, { Map, Marker } from 'maplibre-gl';
 
 type Location = {id:number;patient_id:string;latitude:number;longitude:number;timestamp:string;accuracy_m:number;scenario:string};
@@ -19,7 +20,6 @@ function boundary(zone: Zone): [number, number][] {
     return [x*180/Math.PI,y*180/Math.PI];
   });
 }
-const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 const PATIENT = 'patient_001';
 const STYLE = 'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json';
 
@@ -55,19 +55,14 @@ export default function TrackingMap() {
     let timer: ReturnType<typeof setTimeout>;
     async function refresh() {
       try {
-        const responses = await Promise.all([
-          fetch(`${API}/patients/${PATIENT}/history?limit=1000`, {cache:'no-store',signal:controller.signal}),
-          fetch(`${API}/patients/${PATIENT}/safe-zones`, {cache:'no-store',signal:controller.signal}),
-          fetch(`${API}/patients/${PATIENT}/risk`, {cache:'no-store',signal:controller.signal}),
+        const signal = controller.signal;
+        const [items, config, assessment] = await Promise.all([
+          apiFetch<Location[]>(paths.history(PATIENT), {signal}),
+          apiFetch<ZoneConfig>(paths.safeZones(PATIENT), {signal}),
+          apiFetchOptional<Risk>(paths.risk(PATIENT), {signal}),
         ]);
-        for (const [index,response] of responses.entries()) {
-          if (!response.ok && !(index === 2 && response.status === 404)) throw new Error(`API HTTP ${response.status}`);
-        }
-        const items = await responses[0].json() as Location[];
-        const config = await responses[1].json() as ZoneConfig;
-        const assessment = responses[2].status === 404 ? null : await responses[2].json() as Risk;
         if (running) {setHistory(items);setLatest(items.at(-1) || null);setZones(config);setRisk(assessment);setError('');}
-      } catch (e) { if (running) setError(e instanceof Error ? e.message : 'Cannot reach API'); }
+      } catch (e) { if (running && !isAbort(e)) setError(errorMessage(e, 'Cannot reach API')); }
       finally { if (running) timer = setTimeout(refresh,2000); }
     }
     void refresh();
@@ -114,5 +109,5 @@ export default function TrackingMap() {
     <h3>Safe zones</h3>
     {zones.zones.length ? <ul>{zones.zones.map((zone,index) => <li key={index}>{zone.name} · {zone.radius_m} m radius</li>)}</ul> : <p>No safe zones configured. Configure via the API.</p>}
     <p className="muted">Dashed green boundaries show configured safe zones.</p>
-  </div><AlertList api={API} patient={PATIENT}/><p className="muted small">A route deviation is not automatically a safety emergency. These rules assess zone membership only; they do not predict danger.</p></aside><div className="map-shell"><div ref={element} className="map" role="img" aria-label="Map of simulated patient route"/></div></section>;
+  </div><AlertList patient={PATIENT}/><p className="muted small">A route deviation is not automatically a safety emergency. These rules assess zone membership only; they do not predict danger.</p></aside><div className="map-shell"><div ref={element} className="map" role="img" aria-label="Map of simulated patient route"/></div></section>;
 }
