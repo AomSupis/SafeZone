@@ -1,0 +1,25 @@
+/* Health tab (SZ-TASK-49). Uses the caregiver tokens from app/caregiver.css; scoped with hz- so nothing else changes. */
+.hz-card{display:flex;flex-direction:column;gap:8px}
+.hz-card-title{display:flex;align-items:center;gap:10px;font-size:17px;font-weight:500}
+.hz-ico{width:36px;height:36px;border-radius:8px;background:var(--brand-tint);color:var(--brand);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.hz-big{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.hz-big strong{font-family:'Source Serif 4','Noto Sans Thai',Georgia,serif;font-size:40px;font-weight:500;line-height:1.05;font-variant-numeric:tabular-nums}
+.hz-big span{font-size:15px;color:var(--muted)}
+.hz-trend{width:100%;height:48px;color:var(--brand);display:block}
+.hz-card-warn{box-shadow:0 0 0 2px var(--red)}
+.hz-warn{display:flex;gap:10px;align-items:flex-start;background:var(--red-tint);color:var(--red-ink);border-radius:8px;padding:10px 12px;font-size:15px}
+.hz-warn svg{flex-shrink:0;margin-top:2px}
+.hz-warn>span{display:flex;flex-direction:column;gap:2px}.hz-warn strong{font-weight:600}
+.hz-sample{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--muted);border-top:1px solid var(--hair);padding-top:8px;margin-top:2px}
+.hz-sample-badge{display:inline-flex;align-items:center;min-height:24px;padding:0 8px;border-radius:4px;background:var(--grey-tint);color:var(--grey);font-size:12px;font-weight:600;letter-spacing:.03em;text-transform:uppercase}
+.hz-bars{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;height:84px;margin:0;align-items:end}
+.hz-bar-col{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;height:100%}
+.hz-bar{width:100%;max-width:26px;border-radius:4px 4px 0 0;background:var(--brand);opacity:.8;display:block}
+.hz-bar-col:last-child .hz-bar{opacity:1}
+.hz-bar-col small{font-size:12px;color:var(--muted)}
+.hz-connect{display:flex;flex-direction:column;gap:10px}
+.hz-roadmap{width:100%;min-height:60px;position:relative;filter:grayscale(1)}
+.hz-roadmap .cg-btn-stack small{color:var(--muted)}
+.hz-roadmap-badge{margin-left:auto;padding:2px 8px;border-radius:4px;background:var(--grey-tint);color:var(--grey);font-size:12px;font-weight:600}
+.hz-home-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.hz-home-grid .cg-btn{padding:0 8px;gap:6px}

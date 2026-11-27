@@ -7,7 +7,7 @@ export type Screen =
   | { name: 'home' } | { name: 'history' } | { name: 'call'; at: string } | { name: 'share' }
   | { name: 'alert'; key: string | null } | { name: 'settings' } | { name: 'who' }
   | { name: 'zones' } | { name: 'place' } | { name: 'contacts' }
-  | { name: 'outings' } | { name: 'outing'; id: string | null };
+  | { name: 'outings' } | { name: 'outing'; id: string | null } | { name: 'health' };
 
 export type Ctx = {
   t: Dict;

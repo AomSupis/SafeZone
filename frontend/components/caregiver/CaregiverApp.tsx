@@ -12,6 +12,7 @@ import ZoneEditor from './ZoneEditor';
 import LabelPlace from './LabelPlace';
 import Contacts from './Contacts';
 import { OutingForm, OutingsScreen } from './Outings';
+import Health from './Health';
 
 const LANG_KEY = 'safezone.lang';
 
@@ -59,6 +60,7 @@ export default function CaregiverApp() {
         {screen.name === 'contacts' && <Contacts />}
         {screen.name === 'outings' && <OutingsScreen />}
         {screen.name === 'outing' && <OutingForm key={screen.id ?? 'new'} id={screen.id} />}
+        {screen.name === 'health' && <Health />}
       </div>
     </div>
   </AppContext.Provider>;
