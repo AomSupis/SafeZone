@@ -110,3 +110,33 @@ def test_found_straight_from_line_sent_is_idempotent(demo):
     jump(demo, now + timedelta(hours=1))  # long past the call window: a found incident never escalates
     assert [s['kind'] for s in demo.get(f"/patients/p/incidents/{item['id']}").json()['steps']] == ['line', 'found']
     assert demo.get('/patients/p/incidents?status=open').json() == []
+
+
+def test_acknowledging_a_joined_alert_stops_the_call(demo):
+    now = datetime(2026, 11, 22, 12, tzinfo=timezone.utc)
+    jump(demo, now)
+    configure(demo)
+    walk(demo, now - timedelta(minutes=3))       # exit 1 opens the incident
+    walk(demo, now - timedelta(minutes=2))       # back in, exit 2 joins it with a new alert
+    alerts = demo.get('/patients/p/alerts').json()
+    incidents = demo.get('/patients/p/incidents').json()
+    assert len(alerts) == 2 and len(incidents) == 1
+    newest = max(a['id'] for a in alerts)
+    assert newest != incidents[0]['alert_id']
+    assert demo.post(f'/patients/p/alerts/{newest}/acknowledge').status_code == 200
+    jump(demo, now + timedelta(hours=1))
+    item = demo.get(f"/patients/p/incidents/{incidents[0]['id']}").json()
+    assert item['state'] == 'replied' and [s['kind'] for s in item['steps']] == ['line', 'reply']
+
+
+def test_acknowledging_an_old_alert_is_not_a_reply_to_a_new_incident(demo):
+    now = datetime(2026, 11, 22, 12, tzinfo=timezone.utc)
+    jump(demo, now)
+    configure(demo)
+    walk(demo, now - timedelta(minutes=3))
+    first = demo.get('/patients/p/incidents').json()[0]
+    demo.post(f"/patients/p/incidents/{first['id']}/found", json={'by': 'Nok'})
+    walk(demo, now - timedelta(minutes=2))
+    second = demo.get('/patients/p/incidents?status=open').json()[0]
+    demo.post(f"/patients/p/alerts/{first['alert_id']}/acknowledge")
+    assert demo.get(f"/patients/p/incidents/{second['id']}").json()['state'] == 'line_sent'

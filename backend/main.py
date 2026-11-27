@@ -355,7 +355,10 @@ def acknowledge_alert(patient_id: str, alert_id: int):
             (clock.now().isoformat(timespec='microseconds'), alert_id, patient_id))
         if cur.rowcount == 0:
             raise HTTPException(status_code=404, detail='Alert not found for this patient')
-        incident = db.execute("SELECT id FROM incidents WHERE alert_id=? AND patient_id=? AND status='open'", (alert_id, patient_id)).fetchone()
+        # Later exits join the open incident under their own alert id, so match the patient's open incident,
+        # not the alert id. Alerts older than that incident (from a closed one) don't count as a reply to it.
+        incident = db.execute("SELECT id FROM incidents WHERE patient_id=? AND status='open' AND alert_id<=?",
+                              (patient_id, alert_id)).fetchone()
         if incident:
             incidents.reply(db, incident['id'], 'dashboard', clock.now())
         row = dict(db.execute('SELECT * FROM alerts WHERE id=? AND patient_id=?',
