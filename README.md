@@ -199,6 +199,21 @@ and the person with her checks in by tapping a link: no app or account is needed
 - **Demo only:** the companion link is a secret token in the URL. There is no sign-in, and the API is not secured
   for real patient data.
 
+## Live LINE in the demo
+
+`./scripts/demo.sh` starts everything for a live demo: the API in demo mode, an ngrok tunnel on your static domain,
+the LINE webhook (set through the LINE API, so nothing to paste in the console) and the frontend. Put the settings in
+a `.env` file in the repo root (see `backend/.env.example`): the channel token and secret, `SAFEZONE_DEMO_LINE_USER_ID`
+and `NGROK_DOMAIN`. Add your own LINE as a friend of the Official Account first.
+
+- In demo mode every outing's companion without a LINE account is played by the account in `SAFEZONE_DEMO_LINE_USER_ID`,
+  so Yai Boon's, Nurse Mali's and the grandchildren's prompts all arrive on your phone, labelled `[Demo: Yai Boon's LINE]`.
+- Prompts go out by themselves. A background loop in the API (every 3 real seconds, on the demo clock) sends whatever
+  is due, so speeding the clock up brings the prompts forward. Outside demo mode set `SAFEZONE_AUTO_DISPATCH=1`.
+- Tapping a button on your phone records the same event as the in-app buttons. Tick **Tap on my phone** in the demo
+  console to stop scenarios tapping for the companion, so the audience sees you do it.
+- The free ngrok plan includes one static domain (ngrok dashboard > Domains), so the webhook URL never changes.
+
 ## Demo console (map, speed-up and scenarios)
 
 For presentations. A map beside the live caregiver app lets you move the simulated patient, pin a destination and watch her travel there at up to 60x speed.

@@ -98,3 +98,28 @@ def push(user_id, messages):
     request = urllib.request.Request(PUSH_URL, data=json.dumps({'to': user_id, 'messages': messages}).encode(),
                                      headers={'Content-Type': 'application/json', 'Authorization': f'Bearer {token}'})
     return _send(request)
+
+
+def set_webhook(url):
+    """Point the channel's webhook at url (what the Webhook URL box in the LINE console does)."""
+    token = os.environ.get('LINE_CHANNEL_ACCESS_TOKEN')
+    if not token:
+        return False
+    request = urllib.request.Request('https://api.line.me/v2/bot/channel/webhook/endpoint', method='PUT',
+                                     data=json.dumps({'endpoint': url}).encode(),
+                                     headers={'Content-Type': 'application/json', 'Authorization': f'Bearer {token}'})
+    return _send(request)
+
+
+if __name__ == '__main__':
+    import sys
+    try:
+        from . import envfile
+    except ImportError:
+        import envfile
+    envfile.load()
+    if len(sys.argv) == 3 and sys.argv[1] == 'set-webhook':
+        ok = set_webhook(sys.argv[2])
+        print(('Webhook set to ' if ok else 'Could not set the webhook to ') + sys.argv[2])
+        sys.exit(0 if ok else 1)
+    sys.exit('usage: python -m backend.line_notify set-webhook https://host/line/webhook')

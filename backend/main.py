@@ -7,7 +7,7 @@ import sqlite3
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from threading import Lock
+from threading import Event, Lock, Thread
 from typing import Annotated, Literal, Optional, Union
 from zoneinfo import ZoneInfo
 
@@ -19,11 +19,15 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, field_validator
 
 if __package__:
+    from . import envfile
+    envfile.load()
     from .clock import MAX_SPEED, clock
     from .geofencing import assess
     from . import line_notify
     from .outings import due_prompts, iso, outing_zone, parse, status as outing_status
 else:
+    import envfile
+    envfile.load()
     from clock import MAX_SPEED, clock
     from geofencing import assess
     import line_notify
@@ -398,11 +402,16 @@ class OutingIn(BaseModel):
             raise HTTPException(status_code=422, detail='An outing can be at most 24 hours long')
 
 
+def demo_line_user():
+    """In demo mode, every companion without a LINE account is played by one real LINE account (the presenter's)."""
+    return (os.environ.get('SAFEZONE_DEMO_LINE_USER_ID') or None) if clock.enabled else None
+
+
 def outing_values(patient_id, body, outing_id, token):
     body.check()
     return (outing_id, patient_id, body.title, body.place_name, body.latitude, body.longitude, body.radius_m,
             iso(body.start), iso(body.end), body.repeat, body.tz, body.companion_name,
-            body.companion_line_user_id, token, body.checkin_interval_min, body.travel_min)
+            body.companion_line_user_id or demo_line_user(), token, body.checkin_interval_min, body.travel_min)
 
 
 def snapshot(db, patient_id, outing_id, at=None):
@@ -467,9 +476,23 @@ def outing_event(patient_id: str, outing_id: str, body: OutingEventIn):
 
 
 def send_prompt(db, row, events, kind, now, key):
-    sent = line_notify.push(row['companion_line_user_id'], [line_notify.build_message(row, kind)])
+    message = line_notify.build_message(row, kind)
+    if row['companion_line_user_id'] == demo_line_user() and row['companion_name']:
+        template = message['template']        # say who the presenter is standing in for
+        template['text'] = f"[Demo: {row['companion_name']}'s LINE]\n{template['text']}"[:160]
+    sent = line_notify.push(row['companion_line_user_id'], [message])
     st = outing_status(row, events, now)
     add_event(db, row['id'], st['occurrence_start'], 'prompted', now, key if sent else 'unsent:' + key)
+    return sent
+
+
+def run_dispatch(db, patient_id, now):
+    sent = []
+    for row, events in load_outings(db, patient_id):
+        for prompt in due_prompts(row, events, now):
+            if row['companion_line_user_id']:
+                delivered = send_prompt(db, row, events, prompt['kind'], now, prompt['key'])
+                sent.append({'outing_id': row['id'], 'kind': prompt['kind'], 'delivered': delivered})
     return sent
 
 
@@ -478,15 +501,43 @@ def dispatch_prompts(patient_id: str, at: Optional[datetime] = None):
     """Send any prompts that are due. Meant to be called every minute or so by a scheduler."""
     require_patient_id(patient_id)
     now = (at or clock.now()).astimezone(timezone.utc)
-    sent = []
     with LOCK, database() as db:
-        for row, events in load_outings(db, patient_id):
-            for prompt in due_prompts(row, events, now):
-                if row['companion_line_user_id']:
-                    delivered = send_prompt(db, row, events, prompt['kind'], now, prompt['key'])
-                    sent.append({'outing_id': row['id'], 'kind': prompt['kind'], 'delivered': delivered})
+        sent = run_dispatch(db, patient_id, now)
         db.commit()
     return {'sent': sent}
+
+
+def dispatch_everyone():
+    with LOCK, database() as db:
+        sent = []
+        for (patient_id,) in db.execute('SELECT DISTINCT patient_id FROM outings').fetchall():
+            sent += run_dispatch(db, patient_id, clock.now())
+        db.commit()
+    return sent
+
+
+STOP_DISPATCH = Event()
+
+
+def dispatch_loop(every_s):
+    while not STOP_DISPATCH.wait(every_s):
+        try:
+            dispatch_everyone()
+        except Exception as error:                       # keep the scheduler alive whatever one pass hits
+            line_notify.log.warning('Prompt dispatch failed: %s', error)
+
+
+@app.on_event('startup')
+def start_dispatcher():
+    """Send due prompts by themselves: always in demo mode, and in normal mode when SAFEZONE_AUTO_DISPATCH=1."""
+    if clock.enabled or os.environ.get('SAFEZONE_AUTO_DISPATCH') == '1':
+        STOP_DISPATCH.clear()
+        Thread(target=dispatch_loop, args=(float(os.environ.get('SAFEZONE_DISPATCH_EVERY_S', '3')),), daemon=True).start()
+
+
+@app.on_event('shutdown')
+def stop_dispatcher():
+    STOP_DISPATCH.set()
 
 
 @app.post('/patients/{patient_id}/outings/{outing_id}/ask')

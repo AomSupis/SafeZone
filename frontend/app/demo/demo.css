@@ -51,3 +51,4 @@ body{margin:0}
 
 .dm-select{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#6b5d54;margin-bottom:10px}
 .dm-select select{font:inherit;padding:8px;border:1px solid #dccfdb;border-radius:8px;background:#fff;color:#2b211c}
+.dm-check{display:flex;align-items:center;gap:6px;font-size:12px;color:#6b5d54;margin:6px 0}

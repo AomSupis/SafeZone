@@ -59,6 +59,7 @@ export default function DemoConsole() {
   const trail = useRef<Coord[]>([]);
   const lastStamp = useRef(0);
   const signalOff = useRef(false);
+  const phoneTaps = useRef(false);
   const modeRef = useRef<Mode>('walk');
   const destRef = useRef<Dest | null>(null);
   const routeRef = useRef<Coord[] | null>(null);
@@ -81,6 +82,7 @@ export default function DemoConsole() {
   const [busy, setBusy] = useState('');
   const [startsIn, setStartsIn] = useState(10);
   const [who, setWho] = useState<PersonId>('nam');
+  const [phone, setPhone] = useState(false);
   const [lasts, setLasts] = useState(90);
   const [running, setRunning] = useState<string | null>(null);
   const [error, setError] = useState('');
@@ -343,7 +345,7 @@ export default function DemoConsole() {
             const elapsed = (clockNow() - run.t0) / 60_000;
             for (const s of dueSteps(run.def, elapsed, run.done)) {
               run.done += 1;
-              if (s.do === 'tap') await tap(s.action);
+              if (s.do === 'tap') { if (phoneTaps.current) addLog(`Waiting for the companion to tap on LINE (${TAPS.find((t) => t.action === s.action)?.label ?? s.action})`, 'info'); else await tap(s.action); }
               else if (s.do === 'leave') await leave();
               else if (s.do === 'move') { const path = routeRef.current; if (path) { walker.current = startRoute(walker.current.position, path); setMoving(true); addLog('Mum sets off', 'info'); } }
               else if (s.do === 'stop') { walker.current = idle(walker.current.position); setMoving(false); addLog('Mum stops walking', 'warn'); }
@@ -429,6 +431,7 @@ export default function DemoConsole() {
           </label>
           <button className="primary full" disabled={disabled || !dest || busy !== ''} onClick={() => { if (dest) createOuting(dest, startsIn, lasts, who).catch(fail); }}>Plan outing to destination</button>
           <p className="dm-meta">{outing ? `${outing.title}: ${outing.phase.replace('_', ' ')}${outing.checkin ? ` · check-in ${outing.checkin.status}` : ''}` : 'No outing planned'}</p>
+          <label className="dm-check"><input type="checkbox" checked={phone} onChange={(e) => { setPhone(e.target.checked); phoneTaps.current = e.target.checked; }} /> Tap on my phone (skip scripted taps)</label>
           <p className="dm-label">{outing ? `${outing.companion_name || 'Companion'} on LINE` : 'Companion on LINE'}</p>
           <div className="dm-row wrap">
             <button disabled={disabled || !outing} onClick={() => void leave()} title="Starts the travel pause from the app">Setting off (in app)</button>
