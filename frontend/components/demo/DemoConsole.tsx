@@ -380,7 +380,7 @@ export default function DemoConsole() {
 
         <section>
           <h2>Time</h2>
-          <p className="dm-clock">{demoSecondsToHhmmss(now, PATIENT_TZ)} <span>{PATIENT_TZ}</span></p>
+          <p className="dm-clock" suppressHydrationWarning>{demoSecondsToHhmmss(now, PATIENT_TZ)} <span>{PATIENT_TZ}</span></p>
           <div className="dm-row" role="group" aria-label="Time speed">
             {SPEEDS.map((s) => <button key={s} disabled={disabled} className={speed === s ? 'on' : ''} onClick={() => void setClock(s)}>{s}x</button>)}
             <button disabled={disabled} className={speed === 0 ? 'on' : ''} onClick={() => void setClock(0)}>Pause</button>
