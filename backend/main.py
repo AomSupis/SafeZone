@@ -121,6 +121,8 @@ def health():
 
 @app.post('/locations', status_code=201)
 def post_location(location: LocationIn):
+    if location.timestamp > clock.now() + timedelta(minutes=5):
+        raise HTTPException(status_code=422, detail='timestamp is more than 5 minutes in the future')
     with LOCK, database() as db:
         cur = db.execute('''INSERT INTO gps_locations
             (patient_id, latitude, longitude, timestamp, accuracy_m, scenario)
