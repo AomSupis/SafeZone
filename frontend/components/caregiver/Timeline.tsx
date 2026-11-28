@@ -7,7 +7,7 @@ import { useApp } from './context';
 import { apiFetch, apiFetchOptional, paths } from '../../lib/api';
 import { PATIENT_ID, PATIENT_TZ } from '../../lib/caregiver/config';
 import { localise } from '../../lib/caregiver/patient';
-import { topicsTitle } from '../../lib/care-overview';
+import { OVERVIEW_CARD_WORDS, overviewCardCopy, overviewDay, topicsTitle, type Overview } from '../../lib/care-overview';
 import { companionCall, type Message } from '../../lib/companion';
 import {
   TIMELINE_FILTERS, TIMELINE_WORDS, appendDays, chatExpand, chatRead, chatSummary, dayLabel, detourRows, filterDays, localDay, mergeDetours, openAlertKey, rowCopy, rowTone, timeLabel,
@@ -86,6 +86,7 @@ export default function Timeline() {
     <div className="cg-seg cg-tl-chips" role="group" aria-label={w.chipsLabel}>
       {TIMELINE_FILTERS.map((f) => <button key={f} type="button" aria-pressed={chip === f} onClick={() => { setChip(f); setExpanded(null); }}>{w.chips[f]}</button>)}
     </div>
+    {status === 'ready' && chip !== 'alerts' && <OverviewCard day={overviewDay(days, today)} today={today} lang={lang} />}
     {status === 'loading' && <p className="cg-p cg-muted" role="status">{w.loading}</p>}
     {status === 'error' && <p className="cg-p" role="alert">{w.failed} <button type="button" className="cg-link" onClick={() => void load(chip)}>{w.retry}</button></p>}
     {status === 'ready' && shown.length === 0 && <p className="cg-p cg-empty cg-muted">{w.empty[chip]}</p>}
@@ -165,4 +166,30 @@ function ChatDetail({ item, lang }: { item: TimelineItem; lang: TLang }) {
   if (state === 'private') return <p className="cg-p cg-tl-detail cg-tl-private">{w.summaryOnly}</p>;
   if (state === 'error') return <p className="cg-p cg-tl-detail" role="alert">{w.chatFailed} <button type="button" className="cg-link" onClick={() => setRetry((n) => n + 1)}>{w.retry}</button></p>;
   return <p className="cg-p cg-tl-detail cg-muted" role="status">{w.chatLoading}</p>;
+}
+
+
+/** The daily overview of shared conversations (GET .../companion/reports/overview) as one compact card. Counts and topics only. */
+function OverviewCard({ day, today, lang }: { day: string; today: string; lang: TLang }) {
+  const w = OVERVIEW_CARD_WORDS[lang];
+  const [state, setState] = useState<{ day: string; overview: Overview | null; failed: boolean } | null>(null);
+  useEffect(() => {
+    let live = true;
+    apiFetch<Overview>(paths.companion(PATIENT_ID, `/reports/overview?day=${day}&tz=${encodeURIComponent(PATIENT_TZ)}`))
+      .then((overview) => { if (live) setState({ day, overview, failed: false }); })
+      .catch(() => { if (live) setState({ day, overview: null, failed: true }); });
+    return () => { live = false; };
+  }, [day]);
+  const ready = state?.day === day ? state : null;
+  const copy = ready?.overview ? overviewCardCopy(ready.overview, lang) : null;
+  return <section className="cg-card cg-tl-overview" aria-label={w.title}>
+    <h2 className="cg-h3">{w.title} · <span className="cg-muted">{dayLabel(day, today, lang)}</span></h2>
+    {!ready && <p className="cg-muted" role="status">{w.loading}</p>}
+    {ready?.failed && <p className="cg-muted" role="alert">{w.failed}</p>}
+    {copy && <>
+      <p><strong>{copy.basis}</strong>{copy.unreviewed && <span className="cg-muted"> · {copy.unreviewed}</span>}</p>
+      {copy.topics && <p className="cg-muted">{w.topics}: {copy.topics}</p>}
+      <p className="cg-muted cg-tl-scope">{w.scope}</p>
+    </>}
+  </section>;
 }

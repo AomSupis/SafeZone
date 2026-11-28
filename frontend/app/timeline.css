@@ -10,3 +10,6 @@
 .cg-tl-private{padding:10px 12px;border-radius:8px;background:var(--paper)}
 .cg-tl-read{margin-top:4px}
 .cg-tl-more{width:100%;margin-top:8px}
+.cg-tl-overview{margin-top:14px;display:flex;flex-direction:column;gap:4px}
+.cg-tl-overview h2,.cg-tl-overview p{margin:0}
+.cg-tl-scope{font-size:13px}
