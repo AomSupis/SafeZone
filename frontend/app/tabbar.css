@@ -19,22 +19,31 @@
 @media(prefers-reduced-motion:no-preference){.sz-tab{transition:background .15s,color .15s}}
 @media(forced-colors:active){.sz-tab.is-active{outline:2px solid CanvasText}}
 
-/* Caregiver frame: a column, so the map screen keeps its sheet above the bar and other screens scroll with the bar at the foot. */
-.cg-phone{display:flex;flex-direction:column;overflow-x:clip}
-@media(min-width:600px){.cg-phone{overflow:clip}}
-.cg-phone>.sz-tabbar{margin-top:auto}
-.cg-phone>.cg-page,.cg-phone>.ci-feed,.cg-phone>.ai-page{flex:1 0 auto}
-/* The map screen already fills the frame; the bar takes its own row below. */
+/* One fixed frame for every caregiver tab. Only the content between the logo and tabs scrolls. */
+.cg-shell{height:100dvh;min-height:0;box-sizing:border-box;overflow:hidden}
+.cg-phone{display:flex;flex-direction:column;height:100%;min-height:0;overflow:hidden}
+.cg-phone>.cg-logo-header{flex-shrink:0}
+.cg-phone>.sz-tabbar{position:relative;bottom:auto;margin-top:0}
+.cg-phone>.cg-page,.cg-phone>.ci-feed,.cg-phone>.ai-page{flex:1 1 0;min-height:0;overflow-y:auto;overscroll-behavior-y:contain;scrollbar-width:thin;scrollbar-color:var(--line-strong) transparent}
 .cg-phone>.cg-logo-header~.cg-home{height:auto;min-height:0;flex:1}
+/* The caregiver's Story uses the same fixed logo header; its own logo remains in the patient app. */
+.cg-phone>.ci-feed>.ci-top{display:none}
+.sz-caregiver-session{height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+.sz-caregiver-session>.sz-session-bar{flex-shrink:0}
+.sz-caregiver-session>.cg-shell{height:auto;flex:1;min-height:0}
+@media(min-width:600px){.cg-phone{min-height:0;border-radius:var(--r-xl)}}
 
-/* Patient frame: the card, then the bar. */
-.sz-patient-frame{width:100%;max-width:460px;display:flex;flex-direction:column;position:relative}
-.sz-patient-frame>.sz-patient{flex:1 0 auto;max-width:none}
-.sz-patient-frame>.sz-tabbar{margin-top:12px;border:1px solid #e8dfd5;border-radius:var(--r-lg)}
+/* Patient tabs share one fixed frame, logo header and navigation row too. */
+.sz-entry.sz-patient-shell{height:100dvh;min-height:0;padding:24px 16px;overflow:hidden;background:var(--bg-desk)}
+.sz-patient-frame{width:100%;max-width:460px;height:100%;min-height:0;display:flex;flex-direction:column;position:relative;background:var(--bg);border:1px solid var(--line);border-radius:var(--r-xl);box-shadow:var(--sh-3);overflow:hidden}
+.sz-patient-header{display:flex;align-items:center;justify-content:center;height:56px;flex-shrink:0;padding:9px 20px;border-bottom:1px solid var(--line);background:var(--bg)}
+.sz-patient-frame>.sz-patient{flex:1 1 0;min-height:0;max-width:none;border:0;border-radius:0;box-shadow:none;overflow-y:auto;overscroll-behavior-y:contain;scrollbar-width:thin;scrollbar-color:var(--line-strong) transparent}
+.sz-patient-frame>.sz-tabbar{position:relative;bottom:auto;margin-top:0;border:0;border-top:1px solid var(--line);border-radius:0}
+/* These views keep their own logos when used elsewhere; the patient frame supplies one shared header. */
+.sz-patient-frame .sz-patient-top,.sz-patient-frame .ci-top,.sz-patient-frame .ai-top>.safezone-logo{display:none}
 @media(max-width:520px){
-  .sz-patient-frame{min-height:100dvh}
-  .sz-patient-frame>.sz-patient{min-height:0}
-  .sz-patient-frame>.sz-tabbar{margin-top:0;border-width:1px 0 0;border-radius:0}
+  .sz-entry.sz-patient-shell{padding:0}
+  .sz-patient-frame{max-width:none;border:0;border-radius:0;box-shadow:none}
 }
 
 /* Patient Settings tab */

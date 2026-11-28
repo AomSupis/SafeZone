@@ -51,7 +51,10 @@ test('form upload errors are mapped like apiFetch, and aborts pass through', asy
   await assert.rejects(apiFetchForm('/x', form, {signal: abort.signal}), (e) => !(e instanceof ApiError) && e.name === 'AbortError');
 });
 
-test('timeoutMs aborts the request and surfaces as a network error', async (t) => {
+test('timeoutMs aborts the request and surfaces as a network error', {timeout: 2000}, async (t) => {
+  // Mock fetch has no network socket to keep Node running while the abort timer waits.
+  const keepAlive = setInterval(() => {}, 1000);
+  t.after(() => clearInterval(keepAlive));
   t.after(() => { globalThis.fetch = realFetch; });
   globalThis.fetch = (url, init) => new Promise((_, reject) => init.signal.addEventListener('abort', () => reject(init.signal.reason)));
   await assert.rejects(apiFetch('/health', {timeoutMs: 10}), (e) => e instanceof ApiError && e.kind === 'network');

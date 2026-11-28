@@ -28,11 +28,13 @@ if __package__:
     from .companion_help import needs_help
     from .origins import allowed_origins
     from .realtime_voice import create_call, hang_up
+    from .companion_summary import model_summary
 else:
     from clock import clock
     from companion_help import needs_help
     from origins import allowed_origins
     from realtime_voice import create_call, hang_up
+    from companion_summary import model_summary
 
 
 def now_utc():
@@ -244,6 +246,7 @@ def register_companion(app, db_path, on_help=None):
             db.execute('ALTER TABLE companion_reports ADD COLUMN transcript_shared_at TEXT')
         db.commit()
     lock = threading.Lock()
+    report_lock = threading.Lock()
     router = APIRouter(prefix='/patients/{patient_id}/companion', tags=['Care companion'])
 
     def pid(value):
@@ -438,7 +441,7 @@ def register_companion(app, db_path, on_help=None):
 
     @router.post('/sessions/{session_id}/report')
     def make_report(patient_id: str, session_id: str):
-        with lock, database() as db:
+        with report_lock, database() as db:
             session = get_session(db, patient_id, session_id)
             if db.execute("SELECT 1 FROM companion_realtime_calls WHERE session_id=? AND status='connected'", (session_id,)).fetchone():
                 raise HTTPException(409, 'stop_voice_first')
@@ -447,7 +450,10 @@ def register_companion(app, db_path, on_help=None):
             if not users: raise HTTPException(409, 'no_patient_messages')
             source = transcript[-1]['id']
             old = db.execute('SELECT * FROM companion_reports WHERE session_id=? AND source_id=?', (session_id, source)).fetchone()
-            if old: return report_json(old)
+            if old:
+                previous = report_json(old)
+                if previous.get('ai_summary_status') != 'unavailable' or old['shared_at']:
+                    return previous
             # Evidence is verbatim and exclusively patient-authored. Topic detection is
             # keyword-based and explicitly labelled; it does not determine health state.
             evidence = [{'message_id': m['id'], 'quote': m['text'], 'topics': topics(m['text']), 'at': m['created_at']} for m in users]
@@ -459,12 +465,30 @@ def register_companion(app, db_path, on_help=None):
                     'unknown': [key for key, ids in counts.items() if not ids],
                     'followup': 'review_support' if counts['support'] else 'ask_preference',
                     'support_evidence_ids': counts['support'], 'started_at': session['created_at']}
-            rid = uuid4().hex
-            at = now_utc().isoformat()
-            db.execute('INSERT INTO companion_reports(id,session_id,patient_id,source_id,body,created_at) VALUES(?,?,?,?,?,?)', (rid, session_id, patient_id, source, json.dumps(body, ensure_ascii=False), at))
-            db.execute('UPDATE companion_sessions SET ended_at=? WHERE id=?', (at, session_id))
-            db.commit()
-            return report_json(db.execute('SELECT * FROM companion_reports WHERE id=?', (rid,)).fetchone())
+            if session['mode'] != 'scripted':
+                try:
+                    body['ai_summary'] = model_summary(transcript)
+                    body['ai_summary_status'] = 'ready'
+                    body['analysis_mode'] = 'ai_summary'
+                except Exception:
+                    # Keep the exact evidence available; never label a local fallback as AI analysis.
+                    body['ai_summary_status'] = 'unavailable'
+            with lock:
+                if (db.execute("SELECT 1 FROM companion_realtime_calls WHERE session_id=? AND status='connected'", (session_id,)).fetchone()
+                        or [m['id'] for m in messages(db, session_id)] != [m['id'] for m in transcript]):
+                    raise HTTPException(409, 'conversation_changed')
+                if old:
+                    db.execute('UPDATE companion_reports SET body=? WHERE id=? AND shared_at IS NULL',
+                               (json.dumps(body, ensure_ascii=False), old['id']))
+                    db.commit()
+                    return report_json(db.execute('SELECT * FROM companion_reports WHERE id=?', (old['id'],)).fetchone())
+                rid = uuid4().hex
+                at = now_utc().isoformat()
+                db.execute('INSERT INTO companion_reports(id,session_id,patient_id,source_id,body,created_at) VALUES(?,?,?,?,?,?)', (rid, session_id, patient_id, source, json.dumps(body, ensure_ascii=False), at))
+                db.execute('UPDATE companion_sessions SET ended_at=? WHERE id=?', (at, session_id))
+                db.commit()
+                return report_json(db.execute('SELECT * FROM companion_reports WHERE id=?', (rid,)).fetchone())
+
 
     @router.post('/reports/{report_id}/share')
     def share(patient_id: str, report_id: str, body: ShareIn):
@@ -506,6 +530,13 @@ def register_companion(app, db_path, on_help=None):
                 'patient_turns': len(evidence), 'unreviewed': sum(not report['reviewed_at'] for report in reports),
                 'highlights': highlights, 'topics': [topic for topic in TOPICS if topic in found],
                 'unknown': [topic for topic in TOPICS if topic not in found]}
+
+    @router.get('/reports/{report_id}')
+    def shared_report(patient_id: str, report_id: str):
+        with database() as db:
+            row = db.execute('SELECT * FROM companion_reports WHERE patient_id=? AND id=? AND shared_at IS NOT NULL', (pid(patient_id), report_id)).fetchone()
+            if not row: raise HTTPException(404, 'report_not_found')
+            return report_json(row)
 
     @router.get('/reports/{report_id}/conversation')
     def shared_conversation(patient_id: str, report_id: str):

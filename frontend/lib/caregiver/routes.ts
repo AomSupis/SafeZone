@@ -46,8 +46,9 @@ export function pathToScreen(pathname: string, search = ''): Screen | null {
 export function parentsOf(s: Screen): Screen[] {
   switch (s.name) {
     case 'home': return [];
-    case 'outing': return [{ name: 'home' }, { name: 'settings' }, { name: 'outings' }];
-    case 'who': case 'zones': case 'place': case 'contacts': case 'outings': return [{ name: 'home' }, { name: 'settings' }];
+    case 'outing': return [{ name: 'home' }, { name: 'outings' }];
+    case 'outings': return [{ name: 'home' }];
+    case 'who': case 'zones': case 'place': case 'contacts': return [{ name: 'home' }, { name: 'settings' }];
     default: return [{ name: 'home' }];
   }
 }

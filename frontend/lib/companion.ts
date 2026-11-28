@@ -10,7 +10,13 @@ export type CareReport = {
   unknown: Topic[]; followup: string; support_evidence_ids: number[];
   evidence: { message_id: number; quote: string; topics: Topic[]; at: string }[];
   created_at: string; shared_at: string | null; reviewed_at: string | null; started_at: string; transcript_shared_at: string | null;
+  ai_summary_status?: 'ready' | 'unavailable';
+  ai_summary?: {
+    overall: SummaryInsight; observations: SummaryInsight[]; follow_up: SummaryInsight[];
+    unknown: { en: string; th: string }[];
+  };
 };
+export type SummaryInsight = { en: string; th: string; evidence_ids: number[] };
 export type Preferences = { enabled: boolean; timezone: string; morning_hour: number; afternoon_hour: number };
 /** Callers compare `error.message` with the backend's detail code ('session_limit', 'model_unavailable', ...). */
 export async function companionCall<T>(path: string, method: RequestOptions['method'] = 'GET', body?: unknown): Promise<T> {

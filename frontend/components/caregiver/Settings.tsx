@@ -8,16 +8,12 @@ import { ENTRY_TEXT } from '../../lib/entry-i18n';
 export function SettingsScreen() {
   const { t, lang, data, go, session } = useApp();
   const account = ENTRY_TEXT[lang];
-  const zoneList = data.zones.map((z) => (z.shape === 'polygon' ? z.name : `${z.name} · ${Math.round(z.radius_m)} m`)).join(', ');
+  const zoneList = data.zones.map((z) => (z.shape === 'polygon' ? z.name : `${z.name} · ${t.metres(Math.round(z.radius_m))}`)).join(', ');
   const groups: { head: string; rows: { label: string; value: string; onClick?: () => void }[] }[] = [
     { head: t.gMum, rows: [
-      { label: t.outings, value: t.outingsVal(data.outings.filter((o) => o.phase === 'upcoming' || o.zone_open).length), onClick: () => go({ name: 'outings' }) },
       { label: t.zones, value: t.zonesVal(zoneList), onClick: () => go({ name: 'zones' }) },
       { label: t.places, value: t.placesVal(data.places.map((p) => p.name).join(', ')), onClick: () => go({ name: 'place' }) },
-      { label: t.walks, value: t.walksVal },
       { label: t.contacts, value: data.contacts.length ? data.contacts.map((c) => c.name).join(', ') : t.ecEmpty, onClick: () => go({ name: 'contacts' }) },
-    ] },
-    { head: t.gFamily, rows: [
       { label: t.careTeam, value: t.careTeamVal([t.you, ...CARE_CIRCLE.map((c) => c.name[lang])].join(', ')), onClick: () => go({ name: 'who' }) },
     ] },
     { head: t.gSharing, rows: [

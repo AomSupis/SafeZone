@@ -711,7 +711,10 @@ The Home tab shows the number of act-now alerts (see the bell below).
 Home is quiet: the map, the person pill and locate control, the status chips (in zone / outside / on outing / signal may be old) and two large
 actions, **Go to her** (Google Maps directions to her last fix, `directionsUrl`; off when there is no location) and **Call her** (`CallMumButton`
 and the `call` screen, as before). If an act-now alert is open, a banner on the sheet names it and opens the alert screen. Conversation history,
-History, Share and the outing buttons are no longer on Home: Share is in Settings, outings stay in Settings, and the rest is on the Timeline.
+History and Share are no longer on Home: Share is in Settings, and history is on the Timeline.
+Outings is a compact card below the two primary Home actions. It shows the current outing, otherwise the next planned outing,
+or an invitation to plan one when there are none. Tapping opens the existing plan list and create/edit flow. Outings is no longer
+in Settings: its list and forms highlight Home, and Back returns through Outings to Home, including after refreshing a deep link.
 
 The bell (top right), the Home banner and the Home tab badge show **act-now alerts only** (`frontend/lib/caregiver/bell.ts`): a zone exit, a heart-rate
 spike, a care-companion help phrase, and the outing alerts (needs help or can't see her, a missed check-in, not arrived, overdue). A route detour or
@@ -868,6 +871,7 @@ semantic turn detection with low eagerness, and allows interruption.
 
    ```dotenv
    OPENAI_API_KEY=your_new_key_here
+   SAFEZONE_SUMMARY_MODEL=gpt-4.1-mini
    SAFEZONE_REALTIME_MODEL=gpt-realtime-2.1-mini
    SAFEZONE_REALTIME_VOICE=marin
    SAFEZONE_TRANSCRIBE_MODEL=gpt-live-transcribe
@@ -894,6 +898,22 @@ transcripts and a stopped connection. Transcription failures/incomplete turns ar
 shown; missing speech is not invented. Transcripts may contain recognition errors,
 and reports retain their existing explicit review/share workflow. SafeZone does not
 save microphone recordings; audio is transmitted to OpenAI during the call.
+
+Opted-in online conversations also request a structured AI summary when the person
+finishes. It contains an overall description, self-reported observations, optional
+follow-up suggestions and relevant unknowns, with English and Thai versions stored
+together. Every observation cites the person's message IDs; assistant text is not
+self-report evidence. Only this conversation is sent to the Responses API, with
+`store: false`. No location data, contact list or other conversations are included.
+The summary is private until explicitly shared; the caregiver can then open it in
+the Timeline. A provider failure is labelled, preserves the exact replies and can
+be retried before sharing. A shared report is never silently regenerated.
+
+The language switch uses one shared reactive store across mounted views and tabs.
+Known demo outing titles, names and distance units are localized as well as the
+interface. Family-entered text and conversation transcripts retain their original
+wording. AI summaries switch between their stored English and Thai versions
+without an additional paid request.
 
 Reference: [WebRTC](https://developers.openai.com/api/docs/guides/voice-webrtc?api=realtime),
 [Realtime conversations](https://developers.openai.com/api/docs/guides/realtime-conversations),

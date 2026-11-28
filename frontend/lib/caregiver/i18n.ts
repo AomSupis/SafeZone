@@ -1,6 +1,7 @@
 export type Lang = 'en' | 'th';
 
 const en = {
+  metres: (n: number) => `${n} m`,
   mum: 'Mum',
   back: 'Back',
   backToMap: 'Back to map',
@@ -190,7 +191,9 @@ const en = {
   lpTitle: 'Label a place',
   lpHint: 'Move the map to put the pin on the place',
   lpName: 'Name',
-  lpNamePh: "Yai Boon's house",
+  lpNamePh: 'Enter a place name',
+  lpSelected: 'Selected location',
+  lpAlertsUnnamed: 'Use this place name in location alerts',
   lpType: 'Type of place',
   lpTypes: { home: 'Home', family: 'Family', shops: 'Shops', health: 'Doctor', temple: 'Temple', park: 'Park', other: 'Other' } as Record<'home' | 'family' | 'shops' | 'health' | 'temple' | 'park' | 'other', string>,
   lpAlerts: (n: string) => `Use this name in alerts, like "Mum is near ${n}"`,
@@ -203,6 +206,10 @@ const en = {
   ecIntro: "If Mum doesn't answer, we suggest calling these people in this order.",
   ecUp: (n: string) => `Move ${n} up`,
   ecDown: (n: string) => `Move ${n} down`,
+  ecDrag: (n: string) => `Reorder ${n}`,
+  ecDragHint: 'Drag the dotted handle to change the calling order.',
+  ecDragKeyboard: 'Drag to reorder, or use the Up and Down arrow keys. Home and End move to the first or last position. Escape cancels a drag.',
+  ecMoved: (n: string, position: number, total: number) => `${n} moved to position ${position} of ${total}.`,
   ecRemove: (n: string) => `Remove ${n}`,
   ecCall: (n: string) => `Call ${n}`,
   ecAdd: 'Add a contact',
@@ -349,6 +356,7 @@ const en = {
 export type Dict = typeof en;
 
 const th: Dict = {
+  metres: (n) => `${n} ม.`,
   mapControls: 'แผงควบคุมแผนที่', expandMapControls: 'แสดงแผงควบคุม', collapseMapControls: 'ซ่อนแผงควบคุม', dragMapControls: 'ลากลงเพื่อดูแผนที่',
   mum: 'แม่',
   back: 'กลับ',
@@ -533,7 +541,9 @@ const th: Dict = {
   lpTitle: 'ตั้งชื่อสถานที่',
   lpHint: 'เลื่อนแผนที่ให้หมุดอยู่ตรงสถานที่',
   lpName: 'ชื่อ',
-  lpNamePh: 'บ้านยายบุญ',
+  lpNamePh: 'กรอกชื่อสถานที่',
+  lpSelected: 'ตำแหน่งที่เลือก',
+  lpAlertsUnnamed: 'ใช้ชื่อสถานที่นี้ในการแจ้งเตือนตำแหน่ง',
   lpType: 'ประเภทสถานที่',
   lpTypes: { home: 'บ้าน', family: 'ครอบครัว', shops: 'ร้านค้า', health: 'หมอ', temple: 'วัด', park: 'สวน', other: 'อื่น ๆ' },
   lpAlerts: (n) => `ใช้ชื่อนี้ในการแจ้งเตือน เช่น "แม่อยู่ใกล้${n}"`,
@@ -546,6 +556,10 @@ const th: Dict = {
   ecIntro: 'หากแม่ไม่รับสาย แนะนำให้โทรหาคนเหล่านี้ตามลำดับ',
   ecUp: (n) => `เลื่อน${n}ขึ้น`,
   ecDown: (n) => `เลื่อน${n}ลง`,
+  ecDrag: (n) => `เปลี่ยนลำดับ${n}`,
+  ecDragHint: 'ลากที่จับรูปจุดเพื่อเปลี่ยนลำดับการโทร',
+  ecDragKeyboard: 'ลากเพื่อเปลี่ยนลำดับ หรือใช้ปุ่มลูกศรขึ้นลง กด Home หรือ End เพื่อย้ายไปต้นหรือท้ายรายการ กด Escape เพื่อยกเลิกการลาก',
+  ecMoved: (n, position, total) => `ย้าย${n}ไปลำดับที่ ${position} จาก ${total} แล้ว`,
   ecRemove: (n) => `ลบ${n}`,
   ecCall: (n) => `โทรหา${n}`,
   ecAdd: 'เพิ่มผู้ติดต่อ',

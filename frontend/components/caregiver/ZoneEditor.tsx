@@ -4,6 +4,7 @@ import EditMap, { type Draft } from './EditMap';
 import { BackBar } from './ui';
 import { Pin, Plus } from './Icons';
 import { useApp } from './context';
+import { localise } from '../../lib/caregiver/patient';
 import type { Coordinate } from '../../lib/simulator';
 import { USUAL_ROUTE } from '../../lib/caregiver/patient';
 import { zoneCentre, type Zone } from '../../lib/caregiver/data';
@@ -23,7 +24,7 @@ function toZone(name: string, d: Draft): Zone {
 }
 
 export default function ZoneEditor() {
-  const { t, data, saveZones, go } = useApp();
+  const { t, lang, data, saveZones, go } = useApp();
   const home = data.places.find((p) => p.kind === 'home');
   const homeCentre: Coordinate = home ? [home.longitude, home.latitude]
     : data.zones[0] ? zoneCentre(data.zones[0])
@@ -91,13 +92,13 @@ export default function ZoneEditor() {
     </div>
     <section className="cg-sheet cg-sheet-static">
       <div className="cg-chip-row">
-        {chips.map((label, i) => <button key={i} type="button" className="cg-zone-chip" aria-pressed={i === index} onClick={() => select(i)}>{label}</button>)}
+        {chips.map((label, i) => <button key={i} type="button" className="cg-zone-chip" aria-pressed={i === index} onClick={() => select(i)}>{localise(label, lang)}</button>)}
         {!isNew && zones.length < 20 && <button type="button" className="cg-zone-chip is-add" onClick={() => select(zones.length)}><Plus size={16} />{t.zAdd}</button>}
       </div>
 
       <div className="cg-field">
         <label htmlFor="zone-name">{t.zName}</label>
-        <input id="zone-name" type="text" maxLength={80} value={name} onChange={(e) => { setName(e.target.value); setStatus('idle'); }} />
+        <input id="zone-name" type="text" maxLength={80} value={localise(name, lang)} onChange={(e) => { setName(e.target.value); setStatus('idle'); }} />
       </div>
 
       <div className="cg-seg cg-seg-wide" role="group" aria-label={t.zShape}>

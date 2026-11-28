@@ -59,7 +59,7 @@ export default function HealthCards({
   const sampleTag = { badge: h.sampleBadge, label: shownAs ? `${h.sampleLabel} · ${shownAs}` : h.sampleLabel };
   const weekTag = sample?.sample === false
     ? { badge: h.exportBadge, label: sample.label }
-    : { badge: h.sampleBadge, label: shownAs ? `${sample?.label ?? h.sampleLabel} · ${shownAs}` : (sample?.label ?? h.sampleLabel) };
+    : sampleTag;
   const rows = portalRows(h, portals);
   const note = portalNoteText(h, portalNote);
 

@@ -15,7 +15,8 @@ test('Plan outing is a floating button on Settings > Outings, sticky above the t
   assert.match(read('../app/layout.tsx'), /import '\.\/outings-fab\.css';/);
 });
 
-test('outing management stays off caregiver Home', () => {
+test('outing management stays off caregiver Home: Home only links to the Outings list', () => {
   const home = read('../components/caregiver/Home.tsx');
-  assert.doesNotMatch(home, /planOuting|cg-fab|name: 'outing', id: null/);
+  assert.doesNotMatch(home, /cg-fab|name: 'outing', id: null/, 'no plan button or outing form on Home');
+  assert.match(home, /go\(\{ name: 'outings' \}\)/);
 });

@@ -1,28 +1,11 @@
 'use client';
-import { useEffect, useState, useCallback } from 'react';
-import type { Lang } from './caregiver/i18n';
+import { useEffect, useSyncExternalStore } from 'react';
+import { getLanguage, serverLanguage, setLanguage, subscribeLanguage } from './language-store';
 
-const KEY = 'safezone.lang';
-const EVENT = 'safezone-language';
 export function useEntryLanguage() {
-  const [lang, setState] = useState<Lang>('en');
-  useEffect(() => {
-    try { const saved = localStorage.getItem(KEY); if (saved === 'en' || saved === 'th') setState(saved); } catch { /* Keep English if storage is unavailable. */ }
-    const update = (event: Event) => {
-      const value = event instanceof StorageEvent ? (event.key === KEY ? event.newValue : null) : (event as CustomEvent<Lang>).detail;
-      if (value === 'en' || value === 'th') setState(value);
-    };
-    window.addEventListener('storage', update);
-    window.addEventListener(EVENT, update);
-    return () => { window.removeEventListener('storage', update); window.removeEventListener(EVENT, update); };
-  }, []);
+  const lang = useSyncExternalStore(subscribeLanguage, getLanguage, serverLanguage);
   useEffect(() => { document.documentElement.lang = lang === 'th' ? 'th' : 'en-GB'; }, [lang]);
-  const setLang = useCallback((value: Lang) => {
-    setState(value);
-    try { localStorage.setItem(KEY, value); } catch { /* Language still changes for this view. */ }
-    window.dispatchEvent(new CustomEvent(EVENT, { detail: value }));
-  }, []);
-  return { lang, setLang, t: ENTRY_TEXT[lang] };
+  return { lang, setLang: setLanguage, t: ENTRY_TEXT[lang] };
 }
 
 const en = {

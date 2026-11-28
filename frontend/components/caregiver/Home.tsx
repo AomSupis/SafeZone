@@ -7,7 +7,7 @@ import { useApp } from './context';
 import { CARE_CIRCLE, PERSON } from '../../lib/caregiver/config';
 import { ageSeconds, directionsUrl, edgeDistance, isStale, mapZones, nearbyPlace, primaryZone } from '../../lib/caregiver/data';
 import { homeBanner } from '../../lib/caregiver/home-banner';
-import { currentOuting, fmtTime, type Outing } from '../../lib/caregiver/outings';
+import { currentOuting, fmtDay, fmtTime, upcomingOutings, type Outing } from '../../lib/caregiver/outings';
 import type { Dict } from '../../lib/caregiver/i18n';
 import type { Place, Risk } from '../../lib/caregiver/data';
 import MapControlsSheet, { type SheetMetrics } from './MapControlsSheet';
@@ -23,10 +23,18 @@ export function placeText(t: Dict, risk: Risk | null, near?: Place | null): stri
   return t.placeUnknown;
 }
 
-/** A read-only "on outing" line. Asking the companion, details and set-off live under Settings → Outings. */
-function OutingLine({ o }: { o: Outing }) {
-  const { t, lang } = useApp();
-  return <p className="cg-small cg-muted cg-home-outing"><Calendar size={16} /><span><strong>{o.title}</strong> · {fmtTime(o.start, lang, o.tz)}–{fmtTime(o.end, lang, o.tz)}</span></p>;
+/** One Home entry for the current or next outing, including when no plans exist yet. */
+function OutingsEntry({ current }: { current: Outing | null }) {
+  const { t, lang, data, go } = useApp();
+  const next = current ?? upcomingOutings(data.outings)[0];
+  const summary = next
+    ? [next.title, !current ? fmtDay(next.start, lang, next.tz) : '', `${fmtTime(next.start, lang, next.tz)}–${fmtTime(next.end, lang, next.tz)}`].filter(Boolean).join(' · ')
+    : t.planOuting;
+  return <button type="button" className="cg-home-outings" onClick={() => go({ name: 'outings' })}>
+    <span className="cg-home-outings-icon" aria-hidden="true"><Calendar size={22} /></span>
+    <span className="cg-option-text"><strong>{t.outings}</strong><span>{summary}</span></span>
+    <Chevron size={18} aria-hidden="true" />
+  </button>;
 }
 
 export default function Home() {
@@ -92,13 +100,13 @@ export default function Home() {
         </div>
       </div>
 
-      {outing && <OutingLine o={outing} />}
-
       <div className="cg-home-actions">
         {latest ? <a className="cg-btn cg-btn-primary cg-btn-xl" href={directionsUrl(latest)} target="_blank" rel="noopener noreferrer"><Nav size={24} />{t.go}</a>
           : <button type="button" className="cg-btn cg-btn-primary cg-btn-xl" disabled><Nav size={24} />{t.go}</button>}
         <CallMumButton label={t.callHer} />
       </div>
+
+      <OutingsEntry current={outing} />
 
       <div className="cg-foot">
         <div className="cg-row-8">

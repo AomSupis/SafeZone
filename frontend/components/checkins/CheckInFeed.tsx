@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { PATIENT_ID, PATIENT_TZ } from '../../lib/caregiver/config';
 import { clockNow } from '../../lib/caregiver/clock';
+import { localise } from '../../lib/caregiver/patient';
 import { apiFetch, apiFetchForm, apiUrl, ApiError, paths } from '../../lib/api';
 import { readDemoSession, type DemoSession } from '../../lib/demo-session';
 import { useEntryLanguage } from '../../lib/entry-i18n';
@@ -154,7 +155,7 @@ export default function CheckInFeed({ author: provided, onBack }: { author?: Dem
     <p className="ci-eyebrow">{t.eyebrow}</p><h1>{t.title}</h1><p className="ci-intro">{t.intro}</p>
     <p className="ci-audience"><span aria-hidden="true">♡</span> {t.shared}</p>
     <form className="ci-compose st-compose" onSubmit={publish}>
-      <div className="ci-author"><span className="ci-avatar" aria-hidden="true">{author.name.slice(0, 1)}</span><div><strong>{author.name}</strong><small>{author.role === 'caregiver' ? t.caregiverRole : t.patient}</small></div></div>
+      <div className="ci-author"><span className="ci-avatar" aria-hidden="true">{author.name.slice(0, 1)}</span><div><strong>{localise(author.name, lang)}</strong><small>{author.role === 'caregiver' ? t.caregiverRole : t.patient}</small></div></div>
       <label className="ci-sr" htmlFor="checkin-text">{t.compose}</label>
       <textarea id="checkin-text" maxLength={4000} rows={3} placeholder={t.placeholder} value={text} disabled={busy} onChange={e => { setText(e.target.value); requestId.current = null; setError(null); setStatus(null); }}/>
       {files.length > 0 && <div className="ci-previews">{files.map((file, i) => <div className="ci-preview" key={`${file.name}-${i}`}>
@@ -183,7 +184,7 @@ export default function CheckInFeed({ author: provided, onBack }: { author?: Dem
         const open = openReplies.has(post.id);
         const textOnly = !post.media.length;
         return <article className={`st-post${textOnly ? ' st-post-words' : ''}`} key={post.id}>
-          <p className="st-by"><span className={`st-dot ${post.author_role}`} aria-hidden="true"/>{authorLine(post, lang)} · <time dateTime={post.created_at}>{storyTime(post.created_at, lang, PATIENT_TZ)}</time></p>
+          <p className="st-by"><span className={`st-dot ${post.author_role}`} aria-hidden="true"/>{authorLine({ ...post, author_name: localise(post.author_name, lang) }, lang)} · <time dateTime={post.created_at}>{storyTime(post.created_at, lang, PATIENT_TZ)}</time></p>
           {post.media.length > 0 && <div className="st-media">{post.media.map((media, i) => {
             const label = `${media.mime.startsWith('image/') ? t.photo : t.video}${post.media.length > 1 ? ` ${i + 1}` : ''}`;
             return media.mime.startsWith('image/')
@@ -194,7 +195,7 @@ export default function CheckInFeed({ author: provided, onBack }: { author?: Dem
           <div className="st-replies">
             <button type="button" className="st-reply-toggle" aria-expanded={open} aria-controls={`replies-${post.id}`} onClick={() => toggleReplies(post.id)}>{replyLabel(post.comments.length, open, lang)}</button>
             {open && <div id={`replies-${post.id}`}>
-              {post.comments.map(comment => <div className="st-reply" key={comment.id}><p className="st-by">{authorLine(comment, lang)} · <time dateTime={comment.created_at}>{replyDay(comment.created_at, day.date)}{storyTime(comment.created_at, lang, PATIENT_TZ)}</time></p><p>{comment.text}</p></div>)}
+              {post.comments.map(comment => <div className="st-reply" key={comment.id}><p className="st-by">{authorLine({ ...comment, author_name: localise(comment.author_name, lang) }, lang)} · <time dateTime={comment.created_at}>{replyDay(comment.created_at, day.date)}{storyTime(comment.created_at, lang, PATIENT_TZ)}</time></p><p>{comment.text}</p></div>)}
               <CommentForm postId={post.id} author={author} words={t} onAdded={comment => { setPosts(old => old.map(p => p.id === post.id ? { ...p, comments: [...p.comments.filter(c => c.id !== comment.id), comment].sort((a, b) => a.id - b.id) } : p)); setStatus('commentSaved'); }}/>
             </div>}
           </div>

@@ -80,7 +80,11 @@ export default function EditMap({ centre, otherZones = [], draft, places = [], o
       places.forEach((p) => {
         const node = document.createElement('div');
         node.className = `cg-place-pin${p.kind === 'home' ? ' is-home' : ''}`;
-        node.textContent = p.name;
+        node.setAttribute('aria-label', p.name);
+        node.title = p.name;
+        const caption = document.createElement('span');
+        caption.textContent = p.name;
+        node.appendChild(caption);
         add(node, [p.longitude, p.latitude]);
       });
       if (draft?.kind === 'polygon') draft.points.forEach((pt, i) => {

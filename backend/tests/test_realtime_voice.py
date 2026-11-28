@@ -17,6 +17,8 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setenv('OPENAI_API_KEY', 'fake-test-key')
     monkeypatch.setattr('backend.companion.create_call', lambda *args: (SDP, 'rtc_test'))
     monkeypatch.setattr('backend.companion.hang_up', lambda *args: None)
+    def no_summary(*args): raise RuntimeError('AI summary offline in transport tests')
+    monkeypatch.setattr('backend.companion.model_summary', no_summary)
     app = FastAPI(); register_companion(app, tmp_path / 'voice.db')
     return TestClient(app)
 

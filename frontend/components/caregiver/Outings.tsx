@@ -6,6 +6,7 @@ import { BackBar } from './ui';
 import { useApp } from './context';
 import { CARE_CIRCLE, CAREGIVER_NAME, COMPANIONS, PATIENT_TZ } from '../../lib/caregiver/config';
 import { fmtDay, fmtTime, LIVE_PHASES, upcomingOutings, zonedIso, zonedParts, type Outing } from '../../lib/caregiver/outings';
+import { localise } from '../../lib/caregiver/patient';
 
 const minutes = (iso: string, by: number) => new Date(new Date(iso).getTime() + by * 60_000).toISOString();
 
@@ -45,8 +46,8 @@ export function OutingsScreen() {
   const live = data.outings.filter((o) => LIVE_PHASES.includes(o.phase));
   const upcoming = upcomingOutings(data.outings);
   const earlier = data.outings.filter((o) => !LIVE_PHASES.includes(o.phase) && o.phase !== 'upcoming').sort((a, b) => b.start.localeCompare(a.start));
-  return <div className="cg-page cg-has-fab">
-    <BackBar title={<h1 className="cg-h2 cg-inline">{t.outings}</h1>} label={t.backToSettings} />
+  return <div className="cg-page cg-has-fab cg-outings-page">
+    <BackBar title={<h1 className="cg-h2 cg-inline">{t.outings}</h1>} label={t.backToMap} />
     <p className="cg-p">{t.outingsIntro}</p>
     {live.length > 0 && <section className="cg-group"><h2>{t.today}</h2>{live.map((o) => <LiveCard key={o.id} o={o} />)}</section>}
     {upcoming.length > 0 && <section className="cg-group"><h2>{t.comingUp}</h2>{upcoming.map((o) => <Row key={o.id} o={o} />)}</section>}
@@ -66,14 +67,14 @@ function Seg<T extends string | number>({ value, options, onChange, label }: { v
 }
 
 function LinkPanel({ o }: { o: Outing }) {
-  const { t } = useApp();
+  const { t, lang } = useApp();
   const [copied, setCopied] = useState(false);
   const url = `${typeof window === 'undefined' ? '' : window.location.origin}/checkin/${o.companion_token}`;
   async function copy() {
     try { await navigator.clipboard.writeText(url); setCopied(true); } catch { setCopied(false); }
   }
   return <div className="cg-card cg-link-panel">
-    <strong>{t.linkHead(o.companion_name)}</strong>
+    <strong>{t.linkHead(localise(o.companion_name, lang))}</strong>
     <code className="cg-url">{url}</code>
     <div className="cg-grid-2">
       <button type="button" className="cg-btn cg-btn-outline cg-btn-sm" onClick={() => void copy()}>{copied ? t.linkCopied : t.linkCopy}</button>
@@ -131,18 +132,18 @@ export function OutingForm({ id }: { id: string | null }) {
   }
 
   const message = status === 'failed' ? t.fFail : status === 'title' ? t.fNeedTitle : status === 'place' ? t.fNeedPlace : status === 'order' ? t.fEndsBefore : '';
-  return <div className="cg-page">
+  return <div className="cg-page cg-outings-page">
     <BackBar title={<h1 className="cg-h2 cg-inline">{existing ? t.formEdit : t.formNew}</h1>} label={t.outings} />
 
     <div className="cg-field"><label htmlFor="o-title">{t.fWhat}</label>
-      <input id="o-title" type="text" value={title} maxLength={80} placeholder={t.fWhatPh} aria-invalid={status === 'title'} onChange={(e) => setTitle(e.target.value)} /></div>
+      <input id="o-title" type="text" value={localise(title, lang)} maxLength={80} placeholder={t.fWhatPh} aria-invalid={status === 'title'} onChange={(e) => setTitle(e.target.value)} /></div>
 
     <div className="cg-field"><label>{t.fWhere}</label>
       {data.places.length === 0 ? <p className="cg-small cg-muted">{t.fNoPlaces}</p> : <div className="cg-chip-row">
-        {data.places.map((p) => <button key={p.name} type="button" className="cg-pick" aria-pressed={place?.name === p.name} onClick={() => setPlace(p)}><Pin size={16} />{p.name}</button>)}
+        {data.places.map((p) => <button key={p.name} type="button" className="cg-pick" aria-pressed={place?.latitude === p.latitude && place?.longitude === p.longitude} onClick={() => setPlace(p)}><Pin size={16} />{p.name}</button>)}
       </div>}
       <span className="cg-small cg-muted">{t.fRadius}</span>
-      <Seg label={t.fRadius} value={radius} onChange={setRadius} options={[100, 150, 250, 500].map((v) => ({ v, label: `${v} m` }))} />
+      <Seg label={t.fRadius} value={radius} onChange={setRadius} options={[100, 150, 250, 500].map((v) => ({ v, label: t.metres(v) }))} />
     </div>
 
     <div className="cg-field"><label>{t.fWhen}</label>
@@ -156,9 +157,9 @@ export function OutingForm({ id }: { id: string | null }) {
 
     <div className="cg-field"><label htmlFor="o-with"><Users size={16} /> {t.fWith}</label>
       <div className="cg-chip-row">
-        {[{ id: 'me', name: CAREGIVER_NAME }, ...CARE_CIRCLE, ...COMPANIONS].map((c) => <button key={c.id} type="button" className="cg-pick" aria-pressed={companion === c.name[lang]} onClick={() => setCompanion(c.name[lang])}>{c.name[lang]}</button>)}
+        {[{ id: 'me', name: CAREGIVER_NAME }, ...CARE_CIRCLE, ...COMPANIONS].map((c) => <button key={c.id} type="button" className="cg-pick" aria-pressed={localise(companion, lang) === c.name[lang]} onClick={() => setCompanion(c.name[lang])}>{c.name[lang]}</button>)}
       </div>
-      <input id="o-with" type="text" value={companion} maxLength={80} onChange={(e) => setCompanion(e.target.value)} />
+      <input id="o-with" type="text" value={localise(companion, lang)} maxLength={80} onChange={(e) => setCompanion(e.target.value)} />
     </div>
 
     <div className="cg-grid-2">
@@ -172,7 +173,7 @@ export function OutingForm({ id }: { id: string | null }) {
     {saved && <LinkPanel o={saved} />}
 
     <div className="cg-bottom">
-      <p className="cg-small cg-iconline"><Calendar size={16} />{place ? t.fRule(place.name, opens, closes) : t.fNoPlaces}</p>
+      <p className="cg-small cg-iconline"><Calendar size={16} />{place ? t.fRule(localise(place.name, lang), opens, closes) : t.fNoPlaces}</p>
       {message && <p role="alert" className="cg-error">{message}</p>}
       <button type="button" className="cg-btn cg-btn-primary cg-btn-xl" disabled={status === 'saving'} onClick={() => void save()}>{status === 'saving' ? t.fSaving : t.fSave}</button>
       {existing && <button type="button" className="cg-btn cg-btn-text" onClick={() => void cancel()}>{t.fCancel}</button>}

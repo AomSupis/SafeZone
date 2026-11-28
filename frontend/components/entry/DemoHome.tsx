@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useEntryLanguage } from '../../lib/entry-i18n';
 import BrandLogo from '../brand/BrandLogo';
@@ -53,8 +53,9 @@ export default function DemoHome({ role }: { role: DemoRole }) {
       <GentleCheckIn onTalk={() => setState(patientTalk)}/>
       <footer className="sz-entry-footer">{t.homeFooter}<br/><span>{t.homeFooterNote}</span></footer>
     </div>;
-  return <div className="sz-entry" lang={lang}><div className="sz-patient-frame">
-    {content}
+  return <div className="sz-entry sz-patient-shell" lang={lang}><div className="sz-patient-frame">
+    <div className="sz-patient-header"><BrandLogo size="compact"/></div>
+    <Fragment key={state.conversation ? 'conversation' : tab}>{content}</Fragment>
     {patientBarVisible(state) && <TabBar lang={lang} tabs={PATIENT_TAB_IDS} active={patientActiveTab(state)} onSelect={(next) => setState((s) => patientSelect(s, next))}/>}
   </div></div>;
 }

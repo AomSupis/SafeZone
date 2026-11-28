@@ -263,6 +263,6 @@ export function localiseData(d: Snapshot, lang: Lang): Snapshot {
     zones: d.zones.map((z) => localiseZone(z, lang)),
     places: d.places.map((p) => localiseZone(p, lang)),
     risks, risk: risks.at(-1) ?? null,
-    outings: d.outings.map((o) => ({ ...o, place_name: localise(o.place_name, lang), companion_name: localise(o.companion_name, lang) })),
+    outings: d.outings.map((o) => ({ ...o, title: localise(o.title, lang), place_name: localise(o.place_name, lang), companion_name: localise(o.companion_name, lang) })),
   };
 }

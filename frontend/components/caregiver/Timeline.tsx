@@ -8,13 +8,14 @@ import { apiFetch, apiFetchOptional, paths } from '../../lib/api';
 import { PATIENT_ID, PATIENT_TZ } from '../../lib/caregiver/config';
 import { localise } from '../../lib/caregiver/patient';
 import { OVERVIEW_CARD_WORDS, overviewCardCopy, overviewDay, topicsTitle, type Overview } from '../../lib/care-overview';
-import { companionCall, type Message } from '../../lib/companion';
+import { companionCall, type CareReport, type Message } from '../../lib/companion';
 import {
   TIMELINE_FILTERS, TIMELINE_WORDS, appendDays, chatExpand, chatRead, chatSummary, dayLabel, detourRows, filterDays, localDay, mergeDetours, openAlertKey, rowCopy, rowTone, timeLabel,
   type TimelineDay, type TimelineFilter, type TimelineItem, type TimelineResponse, type TimelineState, type TLang,
 } from '../../lib/timeline';
 import { routeSteps } from '../../lib/caregiver/data';
 import ConversationThread from '../companion/ConversationThread';
+import AIReportSummary from '../companion/AIReportSummary';
 
 const REFRESH_MS = 15000;
 const STATE_CHIP: Record<TimelineState, string> = { open: 'cg-chip-red', handled: 'cg-chip-grey', found: 'cg-chip-green' };
@@ -146,6 +147,22 @@ function ReadControl({ read, lang, onRead }: { read: boolean; lang: TLang; onRea
 
 /** The expanded chat: her shared transcript, or the summary-only note when she kept the conversation private. */
 function ChatDetail({ item, lang }: { item: TimelineItem; lang: TLang }) {
+  const reportId = item.payload.report_id;
+  const [report, setReport] = useState<CareReport | null>(null);
+  useEffect(() => {
+    let active = true;
+    setReport(null);
+    if (reportId) void companionCall<CareReport>(`/reports/${encodeURIComponent(reportId)}`)
+      .then(result => { if (active) setReport(result); }).catch(() => undefined);
+    return () => { active = false; };
+  }, [reportId]);
+  return <div className="cg-tl-detail">
+    {report && <AIReportSummary report={report} lang={lang}/>}
+    <ChatTranscript item={item} lang={lang}/>
+  </div>;
+}
+
+function ChatTranscript({ item, lang }: { item: TimelineItem; lang: TLang }) {
   const w = TIMELINE_WORDS[lang];
   const reportId = item.payload.report_id ?? '';
   const shared = chatExpand(item) === 'transcript';
