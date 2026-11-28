@@ -28,13 +28,15 @@ export default function CompanionChat({ person, onBack }: { person: DemoSession;
   const [error, setError] = useState('');
   const [sharing, setSharing] = useState(false);
   const [kept, setKept] = useState(false);
+  const [draft, setDraft] = useState('');
   const request = useRef<string | null>(null);
   const startId = useRef<string | null>(null);
   const inFlight = useRef(false);
   const bottom = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let active = true;
-    void companionCall<{ realtime_available: boolean }>('/status').then(info => { if (active) { setOnlineAvailable(info.realtime_available); setOnline(info.realtime_available); } }).catch(() => undefined);
+    // Live AI voice is opt-in: it stays off even when available, so Start is never held back by the consent box.
+    void companionCall<{ realtime_available: boolean }>('/status').then(info => { if (active) setOnlineAvailable(info.realtime_available); }).catch(() => undefined);
     const restore = async () => {
       try {
         const id = sessionStorage.getItem(COMPANION_SESSION);
@@ -70,6 +72,11 @@ export default function CompanionChat({ person, onBack }: { person: DemoSession;
       return result.messages.filter(message => message.role === 'assistant').at(-1)?.text || '';
     } catch (e) { setError(e instanceof Error ? e.message : 'request_failed'); throw e; }
     finally { inFlight.current = false; setBusy(false); }
+  }
+  /** Typed turn (text box or a quick phrase): the same scripted /messages call the voice panel uses. */
+  async function sendTyped(content: string) {
+    if (!content.trim()) return;
+    try { await send(content); setDraft(''); } catch { /* error shown above; the draft is kept */ }
   }
   async function finish() {
     if (!chat || inFlight.current || liveBusy) return;
@@ -112,6 +119,12 @@ export default function CompanionChat({ person, onBack }: { person: DemoSession;
         {chat.mode === 'realtime' ? <RealtimePanel sessionId={chat.id} lang={lang} messages={chat.messages} onMessages={messages => setChat(current => current?.id === chat.id ? { ...current, messages } : current)} onBusy={setLiveBusy} onController={controller => { live.current = controller; }}/>
           : <VoicePanel lang={lang} lastReply={chat.messages.filter(message => message.role === 'assistant').at(-1)?.text || ''} onReply={send} disabled={busy || !!pending} onController={controller => { voice.current = controller; }}/>}
         {chat.messages.some(message => message.role === 'assistant') && <div className="ai-spoken-reply" aria-live="polite"><span>{t.nurse}</span><p>{chat.messages.filter(message => message.role === 'assistant').at(-1)?.text}</p></div>}
+        {chat.mode !== 'realtime' && <form className="ai-input ai-type" onSubmit={e => { e.preventDefault(); void sendTyped(draft); }}>
+          <label htmlFor="ai-type-box" className="ai-fine">{t.typeTitle}</label>
+          <textarea id="ai-type-box" rows={2} maxLength={2000} value={draft} placeholder={t.placeholder} onChange={e => setDraft(e.target.value)} disabled={busy}/>
+          <button className="ai-primary" type="submit" disabled={busy || !!pending || !draft.trim()}>{busy ? t.sending : t.send}</button>
+          {!chat.messages.some(message => message.role === 'user') && <div className="ai-quick" aria-label={t.quickTitle}>{t.quick.map(phrase => <button type="button" key={phrase} disabled={busy || !!pending} onClick={() => void sendTyped(phrase)}>{phrase}</button>)}</div>}
+        </form>}
         {pending && !busy && <div className="ai-confirm"><p>{VOICE_WORDS[lang].heard}: {pending}</p><button className="ai-secondary" onClick={() => { void send(pending).catch(() => undefined); }}>{VOICE_WORDS[lang].retry}</button></div>}
       </>}
       <details className="ai-transcript"><summary>{VOICE_WORDS[lang].transcript}</summary><div className="ai-messages">{chat.messages.map(message => <div className={`ai-message ${message.role}`} key={message.id}><span>{message.role === 'assistant' ? t.nurse : person.name}</span><p>{message.text}</p></div>)}<div ref={bottom}/></div></details>

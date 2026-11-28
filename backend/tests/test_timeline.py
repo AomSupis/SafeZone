@@ -346,3 +346,18 @@ def test_demo_seed_chats_are_benign_shared_and_idempotent(demo):
     assert len(rows) == 3
     assert demo.get(f'/patients/{P}/alerts').json() == []
     assert demo.get(f'/patients/{P}/incidents').json() == []
+
+
+def test_companion_quick_phrases_are_benign(demo):
+    """Item 3: the typed quick phrases (frontend/lib/companion.ts, EN and TH) never open a help alert when tapped."""
+    import re
+    from pathlib import Path
+    src = (Path(__file__).resolve().parents[2] / 'frontend/lib/companion.ts').read_text()
+    phrases = [p for block in re.findall(r"quick: \[([^\]]+)\]", src) for p in re.findall(r"'([^']+)'", block)]
+    assert len(phrases) == 6
+    configure(demo)
+    for i, text in enumerate(phrases):
+        sid = demo.post(COMPANION + '/sessions', json={'name': 'Sai', 'language': 'en', 'client_id': f'quick{i}'}).json()['id']
+        assert demo.post(f'{COMPANION}/sessions/{sid}/messages', json={'text': text, 'client_id': 'm1'}).status_code == 200
+    assert demo.get(f'/patients/{P}/alerts').json() == []
+    assert demo.get(f'/patients/{P}/incidents').json() == []
