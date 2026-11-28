@@ -230,6 +230,39 @@ def test_outing_taps_and_missed_or_late_moments(demo):
     assert next(e for e in flat(timeline(demo)) if e['payload'].get('event') == 'need_help')['state'] == 'handled'
 
 
+def test_pausing_or_slowing_the_clock_does_not_turn_walk_ticks_into_signal_gaps(demo):
+    """Item 1: 20 s ticks of a 20x walk stay ticks after a pause or a drop to 1x; a deliberate 5-minute off is one row."""
+    configure(demo)
+    start = datetime(2026, 11, 27, 9, 0, tzinfo=UTC)
+    jump(demo, start + timedelta(minutes=6))
+    for i in range(16):
+        reading(demo, start + timedelta(seconds=20 * i))
+
+    def gaps():
+        return [e for e in flat(timeline(demo)) if e['kind'] == 'signal_gap']
+
+    assert demo.post('/demo/clock', json={'speed': 20}).status_code == 200
+    assert gaps() == []
+    assert demo.post('/demo/clock', json={'speed': 0}).json()['last_speed'] == 20
+    assert gaps() == []
+    assert demo.get(f'/patients/{P}/health/live').json()['stale'] is False  # a pause does not age the last fix
+    assert demo.post('/demo/clock', json={'speed': 1}).status_code == 200
+    assert gaps() == []
+
+    # "Phone loses signal": 5 demo minutes with no readings, then the walk carries on.
+    back = start + timedelta(seconds=300 + 300)
+    jump(demo, back + timedelta(minutes=6))
+    for i in range(5):
+        reading(demo, back + timedelta(seconds=20 * i))
+    for speed in (20, 0, 1):
+        assert demo.post('/demo/clock', json={'speed': speed}).status_code == 200
+        rows = gaps()
+        assert len(rows) == 1 and rows[0]['title'] == 'No signal for 5 min', (speed, rows)
+    # A derived gap is history only: no alert, no incident (LINE pushes fail this test if reached).
+    assert demo.get(f'/patients/{P}/alerts').json() == []
+    assert demo.get(f'/patients/{P}/incidents').json() == []
+
+
 def test_paging_with_before_and_the_future_guard(demo):
     configure(demo)
     now = datetime(2026, 11, 28, 2, tzinfo=UTC)
@@ -284,3 +317,47 @@ def test_a_stored_route_detour_alert_is_an_alerts_type_row(client):
         detours = [i for i in rows if i['payload'].get('alert_kind') == 'detour']
         assert len(detours) == 1 and detours[0]['kind'] == 'alert' and detours[0]['title'] == 'Off her usual route'
     assert client.get('/patients/p/timeline?filter=chats').json()['days'] == []
+
+
+def test_demo_seed_chats_are_benign_shared_and_idempotent(demo):
+    """Item 2: the demo console's seed (frontend/lib/demo/seed.ts) through the real API: three shared Chats rows, one
+    with its transcript, no alert or incident from the seeded words, and a second run adds nothing."""
+    import re
+    from pathlib import Path
+    src = (Path(__file__).resolve().parents[2] / 'frontend/lib/demo/seed.ts').read_text()
+    chats = re.findall(r"\{ key: '(seed-chat-[\w-]+)', text: '([^']+)', shareTranscript: (true|false) \}", src)
+    assert len(chats) == 3
+    configure(demo)
+
+    def run_seed():
+        if demo.get(COMPANION + '/reports').json()['reports']:
+            return
+        for key, text, share in chats:
+            sid = demo.post(COMPANION + '/sessions', json={'name': 'Sai', 'language': 'en', 'client_id': key}).json()['id']
+            assert demo.post(f'{COMPANION}/sessions/{sid}/messages', json={'text': text, 'client_id': key + '-m1'}).status_code == 200
+            rid = demo.post(f'{COMPANION}/sessions/{sid}/report').json()['id']
+            demo.post(f'{COMPANION}/reports/{rid}/share', json={'confirm': True, 'share_transcript': share == 'true'})
+
+    run_seed()
+    run_seed()
+    reports = demo.get(COMPANION + '/reports').json()['reports']
+    assert len(reports) == 3
+    rows = [e for e in flat(timeline(demo, filter='chats')) if e['kind'] == 'chat']
+    assert len(rows) == 3
+    assert demo.get(f'/patients/{P}/alerts').json() == []
+    assert demo.get(f'/patients/{P}/incidents').json() == []
+
+
+def test_companion_quick_phrases_are_benign(demo):
+    """Item 3: the typed quick phrases (frontend/lib/companion.ts, EN and TH) never open a help alert when tapped."""
+    import re
+    from pathlib import Path
+    src = (Path(__file__).resolve().parents[2] / 'frontend/lib/companion.ts').read_text()
+    phrases = [p for block in re.findall(r"quick: \[([^\]]+)\]", src) for p in re.findall(r"'([^']+)'", block)]
+    assert len(phrases) == 6
+    configure(demo)
+    for i, text in enumerate(phrases):
+        sid = demo.post(COMPANION + '/sessions', json={'name': 'Sai', 'language': 'en', 'client_id': f'quick{i}'}).json()['id']
+        assert demo.post(f'{COMPANION}/sessions/{sid}/messages', json={'text': text, 'client_id': 'm1'}).status_code == 200
+    assert demo.get(f'/patients/{P}/alerts').json() == []
+    assert demo.get(f'/patients/{P}/incidents').json() == []

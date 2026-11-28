@@ -1,0 +1,5 @@
+/* Item 3: typed fallback under the voice panel (text box, Send, quick phrases). Uses the existing .ai-input / .ai-quick. */
+.ai-type{display:grid;gap:10px}
+.ai-type label{margin:0}
+.ai-type .ai-primary{justify-self:stretch}
+.ai-type .ai-quick{margin-top:4px}

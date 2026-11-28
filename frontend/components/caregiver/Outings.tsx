@@ -45,15 +45,16 @@ export function OutingsScreen() {
   const live = data.outings.filter((o) => LIVE_PHASES.includes(o.phase));
   const upcoming = upcomingOutings(data.outings);
   const earlier = data.outings.filter((o) => !LIVE_PHASES.includes(o.phase) && o.phase !== 'upcoming').sort((a, b) => b.start.localeCompare(a.start));
-  return <div className="cg-page">
+  return <div className="cg-page cg-has-fab">
     <BackBar title={<h1 className="cg-h2 cg-inline">{t.outings}</h1>} label={t.backToSettings} />
     <p className="cg-p">{t.outingsIntro}</p>
     {live.length > 0 && <section className="cg-group"><h2>{t.today}</h2>{live.map((o) => <LiveCard key={o.id} o={o} />)}</section>}
     {upcoming.length > 0 && <section className="cg-group"><h2>{t.comingUp}</h2>{upcoming.map((o) => <Row key={o.id} o={o} />)}</section>}
     {earlier.length > 0 && <section className="cg-group"><h2>{t.earlier}</h2>{earlier.map((o) => <Row key={o.id} o={o} />)}</section>}
     {data.outings.length === 0 && <p className="cg-p cg-empty">{t.noOutings}</p>}
-    <div className="cg-bottom">
-      <button type="button" className="cg-btn cg-btn-primary cg-btn-xl" onClick={() => go({ name: 'outing', id: null })}><Plus size={20} />{t.planOuting}</button>
+    {/* Floating "Plan outing": sticks just above the tab bar while the list scrolls, so it never needs a scroll to reach. */}
+    <div className="cg-fab-wrap">
+      <button type="button" className="cg-btn cg-btn-primary cg-fab" onClick={() => go({ name: 'outing', id: null })}><Plus size={20} />{t.planOuting}</button>
     </div>
   </div>;
 }

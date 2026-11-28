@@ -14,7 +14,7 @@ import type { Incident, IncidentStep } from '../../lib/api';
 function Ladder({ incident }: { incident: Incident }) {
   const { t, lang, markFound } = useApp();
   const [state, setState] = useState<'idle' | 'saving' | 'failed'>('idle');
-  const label = (s: IncidentStep) => (s.kind === 'line' ? t.ladderLine : s.kind === 'call' ? t.ladderCall : s.kind === 'reply' ? t.ladderReply(s.by ?? '') : s.kind === 'health' ? (s.note || t.ladderHealth) : s.kind === 'care_help' ? (s.note || t.ladderCareHelp) : s.kind === 'zone_exit' ? (s.note || t.ladderZoneExit) : t.ladderFound(s.by ?? ''));
+  const label = (s: IncidentStep) => (s.kind === 'line' ? t.ladderLine : s.kind === 'call' ? t.ladderCall : s.kind === 'reply' ? t.ladderReply(s.by ?? '') : s.kind === 'health' ? (s.note || t.ladderHealth) : s.kind === 'care_help' ? (s.note || t.ladderCareHelp) : s.kind === 'fall' ? t.ladderFall : s.kind === 'zone_exit' ? (s.note || t.ladderZoneExit) : t.ladderFound(s.by ?? ''));
   async function found() {
     setState('saving');
     try { await markFound(incident.id, CAREGIVER_NAME[lang]); setState('idle'); } catch { setState('failed'); }
@@ -256,8 +256,8 @@ function CheckinAlert({ alert }: { alert: UiAlert }) {
 }
 
 
-/** The heart-rate alert, and the care-companion help alert, which has the same shape (a LINE wave, then the ladder). */
-function HealthAlert({ alert, careHelp = false }: { alert: UiAlert; careHelp?: boolean }) {
+/** The heart-rate alert, and the care-companion help and (simulated) fall alerts, which have the same shape (a LINE wave, then the ladder). */
+function HealthAlert({ alert, careHelp = false, fall = false }: { alert: UiAlert; careHelp?: boolean; fall?: boolean }) {
   const { t, lang, data, now, acknowledge } = useApp();
   const api = data.alerts.find((a) => a.id === alert.apiAlert?.id) ?? alert.apiAlert ?? null;
   const [state, setState] = useState<'idle' | 'saving' | 'failed'>('idle');
@@ -272,11 +272,11 @@ function HealthAlert({ alert, careHelp = false }: { alert: UiAlert; careHelp?: b
     try { await acknowledge(api.id); setState('idle'); } catch { setState('failed'); }
   }
   return <>
-    <Header tone="urgent" icon={careHelp ? <Bell size={32} /> : <Heart size={32} />} badge={t.urgent} title={careHelp ? t.careHelpTitle : t.healthTitle}
-      sub={(careHelp ? t.careHelpWhen : t.healthWhen)(clockTime(at, lang), t.ago(ageSeconds(at, now)))} />
+    <Header tone="urgent" icon={careHelp || fall ? <Bell size={32} /> : <Heart size={32} />} badge={t.urgent} title={fall ? t.fallTitle : careHelp ? t.careHelpTitle : t.healthTitle}
+      sub={(fall ? t.fallWhen : careHelp ? t.careHelpWhen : t.healthWhen)(clockTime(at, lang), t.ago(ageSeconds(at, now)))} />
     <div className="cg-body">
-      {api?.message && <p className="cg-p">{api.message}</p>}
-      <p className="cg-small cg-muted">{careHelp ? t.careHelpWhy : t.healthWhy}</p>
+      {api?.message && !fall && <p className="cg-p">{api.message}</p>}
+      <p className="cg-small cg-muted">{fall ? t.fallWhy : careHelp ? t.careHelpWhy : t.healthWhy}</p>
       <div className="cg-grid-2">
         <CallMumButton variant="compact" />
       </div>
@@ -301,13 +301,14 @@ export function AlertScreen({ alertKey }: { alertKey: string | null }) {
   const [pinned, setPinned] = useState(() => pick(alertKey));
   const live = pick(alertKey ?? pinned?.key);
   useEffect(() => { if (!pinned && live) setPinned(live); }, [pinned, live]);
-  const alert = live ?? ((pinned?.kind === 'zone' || pinned?.kind === 'health' || pinned?.kind === 'carehelp') && (!pinned.apiAlert || data.alerts.some((a) => a.id === pinned.apiAlert?.id)) ? pinned : null);
+  const alert = live ?? ((pinned?.kind === 'zone' || pinned?.kind === 'health' || pinned?.kind === 'carehelp' || pinned?.kind === 'fall') && (!pinned.apiAlert || data.alerts.some((a) => a.id === pinned.apiAlert?.id)) ? pinned : null);
   if (!loaded) return <div className="cg-page"><BackBar label={t.backToMap} /></div>;
   if (!alert) return <div className="cg-page"><BackBar label={t.backToMap} /><p className="cg-p cg-empty">{t.noAlerts}</p></div>;
   return <div className="cg-page cg-page-flush">
     {alert.kind === 'zone' && <ZoneAlert alert={alert} />}
     {alert.kind === 'health' && <HealthAlert alert={alert} />}
     {alert.kind === 'carehelp' && <HealthAlert alert={alert} careHelp />}
+    {alert.kind === 'fall' && <HealthAlert alert={alert} fall />}
     {alert.kind === 'route' && <RouteAlert alert={alert} />}
     {alert.kind === 'signal' && <SignalAlert alert={alert} />}
     {alert.kind === 'help' && <HelpAlert alert={alert} />}

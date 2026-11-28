@@ -23,7 +23,7 @@ if __package__:
     envfile.load()
     from .clock import MAX_SPEED, clock
     from .origins import allowed_origins
-    from . import companion_help
+    from . import companion_help, fall_alert
     from .geofencing import assess
     from . import line_notify, health_alert, health_live, health_providers, health_sample, voice_checkin_contract
     from .ladder import service as incidents, store as ladder_store
@@ -36,6 +36,7 @@ else:
     from clock import MAX_SPEED, clock
     from origins import allowed_origins
     import companion_help
+    import fall_alert
     from geofencing import assess
     import line_notify
     from ladder import service as incidents, store as ladder_store
@@ -89,6 +90,11 @@ if __package__:
 else:
     from health_portals import register_health_portals
 register_health_portals(app, DB_PATH)  # demo connect switches; writes 404 without SAFEZONE_DEMO=1
+if __package__:
+    from .care_services import register_care_services
+else:
+    from care_services import register_care_services
+register_care_services(app)  # future integrations: provider stubs, no network; request 404 without SAFEZONE_DEMO=1
 app.add_middleware(CORSMiddleware, allow_origins=cors_origins(), allow_credentials=False, allow_methods=['GET', 'POST', 'PUT', 'DELETE'], allow_headers=['*'])
 
 @contextmanager
@@ -233,7 +239,7 @@ def post_location(location: LocationIn):
                 # Another incident (heart rate or companion help) is open: the family still hears about the exit, once.
                 incidents.attach_zone_exit(db, location.patient_id, clock.now())
         health_alert.evaluate(db, location.patient_id, clock.now(),
-                              demo=clock.enabled, speed=clock.speed if clock.enabled else 1.0)
+                              demo=clock.enabled, speed=clock.gap_speed())
         companion_help.retry_pending(db, location.patient_id, clock.now())
         db.commit()
     dispatcher.kick()  # deliveries are sent by the background thread; this reading never waits on a notifier
@@ -891,6 +897,8 @@ def demo_reset(body: DemoReset = DemoReset()):
         db.execute('DELETE FROM health_alert_state WHERE patient_id=?', (pid,))
         companion_help.create_tables(db)
         db.execute('DELETE FROM care_help_state WHERE patient_id=?', (pid,))
+        fall_alert.create_tables(db)
+        db.execute('DELETE FROM fall_alert_state WHERE patient_id=?', (pid,))
         db.execute('DELETE FROM incidents WHERE patient_id=?', (pid,))
         db.execute('DELETE FROM alerts WHERE patient_id=?', (pid,))
         db.execute('DELETE FROM risk_assessments WHERE patient_id=?', (pid,))
@@ -904,6 +912,21 @@ def demo_reset(body: DemoReset = DemoReset()):
     if body.reset_clock:
         clock.reset()
     return clock.snapshot()
+
+
+@app.post('/patients/{patient_id}/health/fall', tags=['Health'])
+def simulate_fall(patient_id: str):
+    """Demo only: a simulated 'fall_detected' event on the alert ladder (fall_alert.py). Fall detection is a possible
+    tracker-hardware capability, not confirmed. 409 when her newest reading is missing or already carries an alert."""
+    require_demo()
+    require_patient_id(patient_id)
+    with LOCK, database() as db:
+        result = fall_alert.request(db, patient_id, clock.now())
+        db.commit()
+    if result == 'no_reading':
+        raise HTTPException(status_code=409, detail='No fresh location reading to attach the fall to. Post a reading first.')
+    dispatcher.kick()
+    return {'result': result}
 
 
 class IncidentActor(BaseModel):
@@ -934,7 +957,7 @@ def get_health_live(patient_id: str):
         resting = week['days'][-1]['resting_hr']
         payload = health_live.live_sample(
             patient_id, now, readings, resting,
-            stale_after_s=health_live.signal_stale_after_s(clock.enabled, clock.speed if clock.enabled else 1.0))
+            stale_after_s=health_live.signal_stale_after_s(clock.enabled, clock.gap_speed()))
         open_row = db.execute("SELECT * FROM incidents WHERE patient_id=? AND status='open'", (patient_id,)).fetchone()
         payload['alert'] = None
         if open_row:
@@ -1011,7 +1034,7 @@ def list_incidents(patient_id: str, status: Literal['open', 'found', 'all'] = 'a
     require_patient_id(patient_id)
     with LOCK, database() as db:
         health_alert.evaluate(db, patient_id, clock.now(),
-                              demo=clock.enabled, speed=clock.speed if clock.enabled else 1.0)
+                              demo=clock.enabled, speed=clock.gap_speed())
         companion_help.retry_pending(db, patient_id, clock.now())
         incidents.escalate_due(db, patient_id, clock.now(), CALL_AFTER)
         db.commit()
@@ -1025,7 +1048,7 @@ def escalate_incidents(patient_id: str):
     require_patient_id(patient_id)
     with LOCK, database() as db:
         health_alert.evaluate(db, patient_id, clock.now(),
-                              demo=clock.enabled, speed=clock.speed if clock.enabled else 1.0)
+                              demo=clock.enabled, speed=clock.gap_speed())
         companion_help.retry_pending(db, patient_id, clock.now())
         ids = incidents.escalate_due(db, patient_id, clock.now(), CALL_AFTER)
         db.commit()

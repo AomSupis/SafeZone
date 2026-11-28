@@ -10,7 +10,7 @@ import type { OutingAlertSpec } from './outings';
  * kind has to be placed on one side or the other.
  */
 const ACT_NOW: Record<AlertKind, boolean> = {
-  zone: true, health: true, carehelp: true,
+  zone: true, health: true, carehelp: true, fall: true,
   // Outing companion: needs help or can't see her, has not arrived, stayed past the end, missed a check-in.
   help: true, late: true, overdue: true, checkin: true,
   route: false, signal: false,
@@ -41,12 +41,12 @@ export function attachedHelpAlert(
   return { kind: 'carehelp', key, since: help.at };
 }
 
-/** The oldest unacknowledged API alert (zone exit, heart rate or care help), or nothing once it is acknowledged or Found. */
+/** The oldest unacknowledged API alert (zone exit, heart rate, care help or a simulated fall), or nothing once it is acknowledged or Found. */
 export function pendingApiAlert(alerts: readonly ApiAlert[]): UiAlert | null {
   const pending = alerts.find((a) => !a.acknowledged_at);
   if (!pending) return null;
   const health = pending.kind === 'heart_rate' || pending.message.startsWith('Sample heart-rate alert');
-  const kind: AlertKind = pending.kind === 'care_help' ? 'carehelp' : health ? 'health' : 'zone';
+  const kind: AlertKind = pending.kind === 'care_help' ? 'carehelp' : pending.kind === 'fall_detected' ? 'fall' : health ? 'health' : 'zone';
   return { kind, key: `${kind}-${pending.id}`, since: pending.timestamp, apiAlert: pending };
 }
 

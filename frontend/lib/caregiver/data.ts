@@ -5,7 +5,7 @@ import { assessRoutePoint, distance, type Coordinate, type RouteReading } from '
 import { USUAL_ROUTE as PATIENT_ROUTE } from './patient';
 import type { Lang } from './i18n';
 import { localise } from './patient';
-import { clockNow, clockSpeed, isDemoClock, syncClock, type ClockInfo } from './clock';
+import { clockNow, clockSpeed, gapSpeed, isDemoClock, syncClock, type ClockInfo } from './clock';
 import { apiFetch, apiFetchOptional, errorMessage, isAbort, paths, type AskResponse, type ContactsResponse, type Incident, type OutingsResponse, type PlacesResponse, type ZonesResponse } from '../api';
 import { outingAlertSpecs, type Outing, type OutingAlertKind, type OutingInput } from './outings';
 import { attachedHelpAlert, outingAlerts, pendingApiAlert } from './bell';
@@ -29,7 +29,7 @@ export type Risk = {
   reasons: string[]; crossing: 'exit' | 'entry' | null; zones: ZoneDetail[]; configuration_revision: string; out_of_order: boolean;
   paused?: boolean; outing_ids?: string[];
 };
-export type ApiAlert = { id: number; patient_id: string; location_id: number; timestamp: string; message: string; acknowledged_at: string | null; kind?: 'zone' | 'heart_rate' | 'care_help' };
+export type ApiAlert = { id: number; patient_id: string; location_id: number; timestamp: string; message: string; acknowledged_at: string | null; kind?: 'zone' | 'heart_rate' | 'care_help' | 'fall_detected' };
 
 export type Snapshot = {
   history: Location[];
@@ -162,8 +162,8 @@ export function useSafeZone() {
 }
 
 export const ageSeconds = (iso: string, now: number) => Math.max(0, Math.round((now - new Date(iso).getTime()) / 1000));
-/** Seconds without a reading before the signal counts as lost, in the same time as reading timestamps (more demo seconds when time is sped up). */
-export const staleLimitS = () => (isDemoClock() ? DEMO_STALE_AFTER_S : STALE_AFTER_S) * Math.max(1, clockSpeed());
+/** Seconds without a reading before the signal counts as lost, in the same time as reading timestamps (more demo seconds when time is sped up; the last running speed while paused). */
+export const staleLimitS = () => (isDemoClock() ? DEMO_STALE_AFTER_S : STALE_AFTER_S) * Math.max(1, gapSpeed());
 export const isStale = (latest: Location | null, now: number) => !!latest && ageSeconds(latest.timestamp, now) > staleLimitS();
 
 /** Signed metres to a zone's edge: negative inside, positive outside. */
@@ -212,7 +212,7 @@ export function routeSteps(history: Location[]): RouteStep[] {
   });
 }
 
-export type AlertKind = 'zone' | 'health' | 'carehelp' | 'route' | 'signal' | OutingAlertKind;
+export type AlertKind = 'zone' | 'health' | 'carehelp' | 'fall' | 'route' | 'signal' | OutingAlertKind;
 export type UiAlert = { kind: AlertKind; key: string; since: string; apiAlert?: ApiAlert; distanceM?: number; outing?: Outing };
 
 /**

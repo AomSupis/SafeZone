@@ -140,6 +140,9 @@ export const paths = {
   healthLive: (id: string) => `${p(id)}/health/live`,
   /** Demo connect switches for Garmin / Whoop / Apple Watch (backend/health_portals.py). Writes 404 without SAFEZONE_DEMO=1. */
   healthPortals: (id: string) => `${p(id)}/health/portals`,
+  /** Care services (backend/care_services.py): future integrations, stubs only. Request 404s without SAFEZONE_DEMO=1. */
+  careServices: (id: string) => `${p(id)}/care-services`,
+  careServiceRequest: (id: string, service: string) => `${p(id)}/care-services/${encodeURIComponent(service)}/request`,
   healthPortal: (id: string, provider: HealthPortalId, action: 'connect' | 'disconnect') => `${p(id)}/health/portals/${encodeURIComponent(provider)}/${action}`,
   /** Voice check-in seam: the backend answers 501 until Lucas's voice bot lands. */
   voiceCheckin: (id: string) => `${p(id)}/checkins/voice`,
@@ -182,7 +185,7 @@ export type CheckinRecorded = { status: 'recorded'; action: string };
 export type ClockSnapshot = { enabled: boolean; now: string; speed: number };
 
 // ---- Alert ladder (backend/incidents.py). Every step is a mock: nothing is sent or dialled. ----
-export type IncidentStepKind = 'line' | 'reply' | 'call' | 'found' | 'health' | 'care_help' | 'zone_exit';
+export type IncidentStepKind = 'line' | 'reply' | 'call' | 'found' | 'health' | 'care_help' | 'fall' | 'zone_exit';
 export type Channel = 'line' | 'call';
 export type DeliveryStatus = 'pending' | 'mock_recorded' | 'sent' | 'failed' | 'skipped';
 /** One message to one relative for one ladder step. Mock notifiers record 'mock_recorded'. */

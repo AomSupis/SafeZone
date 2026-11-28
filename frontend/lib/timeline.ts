@@ -15,8 +15,8 @@ export type TimelinePayload = {
   // Places
   zone?: string | null; location_id?: number; latitude?: number; longitude?: number; minutes?: number; resumed_at?: string;
   // Alerts and the ladder
-  alert_id?: number | null; alert_kind?: 'heart_rate' | 'care_help' | 'detour'; distance_m?: number; ended_at?: string | null; incident_id?: number | null;
-  step?: 'call' | 'reply' | 'found' | 'health' | 'care_help'; by?: string | null; mock?: boolean;
+  alert_id?: number | null; alert_kind?: 'heart_rate' | 'care_help' | 'fall_detected' | 'detour'; distance_m?: number; ended_at?: string | null; incident_id?: number | null;
+  step?: 'call' | 'reply' | 'found' | 'health' | 'care_help' | 'fall'; by?: string | null; mock?: boolean;
   // Outings
   outing_id?: string; outing_title?: string; place_name?: string; companion_name?: string; event?: OutingEvent; by_gps?: boolean; due_at?: string;
   // Shared conversations: a summary only, never the transcript
@@ -159,6 +159,8 @@ export function rowCopy(item: TimelineItem, lang: TLang, name: Name = (s) => s):
       const away = m ? (th ? `ห่างจากเส้นทางปกติสูงสุดประมาณ ${m} ม.` : `Up to about ${m} m from her usual route.`) : '';
       const back = p.ended_at ? (th ? ' กลับเข้าเส้นทางแล้ว' : ' Back on her usual route.') : (th ? ' ยังอยู่นอกเส้นทาง' : ' Still off her usual route.');
       return { title: th ? 'ออกนอกเส้นทางปกติ' : 'Off her usual route', detail: (away + back).trim() };
+    } else if (p.alert_kind === 'fall_detected') {
+      return { title: th ? 'อาจมีการหกล้ม (จำลอง)' : 'Possible fall (simulated)', detail: th ? 'ความสามารถที่อุปกรณ์ติดตามอาจมี ยังไม่ได้ยืนยัน' : 'A possible tracker capability, not confirmed' };
     } else return p.alert_kind === 'care_help'
       ? { title: th ? 'ขอความช่วยเหลือผ่านเพื่อนผู้ช่วยดูแล' : 'Asked for help in the care companion', detail: th ? 'คำพูดของแม่เป็นส่วนตัว เว้นแต่แม่เลือกแบ่งปัน' : 'Her words stay private unless she shares them' }
       : { title: th ? 'แจ้งเตือนอัตราการเต้นของหัวใจ (ข้อมูลตัวอย่าง)' : 'Heart-rate alert (sample)', detail: th ? 'ไม่ได้มาจากอุปกรณ์จริง' : 'Not from a real device' };
@@ -169,6 +171,7 @@ export function rowCopy(item: TimelineItem, lang: TLang, name: Name = (s) => s):
         case 'reply': return { title: by === 'dashboard' ? (th ? 'รับทราบในแอปแล้ว' : 'Acknowledged in the app') : th ? `${by} ตอบกลับแล้ว` : `${by} replied`, detail: '' };
         case 'found': return { title: th ? `พบตัวแล้ว · ปิดโดย ${by}` : `Found · closed by ${by}`, detail: '' };
         case 'health': return { title: th ? 'เพิ่มการแจ้งเตือนอัตราการเต้นของหัวใจ (ข้อมูลตัวอย่าง)' : 'Heart-rate alert added (sample)', detail: mock };
+        case 'fall': return { title: th ? 'เพิ่มการแจ้งเตือนอาจหกล้ม (จำลอง)' : 'Possible fall added (simulated)', detail: mock };
         default: return { title: th ? 'ขอความช่วยเหลือผ่านเพื่อนผู้ช่วยดูแล' : 'Asked for help in the care companion', detail: mock };
       }
     }
@@ -210,7 +213,7 @@ export function openAlertKey(item: TimelineItem, bellKeys: readonly string[]): s
   const p = item.payload;
   let key: string | null = null;
   if (item.kind === 'zone_exit' && p.alert_id != null) key = `zone-${p.alert_id}`;
-  else if (item.kind === 'alert' && p.alert_id != null) key = `${p.alert_kind === 'care_help' ? 'carehelp' : 'health'}-${p.alert_id}`;
+  else if (item.kind === 'alert' && p.alert_id != null) key = `${p.alert_kind === 'care_help' ? 'carehelp' : p.alert_kind === 'fall_detected' ? 'fall' : 'health'}-${p.alert_id}`;
   if (key) return bellKeys.includes(key) ? key : null;
   if (item.kind === 'checkin' && p.outing_id && p.event) {
     const prefix = OUTING_ALERT_PREFIX[p.event];

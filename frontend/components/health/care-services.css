@@ -1,0 +1,5 @@
+/* Health > Care services (item 7). Reuses the Health card look; new rules only. */
+.hz-care{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.hz-care-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
+.hz-care-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.hz-care-btn{align-self:flex-start}

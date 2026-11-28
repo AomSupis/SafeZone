@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import maplibregl from 'maplibre-gl';
 import { PATIENT_ID, PATIENT_TZ } from '../../lib/caregiver/config';
-import { apiFetch, errorMessage } from '../../lib/api';
+import { apiFetch, apiFetchForm, errorMessage } from '../../lib/api';
 import { clockNow, clockSpeed, isDemoClock, syncClock, type ClockInfo } from '../../lib/caregiver/clock';
 import type { Outing, OutingInput } from '../../lib/caregiver/outings';
 import type { Zone, Risk, Location } from '../../lib/caregiver/data';
@@ -12,6 +12,7 @@ import { awayHeading, demoSecondsToHhmmss, idle, metres, offset, startRoute, sta
 import { fetchRoute } from '../../lib/demo/routing';
 import { nextStamp } from '../../lib/demo/stamp';
 import { SCENARIOS, dueSteps, type CompanionAction, type Scenario, type Step } from '../../lib/demo/scenarios';
+import { seedStories, type SeedApi } from '../../lib/demo/seed';
 import { HOME_AT, PEOPLE, PLACES, person, place as placeById, type PersonId } from '../../lib/caregiver/patient';
 import { zonedIso, zonedParts } from '../../lib/caregiver/outings';
 
@@ -56,6 +57,17 @@ function zoneFeatures(zones: Zone[], outings: Outing[]): GeoJSON.FeatureCollecti
 function call<T>(path: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE' = 'GET', body?: unknown): Promise<T> {
   return apiFetch<T>(path, { method, body });
 }
+
+/** Seed calls go through the shared client (JSON, and multipart for Story posts). */
+const SEED_API: SeedApi = {
+  getJson: (path) => apiFetch(path),
+  postJson: (path, body) => apiFetch(path, { method: 'POST', body }),
+  postForm: (path, fields) => {
+    const form = new FormData();
+    for (const [key, value] of Object.entries(fields)) form.append(key, value);
+    return apiFetchForm(path, form);
+  },
+};
 
 export default function DemoConsole() {
   const host = useRef<HTMLDivElement>(null);
@@ -211,6 +223,26 @@ export default function DemoConsole() {
     await call(`/patients/${PATIENT_ID}/outings`, 'POST', make('Doctor appointment', hospital, next(2), '10:00', '12:30', 'once', 'nam', 45));
   }, []);
 
+  /** Shared chats and Story posts, only when none exist yet (Reset does not clear them, so this never duplicates). */
+  const seedChatsAndStory = useCallback(async () => {
+    try {
+      const made = await seedStories(SEED_API, PATIENT_ID);
+      if (made.chats || made.posts) addLog(`Seeded ${made.chats} shared chats and ${made.posts} Story posts`, 'info');
+    } catch (e) { addLog(`Could not seed chats and Story: ${errorMessage(e)}`, 'warn'); }
+  }, [addLog]);
+
+  /** A simulated 'fall_detected' event (possible tracker capability, not confirmed) on the existing alert ladder. */
+  const simulateFall = useCallback(async () => {
+    setError('');
+    try {
+      if (!signalOff.current) await post(walker.current.position);  // a fresh reading for the alert to sit on
+      const r = await call<{ result: string }>(`/patients/${PATIENT_ID}/health/fall`, 'POST');
+      const text: Record<string, string> = { opened: 'Simulated fall: alert opened (LINE mock, then the call)', attached: 'Simulated fall added to the open alert',
+        exists: 'Simulated fall: already part of the open alert', debounced: 'Simulated fall ignored: one was raised in the last 10 minutes' };
+      addLog(text[r.result] ?? `Simulated fall: ${r.result}`, r.result === 'opened' || r.result === 'attached' ? 'bad' : 'info');
+    } catch (e) { fail(e); }
+  }, [post, addLog, fail]);
+
   const resetDemo = useCallback(async () => {
     // B2: the API clock goes back to wall time on reset, so forget the last (sped-up) stamp too.
     lastStamp.current = 0;
@@ -225,9 +257,10 @@ export default function DemoConsole() {
       setLog([]);
       await place(HOME);
       await seedDiary();
+      await seedChatsAndStory();
       addLog("Demo reset. Mum is at home. Saturday temple and a doctor's appointment are in the diary.", 'good');
     } catch (e) { fail(e); } finally { setBusy(''); }
-  }, [ensureHomeZone, place, seedDiary, addLog, fail]);
+  }, [ensureHomeZone, place, seedDiary, seedChatsAndStory, addLog, fail]);
 
   const runScenario = useCallback(async (def: Scenario) => {
     setBusy('scenario'); setError('');
@@ -333,6 +366,7 @@ export default function DemoConsole() {
         if (!prev.current.setup && info.enabled) {
           prev.current.setup = true;
           if (zones.zones.length === 0) { await ensureHomeZone(); await seedDiary(); }
+          await seedChatsAndStory();
           if (latest) { walker.current = idle([latest.longitude, latest.latitude]); setPosition([latest.longitude, latest.latitude]); } else await place(HOME);
         }
         // Event log from changes
@@ -356,7 +390,7 @@ export default function DemoConsole() {
     }
     void poll();
     return () => { active = false; clearTimeout(timer); };
-  }, [addLog, ensureHomeZone, seedDiary, place]);
+  }, [addLog, ensureHomeZone, seedDiary, seedChatsAndStory, place]);
 
   // ---- Movement and scenario loop -------------------------------------------------------------
   useEffect(() => {
@@ -493,6 +527,7 @@ export default function DemoConsole() {
                 <button disabled={disabled || !moving} onClick={() => { walker.current = idle(walker.current.position); setMoving(false); addLog('Mum stops', 'warn'); }}>Stop</button>
                 <button disabled={disabled} onClick={() => { const d = destRef.current; walker.current = startWander(walker.current.position, d ? awayHeading(walker.current.position, d.at) : 90); setMoving(true); addLog('Mum turns away from the destination', 'warn'); }}>Wander off</button>
                 <button disabled={disabled} className={!signal ? 'on' : ''} onClick={() => { signalOff.current = !signalOff.current; setSignal(!signalOff.current); addLog(signalOff.current ? 'Signal lost' : 'Signal back', signalOff.current ? 'warn' : 'good'); }}>{signal ? 'Lose signal' : 'Restore signal'}</button>
+                <button disabled={disabled} title="Fall detection is a possible tracker capability, not confirmed" onClick={() => void simulateFall()}>Simulate fall</button>
               </div>
               <p className="dm-hint">Or drag the M marker, and click the map to pin any destination.</p>
             </section>
