@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { API, PATIENT_ID } from '../../lib/caregiver/config';
+import { PATIENT_ID } from '../../lib/caregiver/config';
+import { apiFetch, apiFetchForm, apiUrl, ApiError, paths } from '../../lib/api';
 import { readDemoSession, type DemoSession } from '../../lib/demo-session';
 import { useEntryLanguage } from '../../lib/entry-i18n';
 import LanguageSwitch from '../entry/LanguageSwitch';
@@ -45,13 +46,14 @@ const TEXT = {
 };
 type Words = typeof TEXT.en;
 type ErrorKey = 'uploadError' | 'commentError' | 'sizeError' | 'typeError' | 'countError' | 'emptyError' | 'emptyFile';
-const base = `${API}/patients/${PATIENT_ID}/checkins`;
-const mediaUrl = (id: string) => `${base}/media/${encodeURIComponent(id)}`;
+type Page = { posts: Post[]; has_more: boolean };
+const mediaUrl = (id: string) => apiUrl(paths.checkinMedia(PATIENT_ID, id));
 const merge = (older: Post[], fresh: Post[]) => [...new Map([...older, ...fresh].map(p => [p.id, p])).values()].sort((a, b) => b.id - a.id);
 
-async function responseError(response: Response, fallback: ErrorKey): Promise<ErrorKey> {
+/** Maps the backend's detail code (ApiError.detail) to a UI message key. Network failures use the fallback. */
+function uploadError(e: unknown, fallback: ErrorKey): ErrorKey {
   const errors: Record<string, ErrorKey> = { file_too_large: 'sizeError', unsupported_media: 'typeError', too_many_files: 'countError', empty_post: 'emptyError', empty_file: 'emptyFile' };
-  try { const body = await response.json(); return errors[body.detail] || fallback; } catch { return fallback; }
+  return (e instanceof ApiError && e.kind !== 'network' && errors[e.detail]) || fallback;
 }
 
 function CommentForm({ postId, author, words: t, onAdded }: { postId: number; author: DemoSession; words: Words; onAdded: (comment: Comment) => void }) {
@@ -66,9 +68,8 @@ function CommentForm({ postId, author, words: t, onAdded }: { postId: number; au
     inFlight.current = true; setBusy(true); setError(false);
     requestId.current ||= crypto.randomUUID();
     try {
-      const response = await fetch(`${base}/${postId}/comments`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: text.trim(), author_name: author.name, author_role: author.role, client_id: requestId.current }) });
-      if (!response.ok) throw new Error();
-      onAdded(await response.json()); setText(''); requestId.current = null;
+      onAdded(await apiFetch<Comment>(paths.checkinComments(PATIENT_ID, postId), { method: 'POST', body: { text: text.trim(), author_name: author.name, author_role: author.role, client_id: requestId.current } }));
+      setText(''); requestId.current = null;
     } catch { setError(true); } finally { inFlight.current = false; setBusy(false); }
   }
   return <form className="ci-comment-form" onSubmit={submit}>
@@ -108,9 +109,7 @@ export default function CheckInFeed({ author: provided, onBack }: { author?: Dem
     if (pollBusy.current) return;
     pollBusy.current = true;
     try {
-      const response = await fetch(base, { cache: 'no-store', signal: AbortSignal.timeout(15000) });
-      if (!response.ok) throw new Error();
-      const data = await response.json() as { posts: Post[]; has_more: boolean };
+      const data = await apiFetch<Page>(paths.checkins(PATIENT_ID), { timeoutMs: 15000 });
       if (!mounted.current) return;
       setPosts(old => merge(old, data.posts)); setLoadError(false);
       if (!olderLoaded.current) setHasMore(data.has_more);
@@ -141,12 +140,10 @@ export default function CheckInFeed({ author: provided, onBack }: { author?: Dem
     body.set('author_name', author.name); body.set('author_role', author.role); body.set('text', text.trim()); body.set('client_id', requestId.current);
     files.forEach(file => body.append('files', file));
     try {
-      const response = await fetch(base, { method: 'POST', body, signal: abort.signal });
-      if (!response.ok) { setError(await responseError(response, 'uploadError')); return; }
-      const post = await response.json() as Post;
+      const post = await apiFetchForm<Post>(paths.checkins(PATIENT_ID), body, { signal: abort.signal });
       if (!mounted.current) return;
       setPosts(old => merge(old, [post])); setText(''); setFiles([]); requestId.current = null; setStatus('saved');
-    } catch { if (mounted.current) setError('uploadError'); }
+    } catch (e) { if (mounted.current) setError(uploadError(e, 'uploadError')); }
     finally { controller.current = null; if (mounted.current) setBusy(false); }
   }
 
@@ -154,9 +151,7 @@ export default function CheckInFeed({ author: provided, onBack }: { author?: Dem
     if (olderBusy || !posts.length) return;
     setOlderBusy(true);
     try {
-      const response = await fetch(`${base}?before_id=${posts[posts.length - 1].id}`, { cache: 'no-store', signal: AbortSignal.timeout(15000) });
-      if (!response.ok) throw new Error();
-      const data = await response.json() as { posts: Post[]; has_more: boolean };
+      const data = await apiFetch<Page>(paths.checkins(PATIENT_ID, posts[posts.length - 1].id), { timeoutMs: 15000 });
       olderLoaded.current = true; setPosts(old => merge(old, data.posts)); setHasMore(data.has_more); setLoadError(false);
     } catch { setLoadError(true); } finally { setOlderBusy(false); }
   }

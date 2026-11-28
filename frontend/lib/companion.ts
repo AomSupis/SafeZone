@@ -1,5 +1,5 @@
-import { API, PATIENT_ID } from './caregiver/config';
-export const COMPANION_API = `${API}/patients/${PATIENT_ID}/companion`;
+import { PATIENT_ID } from './caregiver/config';
+import { apiFetch, ApiError, paths, type RequestOptions } from './api';
 export const COMPANION_SESSION = 'safezone.companion.session';
 export type Topic = 'sleep' | 'food' | 'mood' | 'plans' | 'support';
 export type Message = { id: number; role: 'assistant' | 'user'; text: string; created_at: string; engine: string };
@@ -12,11 +12,13 @@ export type CareReport = {
   created_at: string; shared_at: string | null; reviewed_at: string | null; started_at: string; transcript_shared_at: string | null;
 };
 export type Preferences = { enabled: boolean; timezone: string; morning_hour: number; afternoon_hour: number };
-export async function companionCall<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
-  const response = await fetch(COMPANION_API + path, { method, cache: 'no-store', headers: body ? { 'Content-Type': 'application/json' } : undefined,
-    body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(45000) });
-  if (!response.ok) { const error = await response.json().catch(() => ({})); throw new Error(typeof error.detail === 'string' ? error.detail : 'request_failed'); }
-  return response.json();
+/** Callers compare `error.message` with the backend's detail code ('session_limit', 'model_unavailable', ...). */
+export async function companionCall<T>(path: string, method: RequestOptions['method'] = 'GET', body?: unknown): Promise<T> {
+  try {
+    return await apiFetch<T>(paths.companion(PATIENT_ID, path), { method, body: body || undefined, timeoutMs: 45000 });
+  } catch (e) {
+    throw e instanceof ApiError ? new Error(e.detail || 'request_failed') : e;
+  }
 }
 
 export const CARE_WORDS = {

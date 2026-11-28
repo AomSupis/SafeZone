@@ -45,18 +45,39 @@ export type RequestOptions = {
   method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
   body?: unknown;
   signal?: AbortSignal;
+  /** Give up after this many ms. The fetch then rejects with a 'TimeoutError', which surfaces as a network ApiError. */
+  timeoutMs?: number;
 };
+
+/** URL for things the browser loads itself (<img>, <video>, <a href>), e.g. apiUrl(paths.checkinMedia(id, mediaId)). */
+export const apiUrl = (path: string) => `${API_BASE_URL}${path}`;
+
+function withTimeout(signal?: AbortSignal, timeoutMs?: number): AbortSignal | undefined {
+  if (timeoutMs === undefined) return signal;
+  const timeout = AbortSignal.timeout(timeoutMs);
+  return signal ? AbortSignal.any([signal, timeout]) : timeout;
+}
 
 /** Low-level call. Resolves with the JSON body, or throws ApiError (AbortError passes through untouched). */
 export async function apiFetch<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { method = 'GET', body, signal } = options;
+  const { method = 'GET', body, signal, timeoutMs } = options;
+  return send<T>(path, {
+    method, signal: withTimeout(signal, timeoutMs),
+    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+}
+
+/** Multipart POST for file uploads. No Content-Type header: the browser sets it with the boundary. Errors as apiFetch. */
+export async function apiFetchForm<T>(path: string, form: FormData, options: Pick<RequestOptions, 'signal' | 'timeoutMs'> = {}): Promise<T> {
+  return send<T>(path, { method: 'POST', body: form, signal: withTimeout(options.signal, options.timeoutMs) });
+}
+
+/** Shared by apiFetch and apiFetchForm: runs the request and maps every failure to ApiError. */
+async function send<T>(path: string, init: RequestInit): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(`${API_BASE_URL}${path}`, {
-      method, signal, cache: 'no-store',
-      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
+    response = await fetch(apiUrl(path), { ...init, cache: 'no-store' });
   } catch (e) {
     if (e instanceof DOMException && e.name === 'AbortError') throw e;
     throw new ApiError('network', 0, path, e instanceof Error ? e.message : String(e));
@@ -119,6 +140,12 @@ export const paths = {
   healthLive: (id: string) => `${p(id)}/health/live`,
   /** Voice check-in seam: the backend answers 501 until Lucas's voice bot lands. */
   voiceCheckin: (id: string) => `${p(id)}/checkins/voice`,
+  /** Shared check-in feed: posts with photos or video, and comments. Pass beforeId to page back. */
+  checkins: (id: string, beforeId?: number) => `${p(id)}/checkins${beforeId === undefined ? '' : `?before_id=${beforeId}`}`,
+  checkinComments: (id: string, postId: number) => `${p(id)}/checkins/${postId}/comments`,
+  checkinMedia: (id: string, mediaId: string) => `${p(id)}/checkins/media/${encodeURIComponent(mediaId)}`,
+  /** Care companion routes. `sub` is the rest of the path, e.g. '/sessions' or '/reports/overview?tz=...'. */
+  companion: (id: string, sub = '') => `${p(id)}/companion${sub}`,
   demoClock: () => '/demo/clock',
   demoReset: () => '/demo/reset',
 } as const;
