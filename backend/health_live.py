@@ -35,6 +35,9 @@ MIN_BPM, MAX_BPM = 45, 180
 # Defaults; overridden by env (read at call time so tests can set them).
 DEFAULT_MARGIN_BPM, DEFAULT_FLOOR_BPM, DEFAULT_CEILING_BPM = 40, 100, 150
 DEFAULT_DEBOUNCE_S, DEFAULT_COOLDOWN_S = 30, 600
+# Used when a provider has no resting rate (missing, null, zero or junk), e.g. a sparse Garmin export day.
+DEFAULT_RESTING_BPM: Final = 70
+RESTING_MIN_BPM, RESTING_MAX_BPM = 25, 200  # anything outside is treated as missing (athletes can rest near 40)
 # Must match frontend/lib/caregiver/config.ts (STALE_AFTER_S / DEMO_STALE_AFTER_S).
 SIGNAL_STALE_S, DEMO_SIGNAL_STALE_S = 30, 8
 
@@ -70,12 +73,21 @@ def cooldown_s() -> int:
     return _env_int('SAFEZONE_HR_COOLDOWN_S', DEFAULT_COOLDOWN_S, 0, 86_400)
 
 
-def threshold_bpm(resting_bpm: int) -> int:
-    """Warning threshold: resting + margin, then clamped to the floor and ceiling."""
+def resting_or_default(resting_bpm: object) -> int:
+    """A usable resting rate: the provider's value when it is a plausible number, otherwise the default."""
+    try:
+        value = int(resting_bpm)  # type: ignore[call-overload]
+    except (TypeError, ValueError):
+        return DEFAULT_RESTING_BPM
+    return value if RESTING_MIN_BPM <= value <= RESTING_MAX_BPM else DEFAULT_RESTING_BPM
+
+
+def threshold_bpm(resting_bpm: int | None) -> int:
+    """Warning threshold: resting + margin, then clamped to the floor and ceiling. Missing resting -> default."""
     low, high = floor_bpm(), ceiling_bpm()
     if high < low:
         low, high = high, low
-    return max(low, min(high, int(resting_bpm) + margin_bpm()))
+    return max(low, min(high, resting_or_default(resting_bpm) + margin_bpm()))
 
 
 def signal_stale_after_s(demo: bool, speed: float = 1.0) -> float:
@@ -150,8 +162,9 @@ def iso(moment: datetime) -> str:
     return moment.astimezone(timezone.utc).isoformat(timespec='seconds')
 
 
-def live_sample(patient_id: str, now: datetime, readings: Sequence[Reading], resting_bpm: int,
+def live_sample(patient_id: str, now: datetime, readings: Sequence[Reading], resting_bpm: int | None,
                 stale_after_s: float | None = None) -> dict[str, Any]:
+    resting_bpm = resting_or_default(resting_bpm)
     eligible = [reading for reading in readings if reading.timestamp <= now]
     last = eligible[0] if eligible else None
     window = STALE_AFTER_S if stale_after_s is None else stale_after_s

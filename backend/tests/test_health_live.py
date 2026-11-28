@@ -134,3 +134,16 @@ def test_stale_signal_freezes_the_heart_rate(monkeypatch):
 def test_clamp():
     assert heart_rate(10, 'resting', None, NOW, 'p') == 45
     assert heart_rate(170, 'wandering', None, NOW, 'p') == 180
+
+
+def test_missing_resting_rate_uses_the_default(monkeypatch):
+    """R2-N3: threshold_bpm(None) used to raise. Missing/zero/junk resting rates fall back to the default."""
+    for name in ('SAFEZONE_HR_MARGIN_BPM', 'SAFEZONE_HR_THRESHOLD_FLOOR_BPM', 'SAFEZONE_HR_THRESHOLD_CEILING_BPM'):
+        monkeypatch.delenv(name, raising=False)
+    expected = health_live.threshold_bpm(health_live.DEFAULT_RESTING_BPM)
+    for missing in (None, 0, 'abc', -5, 400):
+        assert health_live.threshold_bpm(missing) == expected
+    now = datetime(2026, 11, 22, 12, 0, tzinfo=timezone.utc)
+    live = health_live.live_sample('p', now, [reading()], None)
+    assert live['heart_rate']['resting_bpm'] == health_live.DEFAULT_RESTING_BPM
+    assert live['heart_rate']['threshold_bpm'] == expected
