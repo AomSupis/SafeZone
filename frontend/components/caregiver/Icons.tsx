@@ -25,3 +25,7 @@ export const Retry = (p: P) => <Svg {...p}><path d="M21 12a9 9 0 1 1-3-6.7L21 8"
 export const Users = (p: P) => <Svg {...p}><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.9" /><path d="M16 3.1a4 4 0 0 1 0 7.8" /></Svg>;
 export const Plus = (p: P) => <Svg {...p}><path d="M12 5v14M5 12h14" /></Svg>;
 export const Calendar = (p: P) => <Svg {...p}><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></Svg>;
+export const Heart = (p: P) => <Svg {...p}><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21.2l8.8-8.8a5.5 5.5 0 0 0 0-7.8z" /></Svg>;
+export const Steps = (p: P) => <Svg {...p}><path d="M7 16c-1.7 0-3-1.6-3-4.5S5.3 6 7 6s3 2.6 3 5.5S8.7 16 7 16z" /><path d="M5 19h4" /><path d="M17 12c-1.7 0-3-1.6-3-4.5S15.3 2 17 2s3 2.6 3 5.5S18.7 12 17 12z" /><path d="M15 15h4" /></Svg>;
+export const Moon = (p: P) => <Svg {...p}><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" /></Svg>;
+export const Watch = (p: P) => <Svg {...p}><rect x="6" y="6" width="12" height="12" rx="3" /><path d="M9 6l1-4h4l1 4M9 18l1 4h4l1-4" /></Svg>;

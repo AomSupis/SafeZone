@@ -65,6 +65,15 @@ All `Claude-Session` trailers (8 commits, `a5223e7` … `bdf7958`) point to the 
 | `cf82efb` | Pre-stage check walks the ladder | written directly, no Codex |
 | `506a0ff` | Ladder / voice seam docs | written directly, no Codex |
 
+## 3b. Branch `steven/health-tab-ui` (local, not pushed)
+
+| Commit | What | Source (from the commit body) |
+|---|---|---|
+| `20ea462` | `backend/health_live.py`: live sample heart rate on the demo clock, plus its tests | **Codex** (codex-cli via `app-factory/scripts/codex-worker.sh`, workspace-write sandbox, staged copy), standing in for Claude Code Opus, which was logged out. Interface and acceptance list frozen by hand; test imports fixed by hand; reviewed and test-run by hand. |
+| `c5cf124` | `GET /patients/{id}/health/live` | written directly, no Codex |
+| `592fab5` | Health tab copy (EN/TH) and pure helpers | written directly, no Codex |
+| `a89af1e` | Health screen in the caregiver app | written directly, no Codex |
+
 ## 4. Codex outside git (verifiable from review files, not from git)
 
 - 27 Nov ~17:30 London: `codex review --base c9ba3aa` (codex-cli 0.163.0, read-only sandbox) on `main @ bdf7958`

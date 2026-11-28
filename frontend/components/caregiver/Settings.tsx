@@ -3,9 +3,11 @@ import { Chevron } from './Icons';
 import { Avatar, Badge, BackBar, LangToggle } from './ui';
 import { useApp } from './context';
 import { CARE_CIRCLE, COMPANIONS, ESCALATION, PERSON } from '../../lib/caregiver/config';
+import { ENTRY_TEXT } from '../../lib/entry-i18n';
 
 export function SettingsScreen() {
-  const { t, lang, data, go } = useApp();
+  const { t, lang, data, go, session } = useApp();
+  const account = ENTRY_TEXT[lang];
   const zoneList = data.zones.map((z) => (z.shape === 'polygon' ? z.name : `${z.name} · ${Math.round(z.radius_m)} m`)).join(', ');
   const groups: { head: string; rows: { label: string; value: string; onClick?: () => void }[] }[] = [
     { head: t.gMum, rows: [
@@ -21,7 +23,7 @@ export function SettingsScreen() {
     { head: t.gSharing, rows: [{ label: t.line, value: t.lineVal }] },
   ];
   return <div className="cg-page">
-    <BackBar title={<h1 className="cg-h2 cg-inline">{t.settings}</h1>} label={t.backToMap} />
+    <div className="cg-bar"><span className="cg-bar-title"><h1 className="cg-h2 cg-inline">{t.settings}</h1></span></div>
     <div className="cg-card cg-person">
       <Avatar initial={PERSON.initial} colour="#6B3F69" size={52} />
       <span className="cg-option-text"><strong>{PERSON.fullName[lang]}</strong><span>{PERSON.nickname[lang]} · {t.plan1}</span></span>
@@ -39,6 +41,10 @@ export function SettingsScreen() {
     <section className="cg-group">
       <h2>{t.gApp}</h2>
       <div className="cg-card cg-row cg-row-static"><strong>{t.language}</strong><LangToggle long /></div>
+      {session && <div className="cg-card cg-row cg-row-static">
+        <span className="cg-option-text"><strong>{session.name}</strong><span>{account.caregiverDemo}</span></span>
+        <button type="button" className="cg-btn cg-btn-outline" onClick={session.logout}>{account.switchLogout}</button>
+      </div>}
     </section>
   </div>;
 }
