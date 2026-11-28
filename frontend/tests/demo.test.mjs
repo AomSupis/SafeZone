@@ -142,3 +142,14 @@ test('each scenario points at a real place and a real person', () => {
     if (sc.companion === null) assert.equal(sc.lastsMin, 0, sc.id);
   }
 });
+
+test('the demo phone shows the whole app: sign-in page, caregiver and care receiver', () => {
+  const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
+  const console_ = read('../components/demo/DemoConsole.tsx');
+  assert.match(console_, /id: 'signin', label: 'Sign in', src: '\/'/);
+  assert.match(console_, /id: 'caregiver', label: 'Caregiver', src: '\/caregiver\?preview=1'/);
+  assert.match(console_, /id: 'patient', label: 'Care receiver', src: '\/patient\?preview=1'/);
+  // Both apps open without signing in when the console asks for a preview.
+  const home = read('../components/entry/DemoHome.tsx');
+  assert.match(home, /get\('preview'\) === '1'\) \{\n\s+if \(role === 'caregiver'\) setPreview\(true\); else setSession\(PREVIEW_PATIENT\);/);
+});

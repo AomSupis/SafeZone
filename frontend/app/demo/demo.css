@@ -47,8 +47,12 @@ body{margin:0}
 .dm-legend .z{border-color:#2d947d;border-top-style:dashed}.dm-legend .o{border-color:#6b3f69;border-top-style:dashed}.dm-legend .r{border-color:#6b3f69;opacity:.5}.dm-legend .t{border-color:#087f5b}
 .dm-home{background:#fff;color:#174e3f;font-size:13px;font-weight:700;border:2px solid #174e3f;border-radius:50%;width:28px;height:28px;display:grid;place-items:center}
 .dm-patient{background:#db5b36;color:#fff;font-size:14px;font-weight:700;border:3px solid #fff;border-radius:50%;width:34px;height:34px;display:grid;place-items:center;box-shadow:var(--sh-2);cursor:grab}
-.dm-phone{display:flex;align-items:center;justify-content:center;padding:16px;min-width:0}
-.dm-phone iframe{width:390px;max-width:100%;height:min(844px,calc(100dvh - 32px));border:10px solid #2a2320;border-radius:var(--r-xl);background:#faf6f1}
+.dm-phone{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:12px 16px;min-width:0}
+.dm-phone-seg{width:390px;max-width:100%}
+.dm-phone-seg button{flex:1}
+.dm-phone-seg .dm-phone-reload{flex:0 0 auto}
+.dm-phone iframe[hidden]{display:none}
+.dm-phone iframe{width:390px;max-width:100%;height:min(844px,calc(100dvh - 72px));border:10px solid #2a2320;border-radius:var(--r-xl);background:#faf6f1}
 @media(max-width:1180px){.dm{grid-template-columns:330px minmax(0,1fr);grid-template-rows:1fr}.dm-phone{display:none}}
 @media(max-width:760px){.dm{grid-template-columns:1fr;grid-template-rows:auto 60dvh;height:auto}.dm-side{max-height:none}}
 
