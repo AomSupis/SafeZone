@@ -684,8 +684,8 @@ retains the existing caregiver features and shows explicitly shared summaries.
 The `/demo` console embeds `/caregiver?preview=1` without a login profile so the
 presentation still works. This preview is not an authentication or security feature.
 
-VS Code launch targets: **SafeZone: App login** opens the new entry; **SafeZone:
-Demo map** opens the existing console. Both use the local backend/frontend tasks.
+The original snapshot also shipped VS Code launch targets (`.vscode/`); they were left out of the
+repository as editor-specific setup (the zip notes they were edited for export). Use the commands in this README instead.
 
 ## Shared Check-in feed (local demo)
 

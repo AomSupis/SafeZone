@@ -28,6 +28,9 @@ writable by anyone who finds it.
 | `GARMIN_EXPORT_PATIENT_ID` | `patient_001` | The one patient the export belongs to. Every other patient keeps sample data (an export is one person's data). |
 | `SAFEZONE_LINE_NOTIFIER` | `mock` | Alert ladder LINE step: `mock` records "mock, nothing was sent". `module.path:factory` loads a real adapter (Sara's LINE client). See `docs/ALERT_LADDER.md`. |
 | `SAFEZONE_CALL_NOTIFIER` | `mock` | Alert ladder phone step. Keep `mock`: nothing is dialled. |
+| `OPENAI_API_KEY` | unset | Care companion (Lucas). Optional: without it the companion stays in the labelled scripted mode. With it, online replies and realtime voice are possible **and paid**, and these routes are open whether or not `SAFEZONE_DEMO` is set (no auth). `companion.py` also loads `backend/.env` via python-dotenv without overriding exported values. Never commit it. |
+| `SAFEZONE_AI_MODEL` / `SAFEZONE_REALTIME_MODEL` / `SAFEZONE_REALTIME_VOICE` / `SAFEZONE_TRANSCRIBE_MODEL` | see `backend/.env.example` | Companion model and voice names. The realtime connect route only accepts browser origins in `SAFEZONE_CORS_ORIGINS`. |
+| `CHECKIN_MEDIA_PATH` | `checkin-media/` next to `GPS_DB_PATH` | Where check-in photos and videos are stored. `/demo/reset` does not delete check-in posts or media. |
 
 ### Frontend (`frontend/.env.example`)
 
