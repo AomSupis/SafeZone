@@ -83,6 +83,11 @@ if __package__:
 else:
     from health_portals import register_health_portals
 register_health_portals(app, DB_PATH)  # demo connect switches; writes 404 without SAFEZONE_DEMO=1
+if __package__:
+    from .care_services import register_care_services
+else:
+    from care_services import register_care_services
+register_care_services(app)  # future integrations: provider stubs, no network; request 404 without SAFEZONE_DEMO=1
 app.add_middleware(CORSMiddleware, allow_origins=cors_origins(), allow_credentials=False, allow_methods=['GET', 'POST', 'PUT', 'DELETE'], allow_headers=['*'])
 
 @contextmanager

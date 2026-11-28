@@ -7,12 +7,15 @@ import { HEALTH_DICTS, healthIntro, liveIsStale } from '../../lib/health';
 import HealthCards from '../health/HealthCards';
 import { useHealth } from '../health/useHealth';
 import { useHealthPortals } from '../health/useHealthPortals';
+import CareServices from '../health/CareServices';
+import { useCareServices } from '../health/useCareServices';
 
 export default function Health() {
   const { lang, now, t } = useApp();
   const h = HEALTH_DICTS[lang];
   const { sample, live, ticks, failed, liveDown } = useHealth();
   const { portals, busy, note, toggle } = useHealthPortals();
+  const care = useCareServices();
   const stale = liveIsStale(live, now, (timestamp, at) => isStale({ timestamp } as Parameters<typeof isStale>[0], at));
   const signalLine = (live?.last_reading_at && stale)
     ? t.updatedStale(t.ago(ageSeconds(live.last_reading_at, now)))
@@ -36,5 +39,6 @@ export default function Health() {
       portalBusy={busy}
       portalNote={note}
     />
+    <CareServices lang={lang} view={care.view} note={care.note} onPreview={(id) => void care.preview(id)} />
   </div>;
 }
