@@ -56,12 +56,29 @@ def recipients(client):
 
 
 def test_phrases():
-    for text in ['I need help', 'Help me please', "I'm lost", 'I have fallen', 'I fell in the garden', 'chest pain',
-                 "I can't breathe", 'it hurts', 'call an ambulance', 'ช่วยด้วย', 'ฉันหลงทาง', 'เจ็บหน้าอก', 'ปวดท้อง']:
+    for text in ['I need help', 'Help me please', "I'm lost", 'I have fallen', 'I fell in the garden', 'help, I fell',
+                 'chest pain', "I can't breathe", 'it hurts', 'call an ambulance', 'this is an emergency',
+                 'ช่วยด้วย', 'ฉันหลงทาง', 'เจ็บหน้าอก', 'ปวดมาก', 'หายใจไม่ออก']:
         assert needs_help(text), text
     for text in ['I slept well', 'I would like Nam to call me.', 'I am lonely today', 'No pain today', "I'm not in pain",
-                 "I don't need help, thanks", 'สบายดี ไม่เจ็บ', 'Tell me about the temple', 'the helpful nurse']:
+                 "I don't need help, thanks", 'สบายดี ไม่เจ็บ', 'Tell me about the temple', 'the helpful nurse',
+                 # Everyday phrases that used to fire (B1): must stay false.
+                 'I fell asleep early', 'I fell asleep early last night', 'I fell in love with the garden',
+                 "Can you help me remember my daughter's name?", 'Please help me find the TV remote',
+                 'What is the emergency number?', 'I watched a film about an ambulance driver',
+                 'It hurts when I laugh', 'ปวดหัวนิดหน่อย', 'ปวดเมื่อยนิดหน่อย', 'เพลงนี้เศร้าจนเจ็บใจ']:
         assert not needs_help(text), text
+
+
+
+
+def test_falling_asleep_opens_no_incident_and_sends_no_line(client):
+    reading(client)
+    sid = session(client)
+    assert say(client, sid, 'I fell asleep early last night', 'm1').status_code == 200
+    assert incidents(client) == []
+    assert client.get(f'/patients/{P}/alerts').json() == []
+    assert client.get(f'/patients/{P}/incidents?status=all').json() == []
 
 
 def test_a_help_phrase_opens_one_labelled_incident_and_a_repeat_does_not_duplicate(client):
