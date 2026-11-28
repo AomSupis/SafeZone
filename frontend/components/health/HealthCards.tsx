@@ -15,6 +15,7 @@ export type HealthCardsProps = {
   lang: HealthLang;
   copy?: HealthDict;
   intro?: string;
+  audience?: string;
   sample: HealthSample | null;
   live: HealthLive | null;
   ticks: HrTick[];
@@ -44,7 +45,7 @@ function WeekBars({ days, metric, title, lang, h }: { days: HealthDay[]; metric:
 }
 
 export default function HealthCards({
-  lang, copy, intro, sample, live, ticks, failed, liveDown, stale, signalLine, portals, onTogglePortal, portalBusy, portalNote,
+  lang, copy, intro, audience, sample, live, ticks, failed, liveDown, stale, signalLine, portals, onTogglePortal, portalBusy, portalNote,
 }: HealthCardsProps) {
   const h = copy ?? HEALTH_DICTS[lang];
   const days = sample?.days ?? [];
@@ -64,6 +65,7 @@ export default function HealthCards({
 
   return <>
     {intro && <p className="cg-p hz-intro">{intro}</p>}
+    {audience && <p className="cg-small cg-muted hz-audience">{audience}</p>}
     {failed && <p role="alert" className="cg-error">{h.failed}</p>}
 
     <section className={`cg-card hz-card${warn ? ' hz-card-warn' : ''}`} aria-labelledby="hz-hr">

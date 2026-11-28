@@ -14,3 +14,12 @@ test('the welcome screen says SafeZone is for memory or cognitive difficulties, 
 test('the README intro uses the same broadened audience', () => {
   assert.match(read('../../README.md'), /people living with memory or cognitive difficulties, including dementia, after a stroke or from medication side effects/);
 });
+
+test('the caregiver Health intro carries the audience line (EN and TH); the patient view does not', () => {
+  const health = read('../lib/health.ts');
+  assert.match(health, /audience: 'For people living with memory or cognitive difficulties, including after a stroke or from medication side effects\.'/);
+  assert.match(health, /audience: 'สำหรับผู้ที่มีปัญหาด้านความจำหรือการรับรู้ รวมถึงหลังโรคหลอดเลือดสมอง หรือจากผลข้างเคียงของยา'/);
+  assert.match(read('../components/caregiver/Health.tsx'), /audience=\{h\.audience\}/);
+  assert.match(read('../components/health/HealthCards.tsx'), /\{audience && <p[^>]*>\{audience\}<\/p>\}/);
+  assert.doesNotMatch(read('../components/entry/PatientHealth.tsx'), /audience=/);
+});

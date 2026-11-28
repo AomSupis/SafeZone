@@ -27,6 +27,7 @@ export default function Health() {
       lang={lang}
       copy={h}
       intro={healthIntro(h, lang, portals, 'caregiver')}
+      audience={h.audience}
       sample={sample}
       live={live}
       ticks={ticks}
