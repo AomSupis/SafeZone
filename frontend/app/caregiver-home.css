@@ -1,5 +1,11 @@
-/* Caregiver Home (restructure slice 2): the live-alert banner and the two peer actions. Additive only; uses the cg-shell tokens. */
-.cg-home-banner{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:12px 14px;border-radius:8px;background:var(--red-tint);color:var(--red-ink);border:1px solid var(--red)}
+/* Home details share the app's plum icons, warm borders and rounded cards. */
+.cg-home-map .cg-card.cg-place{padding:14px 16px;gap:12px;min-height:72px;border:1px solid var(--line);border-radius:var(--r-md);background:var(--surface)}
+.cg-home-map .cg-place .cg-brand-ico{display:grid;place-items:center;width:32px;height:32px;margin-top:1px;border-radius:var(--r-sm);background:var(--brand-tint);color:var(--brand)}
+.cg-home-map .cg-place>div{flex:1;min-width:0;overflow-wrap:anywhere}
+.cg-home-map .cg-place .cg-strong{line-height:1.45}
+.cg-home-map .cg-place .cg-muted{font-size:14px;line-height:1.5;margin-top:3px}
+.cg-home-map .cg-topbar .cg-round,.cg-home-map .cg-locate{color:var(--brand)}
+.cg-home-banner{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:14px 16px;border-radius:var(--r-md);background:var(--red-tint);color:var(--red-ink);border:1px solid var(--red)}
 .cg-home-banner svg{flex-shrink:0;color:var(--red)}
 .cg-home-banner .cg-option-text{flex:1;min-width:0}
 .cg-home-banner .cg-option-text strong{font-size:17px;color:var(--red-ink)}
@@ -8,5 +14,9 @@
 .cg-home-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .cg-home-actions .cg-btn{min-height:64px;font-size:18px;padding:0 10px}
 .cg-home-actions .cg-btn svg{width:24px;height:24px}
-.cg-home-outing{display:flex;align-items:center;gap:8px;margin:0}
-.cg-home-outing svg{flex-shrink:0;color:var(--brand)}
+.cg-home-outings{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:12px;width:100%;min-height:72px;padding:14px 16px;border:1px solid var(--line);border-radius:var(--r-md);background:var(--surface);cursor:pointer;text-align:start}
+.cg-home-outings-icon{display:grid;place-items:center;flex-shrink:0;width:40px;height:40px;border-radius:var(--r-sm);background:var(--brand-tint);color:var(--brand)}
+.cg-home-outings>svg{flex-shrink:0;color:var(--brand)}
+.cg-home-outings .cg-option-text{gap:4px;overflow-wrap:anywhere;line-height:1.45}
+.cg-home-outings:hover{background:var(--surface-2)}
+.cg-home-outings:focus-visible{outline:2px solid var(--brand);outline-offset:2px}

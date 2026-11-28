@@ -17,3 +17,7 @@
 .ai-record-info{margin-top:26px;padding-top:10px;border-top:1px solid #ece3d9}.ai-record-info>summary{font-size:13px;color:#6a5e56;cursor:pointer;min-height:36px;align-content:center}.ai-record-info p{font-size:13px;color:#6a5e56;line-height:1.8}.ai-detail-review{color:#69855f;font-size:13px;margin-top:18px;text-align:right}
 .ai-conversation-thread.ai-thread-grouped{max-height:none;overflow:visible;gap:18px;padding:0;margin:30px 0}.ai-turn{padding:16px 18px;border-left:2px solid #e0d2dd;background:#fffdf9;border-radius:0 var(--r-md) var(--r-md) 0}.ai-turn.user{background:#f2eaf1;border-color:#cbb4c7}.ai-turn-heading{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:#705d6c;line-height:1.6}.ai-turn-heading time{margin:0;font-size:13px}.ai-page .ai-turn>p{font-size:15px;line-height:1.85;margin:10px 0 0!important}
 .ai-page:lang(th) .ai-timeline-day>h3,.ai-page:lang(th) .ai-shared-notes h2{font-size:14px}
+/* Structured AI observations keep the same compact report surface. */
+.ai-generated-summary ul{margin:8px 0 16px;padding-inline-start:20px}
+.ai-generated-summary li{margin:6px 0;line-height:1.7;overflow-wrap:anywhere}
+.ai-generated-summary h3{font:500 16px/1.5 var(--font-ui);margin:16px 0 6px}

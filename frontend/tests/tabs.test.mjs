@@ -37,14 +37,14 @@ test('every caregiver screen belongs to a tab, and the roots round-trip', () => 
   assert.ok(!names.includes('checkins'), 'the Story screen is called story');
   for (const name of names) assert.ok(CAREGIVER_TAB_IDS.includes(caregiverTab(name)), name);
   assert.equal(caregiverTab('home'), 'home');
-  for (const name of ['call', 'alert']) assert.equal(caregiverTab(name), 'home', name);
+  for (const name of ['call', 'alert', 'outings', 'outing']) assert.equal(caregiverTab(name), 'home', name);
   assert.equal(caregiverTab('share'), 'settings');
   assert.equal(caregiverTab('timeline'), 'timeline');
   assert.ok(!names.includes('history') && !names.includes('care-reports'), 'Timeline absorbed the walk history and conversation history screens');
   assert.equal(caregiverTab('story'), 'story');
   assert.equal(caregiverTab('checkins'), 'story', 'the legacy screen name still highlights Story');
   assert.equal(caregiverTab('health'), 'health');
-  for (const name of ['settings', 'who', 'zones', 'place', 'contacts', 'outings', 'outing']) assert.equal(caregiverTab(name), 'settings', name);
+  for (const name of ['settings', 'who', 'zones', 'place', 'contacts']) assert.equal(caregiverTab(name), 'settings', name);
   for (const tab of CAREGIVER_TAB_IDS) assert.equal(caregiverTab(caregiverRoot(tab)), tab);
   assert.equal(caregiverRoot('timeline'), 'timeline');
   assert.equal(caregiverRoot('story'), 'story');

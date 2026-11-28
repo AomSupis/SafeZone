@@ -2,8 +2,8 @@
 //
 // The two apps have different bars:
 //   Caregiver: Home · Timeline · Story · Health · Settings
-//     Home = the live map and alerts, Timeline = what happened (places, alerts, shared chat summaries),
-//     Story = the shared photo-and-text feed, Health = Mum's health, Settings = zones, outings, contacts, language, log out.
+//     Home = the live map, alerts and outings, Timeline = what happened (places, alerts, shared chat summaries),
+//     Story = the shared photo-and-text feed, Health = Mum's health, Settings = zones, contacts, language, log out.
 //   Patient:   Home · Story · Health · Settings
 //     Home = the companion, Story = the same shared feed, Health = My health, Settings = language and log out.
 // The patient has no Timeline tab: PatientTabId leaves it out, so the patient bar cannot render it.
@@ -35,7 +35,8 @@ export function caregiverTab(screen: string): CaregiverTabId {
     case 'timeline': return 'timeline'; // place events, alerts and shared conversations all live inside it
     case 'story': case 'checkins': return 'story'; // `checkins` is the old name of the Story screen
     case 'health': return 'health';
-    case 'settings': case 'share': case 'who': case 'zones': case 'place': case 'contacts': case 'outings': case 'outing': return 'settings';
+    case 'outings': case 'outing': return 'home';
+    case 'settings': case 'share': case 'who': case 'zones': case 'place': case 'contacts': return 'settings';
     default: return 'home'; // home, call, alert and anything new (Share lives under Settings)
   }
 }

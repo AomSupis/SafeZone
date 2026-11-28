@@ -34,7 +34,7 @@ export default function LabelPlace() {
     try { await savePlaces(data.places.filter((_, j) => j !== i)); setStatus('idle'); } catch { setStatus('failed'); }
   }
 
-  const shown = name.trim() || t.lpNamePh;
+  const shown = name.trim() || t.lpSelected;
   return <div className="cg-page cg-page-flush">
     <div className="cg-editor-map">
       <EditMap className="cg-map-fill" centre={initial} places={data.places} onCentre={setPin} label={t.lpHint} />
@@ -57,7 +57,7 @@ export default function LabelPlace() {
       </div>
       <label className="cg-consent">
         <input type="checkbox" checked={inAlerts} onChange={() => setInAlerts((v) => !v)} />
-        <span>{t.lpAlerts(shown)}</span>
+        <span>{name.trim() ? t.lpAlerts(name.trim()) : t.lpAlertsUnnamed}</span>
       </label>
       {status === 'failed' && <p role="alert" className="cg-error">{t.zSaveFail}</p>}
       <button type="button" className="cg-btn cg-btn-primary cg-btn-xl" disabled={status === 'saving'} onClick={() => void save()}>{status === 'saving' ? t.zSaving : t.lpSave}</button>

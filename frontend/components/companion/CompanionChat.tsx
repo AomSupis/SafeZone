@@ -10,6 +10,7 @@ import RealtimePanel, { LIVE_WORDS } from './RealtimePanel';
 import type { RealtimeVoice } from '../../lib/realtime-voice';
 import BrandLogo from '../brand/BrandLogo';
 import { REPORT_WORDS } from '../../lib/care-overview';
+import { AI_REPORT_WORDS } from './AIReportSummary';
 
 export default function CompanionChat({ person, onBack }: { person: DemoSession; onBack: () => void }) {
   const { lang } = useEntryLanguage(); const t = CARE_WORDS[lang];
@@ -96,6 +97,7 @@ export default function CompanionChat({ person, onBack }: { person: DemoSession;
     {error && <p role="alert" className="ai-error">{errorText}</p>}
     {restoring ? <p role="status">{t.starting}</p> : report ? <>
       <ReportView report={report} lang={lang} messages={chat?.messages}/>
+      {report.ai_summary_status === 'unavailable' && !report.shared_at && <button className="ai-secondary" disabled={busy} onClick={() => void finish()}>{busy ? AI_REPORT_WORDS[lang].generating : AI_REPORT_WORDS[lang].retry}</button>}
       {report.shared_at && <p className="ai-success" role="status">✓ {t.shared}</p>}
       {sharing ? <section className="ai-confirm"><p>{t.shareConfirm}</p><button className="ai-primary" disabled={busy} onClick={() => void share()}>{t.confirm}</button><button className="ai-link" disabled={busy} onClick={() => setSharing(false)}>{t.cancel}</button></section> : !report.shared_at ? <>
         <button className="ai-primary" onClick={() => { setSharing(true); setKept(false); }}>{t.share}</button><button className="ai-secondary" onClick={() => setKept(true)}>{t.keep}</button>

@@ -6,7 +6,7 @@ import { RealtimeVoice, type LiveState, type LiveTranscript } from '../../lib/re
 export const LIVE_WORDS = {
   en: {
     mode: 'Live AI voice', choice: 'Use live AI voice',
-    consent: 'I agree to send my microphone audio and this conversation to OpenAI. API usage is paid. The voice is AI-generated.',
+    consent: 'I agree to send my microphone audio and this conversation to OpenAI for replies and a summary. API usage is paid. The voice is AI-generated.',
     privacy: 'Audio goes to OpenAI during the call. SafeZone saves transcripts for your review, not audio recordings.',
     missing: 'Live voice needs an API key on this computer. You can try the scripted demo for now.',
     start: 'Start talking', pause: 'End voice call', idle: 'Ready when you are.', paused: 'Call ended · microphone off',
@@ -25,7 +25,7 @@ export const LIVE_WORDS = {
   },
   th: {
     mode: 'AI สนทนาด้วยเสียงสด', choice: 'ใช้ AI สนทนาด้วยเสียงสด',
-    consent: 'ฉันยินยอมให้ส่งเสียงไมโครโฟนและบทสนทนานี้ไปยัง OpenAI มีค่าใช้ API และเสียงผู้ช่วยเป็นเสียงที่ AI สร้าง',
+    consent: 'ฉันยินยอมให้ส่งเสียงไมโครโฟนและบทสนทนานี้ไปยัง OpenAI เพื่อตอบกลับและจัดทำสรุป มีค่าใช้ API และเสียงผู้ช่วยเป็นเสียงที่ AI สร้าง',
     privacy: 'ระหว่างคุย เสียงจะส่งไปยัง OpenAI SafeZone บันทึกข้อความถอดเสียงให้คุณทบทวน ไม่ได้บันทึกไฟล์เสียง',
     missing: 'เสียงสดต้องตั้งค่า API key บนคอมพิวเตอร์นี้ก่อน ตอนนี้ลองโหมดสาธิตด้วยบทสนทนาที่กำหนดไว้ได้ค่ะ',
     start: 'เริ่มคุยด้วยเสียง', pause: 'จบสายสนทนา', idle: 'พร้อมฟังเมื่อคุณพร้อมค่ะ', paused: 'จบสายแล้ว · ปิดไมโครโฟนแล้ว',

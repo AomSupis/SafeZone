@@ -41,7 +41,9 @@ test('unknown paths are not screens, and every top-level path is served', () => 
 
 test('a deep link puts the screens underneath first, Home at the bottom', () => {
   assert.deepEqual(parentsOf({name: 'home'}), []);
-  assert.deepEqual(parentsOf({name: 'outing', id: 'x'}), [{name: 'home'}, {name: 'settings'}, {name: 'outings'}]);
+  assert.deepEqual(parentsOf({name: 'outing', id: 'x'}), [{name: 'home'}, {name: 'outings'}]);
+  assert.deepEqual(parentsOf({name: 'outing', id: null}), [{name: 'home'}, {name: 'outings'}]);
+  assert.deepEqual(parentsOf({name: 'outings'}), [{name: 'home'}]);
   assert.deepEqual(parentsOf({name: 'zones'}), [{name: 'home'}, {name: 'settings'}]);
   assert.deepEqual(parentsOf({name: 'alert', key: null}), [{name: 'home'}]);
 });

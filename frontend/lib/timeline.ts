@@ -145,7 +145,7 @@ export function rowCopy(item: TimelineItem, lang: TLang, name: Name = (s) => s):
   const p = item.payload;
   const zone = p.zone ? name(p.zone) : '';
   const who = p.companion_name ? name(p.companion_name) : TIMELINE_WORDS[lang].companion;
-  const outing = [p.outing_title, p.place_name ? name(p.place_name) : ''].filter(Boolean).join(' · ');
+  const outing = [p.outing_title ? name(p.outing_title) : '', p.place_name ? name(p.place_name) : ''].filter(Boolean).join(' · ');
   const mock = p.mock ? TIMELINE_WORDS[lang].mock : '';
   switch (item.kind) {
     case 'zone_exit': return { title: th ? 'ออกนอกเขตปลอดภัย' : 'Left the safe zone', detail: zone && (th ? `ใกล้${zone}` : `Near ${zone}`) };
@@ -163,7 +163,7 @@ export function rowCopy(item: TimelineItem, lang: TLang, name: Name = (s) => s):
       ? { title: th ? 'ขอความช่วยเหลือผ่านเพื่อนผู้ช่วยดูแล' : 'Asked for help in the care companion', detail: th ? 'คำพูดของแม่เป็นส่วนตัว เว้นแต่แม่เลือกแบ่งปัน' : 'Her words stay private unless she shares them' }
       : { title: th ? 'แจ้งเตือนอัตราการเต้นของหัวใจ (ข้อมูลตัวอย่าง)' : 'Heart-rate alert (sample)', detail: th ? 'ไม่ได้มาจากอุปกรณ์จริง' : 'Not from a real device' };
     case 'incident': {
-      const by = p.by ?? '';
+      const by = p.by ? name(p.by) : '';
       switch (p.step) {
         case 'call': return { title: th ? 'โทรอัตโนมัติถึงผู้ติดต่อคนแรก' : 'Automated call to the first contact', detail: mock };
         case 'reply': return { title: by === 'dashboard' ? (th ? 'รับทราบในแอปแล้ว' : 'Acknowledged in the app') : th ? `${by} ตอบกลับแล้ว` : `${by} replied`, detail: '' };

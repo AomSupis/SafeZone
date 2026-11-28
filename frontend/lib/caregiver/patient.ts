@@ -39,10 +39,16 @@ export const PEOPLE: { id: PersonId; name: Name }[] = [
 ];
 export const person = (id: PersonId): Name => PEOPLE.find((p) => p.id === id)!.name;
 
-const LABELS: Name[] = [...PLACES.map((p) => p.name), ...PEOPLE.map((p) => p.name)];
+const LABELS: Name[] = [...PLACES.map((p) => p.name), ...PEOPLE.map((p) => p.name),
+  { en: 'Visit Yai Boon', th: 'เยี่ยมยายบุญ' },
+  { en: 'Doctor appointment', th: 'นัดพบแพทย์' },
+  { en: 'Saturday merit-making', th: 'ทำบุญวันเสาร์' },
+];
 
 /** Show a place or person name in `lang`. Names we do not know (typed by the family) are left as they are. */
 export function localise(name: string, lang: 'en' | 'th'): string {
+  const zone = /^(?:Zone|เขต) (\d+)$/.exec(name);
+  if (zone) return `${lang === 'th' ? 'เขต' : 'Zone'} ${zone[1]}`;
   const hit = LABELS.find((l) => l.en === name || l.th === name);
   return hit ? hit[lang] : name;
 }

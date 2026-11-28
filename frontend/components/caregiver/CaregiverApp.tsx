@@ -40,7 +40,7 @@ function push(s: Screen, sz: number, replace = false) {
 
 export default function CaregiverApp({ session = null }: { session?: Session | null }) {
   const { data: raw, error, loaded, now, markFound, acknowledge, saveZones, savePlaces, saveContacts, saveOuting, outingEvent, askCompanion } = useSafeZone();
-  const { lang, setLang } = useEntryLanguage();
+  const { lang, setLang, t: entry } = useEntryLanguage();
   const [screen, setScreen] = useState<Screen>(HOME);
   const [dismissed, setDismissed] = useState<Set<string>>(() => new Set());
 
@@ -90,7 +90,7 @@ export default function CaregiverApp({ session = null }: { session?: Session | n
   return <AppContext.Provider value={ctx}>
     <div className="cg-shell" lang={lang === 'th' ? 'th' : 'en-GB'}>
       <div className="cg-phone">
-        {screen.name !== 'story' && <div className="cg-logo-header"><BrandLogo size="compact"/></div>}
+        <div className="cg-logo-header"><BrandLogo size="compact"/></div>
         {screen.name === 'home' && <Home />}
         {screen.name === 'timeline' && <Timeline />}
         {screen.name === 'story' && <CheckInFeed/>}
@@ -101,7 +101,7 @@ export default function CaregiverApp({ session = null }: { session?: Session | n
         {screen.name === 'who' && <WhoScreen />}
         {screen.name === 'zones' && <ZoneEditor />}
         {screen.name === 'place' && <LabelPlace />}
-        {screen.name === 'contacts' && <Contacts />}
+        {screen.name === 'contacts' && (loaded ? <Contacts /> : <div className="cg-page"><p role={error ? 'alert' : 'status'}>{error ? DICTS[lang].apiDown : entry.loading}</p></div>)}
         {screen.name === 'outings' && <OutingsScreen />}
         {screen.name === 'outing' && <OutingForm key={screen.id ?? 'new'} id={screen.id} />}
         {screen.name === 'health' && <Health />}
