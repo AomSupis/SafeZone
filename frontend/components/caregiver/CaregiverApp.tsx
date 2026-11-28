@@ -3,6 +3,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { DICTS } from '../../lib/caregiver/i18n';
 import { useEntryLanguage } from '../../lib/entry-i18n';
 import { activeAlerts, localiseData, useSafeZone } from '../../lib/caregiver/data';
+import { bellAlerts } from '../../lib/caregiver/bell';
 import { AppContext, type Screen, type Session } from './context';
 import Home from './Home';
 import History from './History';
@@ -36,7 +37,8 @@ export default function CaregiverApp({ session = null }: { session?: Session | n
   const back = useCallback(() => setStack((st) => (st.length > 1 ? st.slice(0, -1) : st)), []);
   const dismiss = useCallback((key: string) => setDismissed((d) => new Set(d).add(key)), []);
   const data = useMemo(() => localiseData(raw, lang), [raw, lang]);
-  const alerts = useMemo(() => activeAlerts(data, now, dismissed), [data, now, dismissed]);
+  // Act-now only: the bell, the Home banner and the Home badge. Detours and old signals stay off it.
+  const alerts = useMemo(() => bellAlerts(activeAlerts(data, now, dismissed)), [data, now, dismissed]);
 
   const ctx = { t: DICTS[lang], lang, setLang, data, error, loaded, now, alerts, dismiss, markFound, acknowledge, saveZones, savePlaces, saveContacts, saveOuting, outingEvent, askCompanion, session, go, back };
   const screen = stack[stack.length - 1];

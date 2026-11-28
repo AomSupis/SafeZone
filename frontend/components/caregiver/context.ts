@@ -20,6 +20,7 @@ export type Ctx = {
   error: string;
   loaded: boolean;
   now: number;
+  /** Act-now alerts only (`bellAlerts`): what the bell, the Home banner and the Home badge show. */
   alerts: UiAlert[];
   dismiss: (key: string) => void;
   acknowledge: (id: number) => Promise<void>;
