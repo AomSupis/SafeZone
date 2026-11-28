@@ -695,10 +695,13 @@ def get_health_live(patient_id: str):
         if open_row:
             rendered = incidents.render(db, open_row, CALL_AFTER)
             has_health = any(step['kind'] == 'health' for step in rendered['steps'])
-            source = 'heart_rate' if db.execute(
+            hr_origin = db.execute(
                 "SELECT 1 FROM alerts WHERE id=? AND kind='heart_rate'", (open_row['alert_id'],)
-            ).fetchone() else ('attached' if has_health else 'open')
-            if source != 'open' or payload['heart_rate']['above_threshold']:
+            ).fetchone()
+            source = 'heart_rate' if hr_origin else ('attached' if has_health else None)
+            # Only claim the family was alerted about the heart rate once a heart-rate LINE step exists:
+            # an open zone-exit incident during the HR debounce has not told anyone about the heart rate.
+            if source is not None:
                 payload['alert'] = {
                     'incident_id': rendered['id'], 'stage': rendered['stage'], 'status': rendered['status'],
                     'mock': rendered['mock'], 'sample': True, 'source': source,

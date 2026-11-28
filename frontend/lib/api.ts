@@ -189,7 +189,7 @@ export type HealthSample = {
  * `above_threshold` is a sample spike; the server may already have opened or attached a ladder incident. */
 export type HealthLiveAlert = {
   incident_id: number; stage: IncidentStage; status: 'open' | 'found';
-  mock: boolean; sample: true; source: 'heart_rate' | 'attached' | 'open';
+  mock: boolean; sample: true; source: 'heart_rate' | 'attached';
 };
 export type HealthLive = {
   patient_id: string; sample: true; label: string; at: string; tick_s: number;

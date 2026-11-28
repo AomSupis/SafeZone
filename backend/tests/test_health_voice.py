@@ -229,3 +229,27 @@ def test_health_attach_to_zone_exit_adds_one_wave_only(client, monkeypatch):
         assert [w['kind'] for w in waves] == ['line', 'health']
     finally:
         _disable_clock()
+
+
+def test_health_live_does_not_claim_family_alerted_during_debounce(client, monkeypatch):
+    """R2-N2: an open zone-exit incident plus an above-threshold HR still debouncing is not 'family alerted'."""
+    monkeypatch.setenv('SAFEZONE_HR_DEBOUNCE_S', '30')
+    monkeypatch.setenv('SAFEZONE_HR_COOLDOWN_S', '600')
+    t0 = datetime(2026, 11, 22, 12, 0, tzinfo=timezone.utc)
+    try:
+        _enable_clock(t0)
+        client.put('/patients/p/safe-zones', json={'zones': [{'name': 'Home', 'latitude': 0, 'longitude': 0, 'radius_m': 100}]})
+        _post(client, t0 - timedelta(seconds=240), 0)
+        for i in range(4):
+            _post(client, t0 - timedelta(seconds=180 - i * 60), 0.003 + i * 0.0001)
+        incidents = client.get('/patients/p/incidents').json()
+        assert len(incidents) == 1 and not any(s['kind'] == 'health' for s in incidents[0]['steps'])
+        live = client.get('/patients/p/health/live').json()
+        assert live['heart_rate']['above_threshold'] is True
+        assert live['alert'] is None
+        clock.set(to=t0 + timedelta(seconds=30))
+        _post(client, t0 + timedelta(seconds=30), 0.004)
+        client.get('/patients/p/incidents')
+        assert client.get('/patients/p/health/live').json()['alert']['source'] == 'attached'
+    finally:
+        _disable_clock()
