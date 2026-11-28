@@ -63,12 +63,14 @@ else:
     from companion import register_companion
 
 
-def raise_care_help(patient_id: str) -> None:
-    """The care companion heard a help phrase: raise it on the existing alert ladder (companion_help.py)."""
+def raise_care_help(patient_id: str) -> str:
+    """The care companion heard a help phrase: raise it on the existing alert ladder (companion_help.py).
+    Returns request()'s result so the companion only claims an alert when one was opened or attached."""
     with LOCK, database() as db:
-        companion_help.request(db, patient_id, clock.now())
+        result = companion_help.request(db, patient_id, clock.now())
         db.commit()
     dispatcher.kick()
+    return result
 
 
 register_companion(app, DB_PATH, on_help=raise_care_help)

@@ -66,17 +66,26 @@ def topics(text):
     return [key for key, pattern in TOPICS.items() if re.search(pattern, text, re.I)]
 
 
-def local_reply(messages, lang):
+def local_reply(messages, lang, alerted=None):
+    """`alerted` is whether this turn's help phrase really opened or attached an alert (companion_help.request returned
+    'opened' or 'attached'). Only then does the reply say the care circle was told. None means unknown (a direct call):
+    fall back to whether the words are a help phrase."""
     users = [m for m in messages if m['role'] == 'user']
     latest = users[-1]['text'] if users else ''
     said = topics(latest)
+    if alerted is None:
+        alerted = needs_help(latest)
     # Conservative scripted responses. Never claim a clinical assessment.
-    if re.search(r"\b(can'?t breathe|chest pain|immediate danger)\b|หายใจไม่ออก|เจ็บหน้าอก", latest, re.I):
-        return ('If you may be in immediate danger, contact local emergency services or someone nearby now. I have also let your care circle know you asked for help. Would you like to prepare a message for your caregiver?' if lang == 'en' else
-                'หากอาจมีอันตรายเร่งด่วน กรุณาติดต่อบริการฉุกเฉินในพื้นที่หรือคนที่อยู่ใกล้ทันทีนะคะ ฉันได้แจ้งผู้ดูแลของคุณแล้วว่าคุณขอความช่วยเหลือ ต้องการเตรียมข้อความถึงผู้ดูแลไหมคะ?')
+    # needs_help also applies its negation check here: "No chest pain today" is not an emergency.
+    if re.search(r"\b(can'?t breathe|chest pain|immediate danger)\b|หายใจไม่ออก|เจ็บหน้าอก", latest, re.I) and needs_help(latest):
+        if alerted:
+            return ('If you may be in immediate danger, contact local emergency services or someone nearby now. I have also let your care circle know you asked for help. Would you like to prepare a message for your caregiver?' if lang == 'en' else
+                    'หากอาจมีอันตรายเร่งด่วน กรุณาติดต่อบริการฉุกเฉินในพื้นที่หรือคนที่อยู่ใกล้ทันทีนะคะ ฉันได้แจ้งผู้ดูแลของคุณแล้วว่าคุณขอความช่วยเหลือ ต้องการเตรียมข้อความถึงผู้ดูแลไหมคะ?')
+        return ('If you may be in immediate danger, contact local emergency services or someone nearby now. If you need help, I can let your care circle know. Would you like to prepare a message for your caregiver?' if lang == 'en' else
+                'หากอาจมีอันตรายเร่งด่วน กรุณาติดต่อบริการฉุกเฉินในพื้นที่หรือคนที่อยู่ใกล้ทันทีนะคะ ถ้าคุณต้องการความช่วยเหลือ ฉันสามารถแจ้งผู้ดูแลของคุณได้ค่ะ ต้องการเตรียมข้อความถึงผู้ดูแลไหมคะ?')
     if 'support' in said:
-        # Only claim we already alerted when this turn actually raised a help phrase.
-        if needs_help(latest):
+        # Only claim we already alerted when this turn actually opened or attached an alert.
+        if alerted:
             return ('Thank you for telling me. I have let your care circle know you asked for help. What would you like your caregiver to know? We can review a note together before you share it.' if lang == 'en' else
                     'ขอบคุณที่บอกนะคะ ฉันได้แจ้งผู้ดูแลของคุณแล้วว่าคุณขอความช่วยเหลือ อยากให้ผู้ดูแลทราบเรื่องอะไรคะ เรามาทบทวนข้อความก่อนเลือกแบ่งปันกันได้ค่ะ')
         return ('Thank you for telling me. If you need help, I can let your care circle know. What would you like your caregiver to know? We can review a note together before you share it.' if lang == 'en' else
@@ -204,12 +213,14 @@ def register_companion(app, db_path, on_help=None):
     """`on_help(patient_id)` is called when the person's own words contain a help or emergency phrase. It is how the
     companion reaches the alert ladder (see companion_help.py). Same rule for the scripted, OpenAI and voice paths."""
     def raise_help(patient_id, text):
+        """True only when the help phrase really opened or attached an alert (not pending, debounced or already open)."""
         if on_help is None or not needs_help(text):
-            return
+            return False
         try:
-            on_help(patient_id)
+            return on_help(patient_id) in ('opened', 'attached')
         except Exception:
             logging.getLogger('safezone.companion').exception('care-help alert failed')
+            return False
 
     @contextmanager
     def database():
@@ -422,13 +433,13 @@ def register_companion(app, db_path, on_help=None):
                 if session['ended_at']: raise HTTPException(409, 'session_ended')
                 history = messages(db, session_id)
                 if len(history) >= 100: raise HTTPException(409, 'session_limit')
-            raise_help(patient_id, body.text)  # before the engine is chosen: a model failure cannot hide a help request
+            alerted = raise_help(patient_id, body.text)  # before the engine is chosen: a model failure cannot hide a help request
             turn = [*history, {'role': 'user', 'text': body.text}]
             engine = session['mode']
             if engine == 'openai':
                 try: reply = model_reply(turn, body.language)
                 except Exception: raise HTTPException(502, 'model_unavailable') from None
-            else: reply = local_reply(turn, body.language)
+            else: reply = local_reply(turn, body.language, alerted)
             with database() as db:
                 at = now_utc().isoformat()
                 db.execute('INSERT INTO companion_messages(session_id,role,text,created_at,client_id,engine) VALUES(?,?,?,?,?,?)', (session_id, 'user', body.text, at, body.client_id, 'user'))
