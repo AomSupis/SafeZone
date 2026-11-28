@@ -34,8 +34,13 @@ _EN = (
     r"|\bhelp\s+me(?:\s+(?:please|now))?(?=\s*[!.,?]?\s*$|\s*[!.,])"
     r"|\bhelp\s*[!]"
     r"|\bhelp\s*,"  # "help, I fell"
+    r"|\bhelp\s+me\s+(?:get\s+)?(?:up|home)\b"
+    r"|\bhelp\s+me\s+find\s+my\s+way\b"
     r"|\bcan(?:not|'?t)\s+breathe\b"
+    r"|\bcan(?:not|'?t)\s+get\s+up\b"
+    r"|\b(?:don'?t|do\s+not)\s+know\s+where\s+i\s+am\b"
     r"|\bchest\s+pain\b"
+    r"|\bchest\s+hurts\b"
     r"|\bimmediate\s+danger\b"
     # Not bare "emergency" / "ambulance" ("what's the emergency number", "a film about an ambulance driver").
     r"|\b(?:it'?s|it\s+is|this\s+is|there'?s|there\s+is)\s+(?:an\s+)?emergency\b"
@@ -50,11 +55,15 @@ _EN = (
     r"|\bbleeding\b"
 )
 # Explicit Thai phrases only: no bare ปวด / เจ็บ / ฉุกเฉิน / รถพยาบาล (ปวดเมื่อย, เจ็บใจ, "what's the emergency number").
+# ล้ม is a fall, but not compounds like ล้มเหลว, ล้มเลิก, ล้มละลาย, ล้มหัวเราะ, ล้มป่วย.
+# ปวด\S{0,6}มาก catches ปวดมาก / ปวดท้องมาก / ปวดหลังมาก, but not ปวดเมื่อย.
 _TH = (
     r"ช่วยด้วย|ช่วยฉันด้วย|ต้องการความช่วยเหลือ|"
     r"ช่วยฉัน(?=\s*[!?,]?\s*$)|"
     r"หลงทาง|หลงแล้ว|ล้มแล้ว|ล้มลง|"
-    r"เจ็บหน้าอก|เจ็บมาก|ปวดมาก|หายใจไม่ออก|เลือดออก|"
+    r"ฉันล้ม|ล้ม(?!เหลว|เลิก|ละลาย|หัวเราะ|ป่วย|หมอน)|"
+    r"ลุกไม่ขึ้น|ไม่รู้ว่าอยู่ที่ไหน|"
+    r"เจ็บหน้าอก|เจ็บมาก|ปวดท้อง|ปวด(?!เมื่อย)\S{0,6}มาก|หายใจไม่ออก|เลือดออก|"
     r"เรียกรถพยาบาล|ต้องการรถพยาบาล|เรียกฉุกเฉิน"
 )
 _HELP = re.compile(_EN + '|' + _TH, re.I)

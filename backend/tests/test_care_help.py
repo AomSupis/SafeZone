@@ -58,7 +58,10 @@ def recipients(client):
 def test_phrases():
     for text in ['I need help', 'Help me please', "I'm lost", 'I have fallen', 'I fell in the garden', 'help, I fell',
                  'chest pain', "I can't breathe", 'it hurts', 'call an ambulance', 'this is an emergency',
-                 'ช่วยด้วย', 'ฉันหลงทาง', 'เจ็บหน้าอก', 'ปวดมาก', 'หายใจไม่ออก']:
+                 'help me get up', 'help me up', 'help me find my way home', 'please help me get home',
+                 "can't get up", "don't know where I am", 'my chest hurts',
+                 'ช่วยด้วย', 'ฉันหลงทาง', 'เจ็บหน้าอก', 'ปวดมาก', 'ปวดท้อง', 'ปวดท้องมาก', 'ปวดหลังมาก',
+                 'หายใจไม่ออก', 'ล้ม', 'ฉันล้ม', 'ลุกไม่ขึ้น', 'ไม่รู้ว่าอยู่ที่ไหน']:
         assert needs_help(text), text
     for text in ['I slept well', 'I would like Nam to call me.', 'I am lonely today', 'No pain today', "I'm not in pain",
                  "I don't need help, thanks", 'สบายดี ไม่เจ็บ', 'Tell me about the temple', 'the helpful nurse',
@@ -66,7 +69,10 @@ def test_phrases():
                  'I fell asleep early', 'I fell asleep early last night', 'I fell in love with the garden',
                  "Can you help me remember my daughter's name?", 'Please help me find the TV remote',
                  'What is the emergency number?', 'I watched a film about an ambulance driver',
-                 'It hurts when I laugh', 'ปวดหัวนิดหน่อย', 'ปวดเมื่อยนิดหน่อย', 'เพลงนี้เศร้าจนเจ็บใจ']:
+                 'It hurts when I laugh', 'ปวดหัวนิดหน่อย', 'ปวดเมื่อยนิดหน่อย', 'เพลงนี้เศร้าจนเจ็บใจ',
+                 "I don't have chest pain", 'No chest pain today', 'ไม่ได้เจ็บหน้าอก',
+                 # ล้ม compounds that are not a fall.
+                 'ล้มเหลว', 'ล้มเลิก', 'โครงการนี้ล้มเหลว', 'เขาล้มเลิกแผนนั้น']:
         assert not needs_help(text), text
 
 
