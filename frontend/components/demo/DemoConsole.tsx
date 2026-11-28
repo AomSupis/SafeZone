@@ -24,14 +24,6 @@ const TAPS: { action: CompanionAction; label: string }[] = [
   { action: 'need_help', label: 'Need help' }, { action: 'cannot_see', label: "Can't see her" }, { action: 'home', label: 'Taking her home' },
 ];
 
-/** What the phone frame can show: the whole app from its sign-in page, or either side already signed in. */
-const PHONE_VIEWS = [
-  { id: 'signin', label: 'Sign in', src: '/' },
-  { id: 'caregiver', label: 'Caregiver', src: '/caregiver?preview=1' },
-  { id: 'patient', label: 'Care receiver', src: '/patient?preview=1' },
-] as const;
-type PhoneView = (typeof PHONE_VIEWS)[number]['id'];
-
 const EVERYDAY = ['temple', 'friend', 'hospital', 'nok-out'];
 const PROBLEMS = ['slips-out', 'wrong-turn', 'signal', 'help', 'fall'];
 const STEP_TEXT: Record<string, string> = {
@@ -120,11 +112,7 @@ export default function DemoConsole() {
   const [lasts, setLasts] = useState(90);
   const [running, setRunning] = useState<string | null>(null);
   const [tab, setTab] = useState<'cases' | 'manual'>('cases');
-  const [phoneView, setPhoneView] = useState<PhoneView>('caregiver');
-  const [phoneOpened, setPhoneOpened] = useState<PhoneView[]>(['caregiver']);
-  const [phoneLoads, setPhoneLoads] = useState<Partial<Record<PhoneView, number>>>({});
-  const showPhone = (v: PhoneView) => { setPhoneView(v); setPhoneOpened((o) => (o.includes(v) ? o : [...o, v])); };
-  const reloadPhone = (v: PhoneView) => setPhoneLoads((l) => ({ ...l, [v]: (l[v] ?? 0) + 1 }));
+  const [phoneLoads, setPhoneLoads] = useState(0);
   const [planTo, setPlanTo] = useState(DESTINATIONS[0].id);
   const [error, setError] = useState('');
   const [otherConsole, setOtherConsole] = useState(false);
@@ -495,7 +483,7 @@ export default function DemoConsole() {
               {lineInfo ? <p>Token {lineInfo.token ? 'set' : 'MISSING'} · secret {lineInfo.secret ? 'set' : 'MISSING'} · your LINE {lineInfo.demo_user ? 'linked' : 'MISSING (send “join CODE” from your phone)'} · family notices {lineInfo.family ? 'on' : 'off'}{lineInfo.demo_user_invalid ? '. SAFEZONE_DEMO_LINE_USER_ID is not a LINE user ID (U + 32 characters), so it is ignored.' : ''}</p> : <p>Can’t read the API’s LINE settings.</p>}
               <label className="dm-check"><input type="checkbox" checked={phone} onChange={(e) => { setPhone(e.target.checked); phoneTaps.current = e.target.checked; }} /> I’ll tap on my phone (scenarios skip their taps)</label>
             </details>
-            <a href="/caregiver?preview=1" target="_blank" rel="noreferrer" className="dm-link">Caregiver app ↗</a>
+            <a href="/" target="_blank" rel="noreferrer" className="dm-link">Open the app ↗</a>
           </div>
           {demo === false && <p className="dm-warn" role="alert">Demo mode is off. Start it with <code>./scripts/demo.sh</code>.</p>}
           {otherConsole && <p className="dm-warn" role="alert">Another demo console is also moving Mum (another tab or browser). Close it, or readings jump between two places and raise an alert each time.</p>}
@@ -586,15 +574,10 @@ export default function DemoConsole() {
         <p className="dm-legend"><i className="z" />Safe zone <i className="o" />Outing zone <i className="r" />Planned route <i className="t" />Where she has been</p>
       </div>
 
+      {/* The whole app, as at localhost:3000: the welcome page, then sign in as the caregiver or the care receiver. */}
       <section className="dm-phone" aria-label="The app">
-        <div className="dm-seg dm-phone-seg" role="tablist" aria-label="Which app the phone shows">
-          {PHONE_VIEWS.map((v) => <button key={v.id} role="tab" aria-selected={phoneView === v.id} className={phoneView === v.id ? 'on' : ''} onClick={() => showPhone(v.id)}>{v.label}</button>)}
-          <button className="dm-phone-reload" onClick={() => reloadPhone(phoneView)} aria-label="Start this app again from its first screen" title="Start again">↻</button>
-        </div>
-        {/* Each app keeps its place while another is shown; one is loaded the first time it is picked. */}
-        {PHONE_VIEWS.filter((v) => phoneOpened.includes(v.id)).map((v) => (
-          <iframe key={`${v.id}-${phoneLoads[v.id] ?? 0}`} src={v.src} title={v.label} hidden={phoneView !== v.id} />
-        ))}
+        <iframe key={phoneLoads} src="/" title="SafeZone app" />
+        <button className="dm-small dm-phone-reload" onClick={() => setPhoneLoads((n) => n + 1)} title="Reload the phone">↻ Reload phone</button>
       </section>
     </div>
   );
