@@ -53,6 +53,11 @@ const en = {
   thresholdsNote: "Thresholds to be confirmed by the team's health lead",
   loading: 'Loading sample data…',
   failed: 'Cannot load the sample health data. Start the backend.',
+  // Patient app ("My health" on the home screen).
+  patientOpen: 'My health',
+  patientOpenDesc: 'Heart rate, steps and sleep',
+  patientIntro: 'Your heart rate, steps and sleep. This is sample data, not from your watch yet.',
+  patientBack: 'Back',
 };
 
 export type HealthDict = typeof en;
@@ -98,6 +103,10 @@ const th: HealthDict = {
   thresholdsNote: 'เกณฑ์ต่าง ๆ รอผู้ดูแลด้านสุขภาพของทีมยืนยัน',
   loading: 'กำลังโหลดข้อมูลตัวอย่าง…',
   failed: 'โหลดข้อมูลสุขภาพตัวอย่างไม่ได้ กรุณาเปิด backend',
+  patientOpen: 'สุขภาพของฉัน',
+  patientOpenDesc: 'หัวใจ ก้าวเดิน และการนอน',
+  patientIntro: 'อัตราการเต้นของหัวใจ ก้าวเดิน และการนอนของคุณ นี่เป็นข้อมูลตัวอย่าง ยังไม่ได้มาจากนาฬิกาของคุณ',
+  patientBack: 'กลับ',
 };
 
 export const HEALTH_DICTS: Record<HealthLang, HealthDict> = { en, th };

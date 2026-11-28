@@ -24,3 +24,14 @@
 .hz-home-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .hz-home-grid .cg-btn{padding:0 8px;gap:6px}
 .hz-stale,.hz-stale strong{opacity:.55}
+
+/* Patient app (components/entry/PatientHealth.tsx). The caregiver tokens and a few rules live under .cg-shell,
+   which the patient screen doesn't have, so repeat just what the cards need here. */
+.sz-patient .hz-patient{--paper:#FFFFFF;--ink:#1F1B18;--muted:#6E665F;--hair:#E4DFD8;--outline:#D6CFC7;--brand:#6B3F69;--brand-dark:#522F50;--brand-tint:#EFE4EE;--red:#B42318;--red-tint:#FDE8E6;--red-ink:#7A1A12;--grey:#3F3A36;--grey-tint:#E9E5E1;
+  display:flex;flex-direction:column;gap:16px}
+.sz-patient .hz-patient .ci-top{margin-bottom:14px}
+.sz-patient .hz-patient h1{margin:0!important}
+.sz-patient .hz-patient h2,.sz-patient .hz-patient p{margin:0}
+.sz-patient .hz-patient .cg-btn{font-size:15px;font-weight:500}
+.sz-patient .hz-patient .cg-btn-outline{background:var(--paper);border:1px solid var(--outline);color:var(--ink)}
+.sz-patient .hz-patient .cg-btn-outline svg{color:var(--brand)}

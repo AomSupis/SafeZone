@@ -17,6 +17,19 @@ test('every card label says sample data in both languages, and Thai has every ke
   assert.equal(HEALTH_DICTS.en.roadmap, 'Roadmap');
 });
 
+test('the patient screen has its own copy in both languages', () => {
+  for (const lang of ['en', 'th']) {
+    for (const key of ['patientOpen', 'patientOpenDesc', 'patientIntro', 'patientBack']) {
+      assert.equal(typeof HEALTH_DICTS[lang][key], 'string', `${lang}.${key}`);
+      assert.ok(HEALTH_DICTS[lang][key].length > 0, `${lang}.${key}`);
+    }
+  }
+  assert.equal(HEALTH_DICTS.en.patientOpen, 'My health');
+  assert.equal(HEALTH_DICTS.th.patientOpen, 'สุขภาพของฉัน');
+  assert.ok(HEALTH_DICTS.en.patientIntro.includes('sample data'));
+  assert.ok(HEALTH_DICTS.th.patientIntro.includes('ตัวอย่าง'));
+});
+
 test('the warning follows the backend flag, hides when stale, and names who was alerted', () => {
   assert.equal(hrWarning(null), false);
   assert.equal(hrWarning(live()), true);

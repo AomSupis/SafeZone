@@ -8,7 +8,9 @@ import CaregiverApp from '../caregiver/CaregiverApp';
 import CheckInFeed from '../checkins/CheckInFeed';
 import CompanionChat from '../companion/CompanionChat';
 import GentleCheckIn from '../companion/GentleCheckIn';
+import PatientHealth from './PatientHealth';
 import { COMPANION_SESSION } from '../../lib/companion';
+import { HEALTH_DICTS } from '../../lib/health';
 import { readDemoSession, roleHome, SESSION_KEY, type DemoRole, type DemoSession } from '../../lib/demo-session';
 
 export default function DemoHome({ role }: { role: DemoRole }) {
@@ -18,6 +20,7 @@ export default function DemoHome({ role }: { role: DemoRole }) {
   const [preview, setPreview] = useState(false);
   const [checkins, setCheckins] = useState(false);
   const [conversation, setConversation] = useState(false);
+  const [health, setHealth] = useState(false);
   useEffect(() => {
     // The existing presentation console embeds the caregiver view independently.
     if (role === 'caregiver' && new URLSearchParams(window.location.search).get('preview') === '1') { setPreview(true); return; }
@@ -37,6 +40,7 @@ export default function DemoHome({ role }: { role: DemoRole }) {
     <CaregiverApp/>
   </div>;
   if (checkins) return <div className="sz-entry" lang={lang}><div className="sz-patient sz-patient-checkins"><CheckInFeed author={session} onBack={() => setCheckins(false)}/></div></div>;
+  if (health) return <div className="sz-entry" lang={lang}><div className="sz-patient sz-patient-checkins"><PatientHealth onBack={() => setHealth(false)}/></div></div>;
   if (conversation) return <div className="sz-entry" lang={lang}><div className="sz-patient sz-patient-checkins"><CompanionChat person={session} onBack={() => setConversation(false)}/></div></div>;
   return <div className="sz-entry" lang={lang}><div className="sz-patient">
     <div className="sz-patient-top"><BrandLogo size="compact"/><div className="sz-patient-tools"><LanguageSwitch lang={lang} onChange={setLang}/><button className="sz-back" onClick={logout}>{t.logout}</button></div></div>
@@ -46,6 +50,7 @@ export default function DemoHome({ role }: { role: DemoRole }) {
     <p className="sz-intro">{t.homeIntro}</p>
     <GentleCheckIn onTalk={() => setConversation(true)}/>
     <button className="sz-patient-action" onClick={() => setCheckins(true)}><span aria-hidden="true">☷</span><span><strong>{t.day}</strong><small>{t.dayDesc}</small></span><span aria-hidden="true">›</span></button>
+    <button className="sz-patient-action" onClick={() => setHealth(true)}><span aria-hidden="true">♥</span><span><strong>{HEALTH_DICTS[lang].patientOpen}</strong><small>{HEALTH_DICTS[lang].patientOpenDesc}</small></span><span aria-hidden="true">›</span></button>
     <footer className="sz-entry-footer">{t.homeFooter}<br/><span>{t.homeFooterNote}</span></footer>
   </div></div>;
 }
