@@ -6,8 +6,8 @@ import type { EmergencyContact, Outing, OutingInput, Place, Snapshot, UiAlert, Z
 export type Screen =
   | { name: 'home' } | { name: 'history' } | { name: 'call'; at: string } | { name: 'share' }
   | { name: 'alert'; key: string | null } | { name: 'settings' } | { name: 'who' }
-  | { name: 'zones' } | { name: 'place' } | { name: 'contacts' } | { name: 'checkins' } | { name: 'care-reports' }
-  | { name: 'outings' } | { name: 'outing'; id: string | null } | { name: 'health' };
+  | { name: 'zones' } | { name: 'place' } | { name: 'contacts' } | { name: 'story' } | { name: 'care-reports' }
+  | { name: 'outings' } | { name: 'outing'; id: string | null } | { name: 'health' } | { name: 'timeline' };
 
 /** The signed-in demo profile, when the app runs inside the login flow (absent in the /demo console preview). */
 export type Session = { name: string; logout: () => void };

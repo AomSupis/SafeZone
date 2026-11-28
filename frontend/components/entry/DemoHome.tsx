@@ -11,7 +11,7 @@ import PatientHealth from './PatientHealth';
 import PatientSettings from './PatientSettings';
 import TabBar from '../nav/TabBar';
 import { COMPANION_SESSION } from '../../lib/companion';
-import { PATIENT_START, patientActiveTab, patientBarVisible, patientLeaveConversation, patientSelect, patientTalk, type PatientState } from '../../lib/tabs';
+import { PATIENT_START, PATIENT_TAB_IDS, patientActiveTab, patientBarVisible, patientLeaveConversation, patientSelect, patientTalk, type PatientState } from '../../lib/tabs';
 import { readDemoSession, roleHome, SESSION_KEY, type DemoRole, type DemoSession } from '../../lib/demo-session';
 
 export default function DemoHome({ role }: { role: DemoRole }) {
@@ -40,7 +40,7 @@ export default function DemoHome({ role }: { role: DemoRole }) {
   const tab = state.tab;
   const content = state.conversation
     ? <div className="sz-patient sz-patient-checkins"><CompanionChat person={session} onBack={() => setState(patientLeaveConversation)}/></div>
-    : tab === 'updates' ? <div className="sz-patient sz-patient-checkins"><CheckInFeed author={session}/></div>
+    : tab === 'story' ? <div className="sz-patient sz-patient-checkins"><CheckInFeed author={session}/></div>
     : tab === 'health' ? <div className="sz-patient sz-patient-checkins"><PatientHealth/></div>
     : tab === 'settings' ? <div className="sz-patient"><PatientSettings session={session} onLogout={logout}/></div>
     : <div className="sz-patient">
@@ -54,6 +54,6 @@ export default function DemoHome({ role }: { role: DemoRole }) {
     </div>;
   return <div className="sz-entry" lang={lang}><div className="sz-patient-frame">
     {content}
-    {patientBarVisible(state) && <TabBar lang={lang} active={patientActiveTab(state)} onSelect={(next) => setState((s) => patientSelect(s, next))}/>}
+    {patientBarVisible(state) && <TabBar lang={lang} tabs={PATIENT_TAB_IDS} active={patientActiveTab(state)} onSelect={(next) => setState((s) => patientSelect(s, next))}/>}
   </div></div>;
 }

@@ -13,7 +13,7 @@ const MAX_BYTES = 25 * 1024 * 1024;
 const ACCEPT = 'image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime';
 const TEXT = {
   en: {
-    title: 'Updates', back: 'Back', eyebrow: 'LITTLE MOMENTS, SHARED', intro: 'A photo, a few words, a moment together.',
+    title: 'Story', back: 'Back', eyebrow: 'LITTLE MOMENTS, SHARED', intro: 'A photo, a few words, a moment together.',
     shared: 'Shared with your care circle', patient: 'Receiving care', caregiver: 'Caregiver',
     compose: 'Share a moment', placeholder: 'How is your day going?', add: 'Add photos or video',
     limits: 'Up to 4 files · 25 MB each · JPG, PNG, WebP, GIF, MP4, WebM or MOV',
@@ -28,7 +28,7 @@ const TEXT = {
     note: 'Demo · Posts and media are saved on this computer. Both roles use the same demo care circle.', media: 'Update attachment',
   },
   th: {
-    title: 'อัปเดต', back: 'กลับ', eyebrow: 'แบ่งปันช่วงเวลาเล็ก ๆ ของเรา', intro: 'หนึ่งภาพ ข้อความสั้น ๆ และช่วงเวลาที่ได้ใกล้กัน',
+    title: 'เรื่องราว', back: 'กลับ', eyebrow: 'แบ่งปันช่วงเวลาเล็ก ๆ ของเรา', intro: 'หนึ่งภาพ ข้อความสั้น ๆ และช่วงเวลาที่ได้ใกล้กัน',
     shared: 'แบ่งปันกับคนที่ดูแลคุณ', patient: 'ผู้รับการดูแล', caregiver: 'ผู้ดูแล',
     compose: 'แบ่งปันช่วงเวลาของคุณ', placeholder: 'วันนี้เป็นอย่างไรบ้าง?', add: 'เพิ่มรูปภาพหรือวิดีโอ',
     limits: 'สูงสุด 4 ไฟล์ · ไฟล์ละไม่เกิน 25 MB · JPG, PNG, WebP, GIF, MP4, WebM หรือ MOV',

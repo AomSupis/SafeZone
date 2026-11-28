@@ -3,6 +3,8 @@
 .sz-tabbar *{box-sizing:border-box}
 .sz-tabbar:lang(th){font-family:'Noto Sans Thai',Nunito,system-ui,sans-serif}
 .sz-tabbar ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px}
+/* The caregiver bar has five tabs (Home · Timeline · Story · Health · Settings); the patient bar keeps four. */
+.sz-tabbar ul[data-count="5"]{grid-template-columns:repeat(5,minmax(0,1fr))}
 .sz-tabbar li{margin:0;padding:0;min-width:0}
 .sz-tab{width:100%;min-height:64px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:0;border-radius:var(--r-md);background:transparent;color:#5e534c;padding:8px 2px;margin:4px 0;cursor:pointer;font-family:inherit;font-weight:500;font-size:14px;line-height:1.25;-webkit-tap-highlight-color:transparent}
 .sz-tab:hover{background:#f3eaf1}
