@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field, field_validator
 if __package__:
     from .clock import MAX_SPEED, clock
     from .geofencing import assess
-    from . import line_notify, health_alert, health_live, health_sample, voice_checkin_contract
+    from . import line_notify, health_alert, health_live, health_providers, health_sample, voice_checkin_contract
     from .ladder import service as incidents, store as ladder_store
     from .ladder.states import IllegalTransition
     from .ladder.dispatcher import Dispatcher
@@ -32,6 +32,7 @@ else:
     from ladder.dispatcher import Dispatcher
     import health_alert
     import health_live
+    import health_providers
     import health_sample
     import voice_checkin_contract
     from outings import due_prompts, iso, outing_zone, parse, status as outing_status
@@ -664,7 +665,7 @@ def incident_row(db, patient_id, incident_id):
 @app.get('/patients/{patient_id}/health/sample')
 def get_health_sample(patient_id: str):
     require_patient_id(patient_id)
-    return health_sample.sample(patient_id, clock.now())
+    return health_providers.week(patient_id, clock.now())
 
 
 @app.get('/patients/{patient_id}/health/live')
@@ -674,7 +675,8 @@ def get_health_live(patient_id: str):
     now = clock.now()
     with database() as db:
         readings = health_alert.load_readings(db, patient_id, now)
-        resting = health_sample.sample(patient_id, now)['days'][-1]['resting_hr']
+        week = health_providers.week(patient_id, now)
+        resting = week['days'][-1]['resting_hr']
         payload = health_live.live_sample(
             patient_id, now, readings, resting,
             stale_after_s=health_live.signal_stale_after_s(clock.enabled, clock.speed if clock.enabled else 1.0))
@@ -691,6 +693,7 @@ def get_health_live(patient_id: str):
                     'incident_id': rendered['id'], 'stage': rendered['stage'], 'status': rendered['status'],
                     'mock': rendered['mock'], 'sample': True, 'source': source,
                 }
+        payload['provider'] = week['provider']
         return payload
 
 

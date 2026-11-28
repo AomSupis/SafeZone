@@ -12,11 +12,11 @@ from typing import Literal
 
 if __package__:
     from .health_live import Reading, cooldown_s, debounce_s, iso, live_sample, signal_stale_after_s
-    from .health_sample import sample as week_sample
+    from .health_providers import week as provider_week
     from .ladder import service as incidents
 else:
     from health_live import Reading, cooldown_s, debounce_s, iso, live_sample, signal_stale_after_s
-    from health_sample import sample as week_sample
+    from health_providers import week as provider_week
     from ladder import service as incidents
 
 Action = Literal['none', 'debouncing', 'cooldown', 'opened', 'attached', 'exists']
@@ -77,7 +77,7 @@ def evaluate(db: sqlite3.Connection, patient_id: str, now: datetime, *, demo: bo
     """Inspect the latest readings and, if a fresh spike has lasted long enough, open or attach an incident."""
     create_tables(db)
     readings = load_readings(db, patient_id, now)
-    resting = week_sample(patient_id, now)['days'][-1]['resting_hr']
+    resting = provider_week(patient_id, now)['days'][-1]['resting_hr']
     live = live_sample(patient_id, now, readings, resting, stale_after_s=signal_stale_after_s(demo, speed))
     row = _state(db, patient_id)
     last_alerted = row['last_alerted_at'] if row else None

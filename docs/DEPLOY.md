@@ -21,6 +21,10 @@ writable by anyone who finds it.
 | `SAFEZONE_HR_THRESHOLD_CEILING_BPM` | `150` | Upper bound of the sample HR threshold. |
 | `SAFEZONE_HR_DEBOUNCE_S` | `30` | Seconds on the API clock a sample spike must last before it opens or attaches a ladder incident. |
 | `SAFEZONE_HR_COOLDOWN_S` | `600` | Seconds on the API clock before a new HR incident can open after the last one. |
+| `SAFEZONE_HEALTH_PROVIDER` | `sample` | `sample` or `garmin`. Falls back to sample if Garmin credentials are missing or invalid. |
+| `GARMIN_API_KEY` | unset | Read by `GarminProvider`. Not sufficient on its own to read heart-rate data. Never commit the value. |
+| `GARMIN_CLIENT_ID` / `GARMIN_CLIENT_SECRET` / `GARMIN_ACCESS_TOKEN` | unset | Official Garmin Health API OAuth (program client + user access token). |
+| `GARMIN_EXPORT_PATH` | unset | Path to a Garmin personal-data export JSON file. This is what makes the Garmin provider live today. |
 | `SAFEZONE_LINE_NOTIFIER` | `mock` | Alert ladder LINE step: `mock` records "mock, nothing was sent". `module.path:factory` loads a real adapter (Sara's LINE client). See `docs/ALERT_LADDER.md`. |
 | `SAFEZONE_CALL_NOTIFIER` | `mock` | Alert ladder phone step. Keep `mock`: nothing is dialled. |
 
