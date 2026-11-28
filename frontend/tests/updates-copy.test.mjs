@@ -13,7 +13,9 @@ test("the photo feed is called Updates (EN) and อัปเดต (TH), not Che
   const entry = read('../lib/entry-i18n.ts');
   assert.match(entry, /day: 'Updates'/);
   assert.match(entry, /day: 'อัปเดต'/);
-  assert.match(read('../components/caregiver/Home.tsx'), /'อัปเดต' : 'Updates'/);
+  const tabs = read('../lib/tabs.ts');
+  assert.match(tabs, /updates: 'Updates'/);
+  assert.match(tabs, /updates: 'อัปเดต'/);
 });
 
 test('the LINE outing check-in and the voice check-in keep their wording', () => {

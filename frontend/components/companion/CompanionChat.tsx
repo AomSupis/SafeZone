@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from 'react';
 import { companionCall, COMPANION_SESSION, CARE_WORDS, type Conversation, type CareReport, type Message } from '../../lib/companion';
 import { useEntryLanguage } from '../../lib/entry-i18n';
 import type { DemoSession } from '../../lib/demo-session';
-import LanguageSwitch from '../entry/LanguageSwitch';
 import ReportView from './ReportView';
 import VoicePanel, { VOICE_WORDS } from './VoicePanel';
 import type { VoiceConversation } from '../../lib/voice-conversation';
@@ -13,7 +12,7 @@ import BrandLogo from '../brand/BrandLogo';
 import { REPORT_WORDS } from '../../lib/care-overview';
 
 export default function CompanionChat({ person, onBack }: { person: DemoSession; onBack: () => void }) {
-  const { lang, setLang } = useEntryLanguage(); const t = CARE_WORDS[lang];
+  const { lang } = useEntryLanguage(); const t = CARE_WORDS[lang];
   const [chat, setChat] = useState<Conversation | null>(null);
   const [report, setReport] = useState<CareReport | null>(null);
   const [onlineAvailable, setOnlineAvailable] = useState(false);
@@ -92,7 +91,7 @@ export default function CompanionChat({ person, onBack }: { person: DemoSession;
   function reset() { voice.current?.pause(); void live.current?.stop().catch(() => undefined); setLiveBusy(false); setChat(null); setReport(null); setSharing(false); setKept(false); setError(''); setPending(''); pendingRef.current = ''; startId.current = null; request.current = null; try { sessionStorage.removeItem(COMPANION_SESSION); } catch { /* no persisted session */ } }
   const errorText = error === 'model_unavailable' ? t.modelError : error === 'no_patient_messages' ? t.emptyReport : error === 'session_limit' ? t.limit : t.error;
   return <div className="ai-page" lang={lang}>
-    <div className="ai-top"><button className="ai-link" onClick={onBack}>← {t.back}</button><BrandLogo size="small"/><LanguageSwitch lang={lang} onChange={setLang}/></div>
+    <div className="ai-top"><button className="ai-link" onClick={onBack}>← {t.back}</button><BrandLogo size="small"/></div>
     <p className="ai-eyebrow">{t.nurse}</p><h1>{report ? t.summary : t.title}</h1><p className="ai-intro">{t.intro}</p>
     {error && <p role="alert" className="ai-error">{errorText}</p>}
     {restoring ? <p role="status">{t.starting}</p> : report ? <>

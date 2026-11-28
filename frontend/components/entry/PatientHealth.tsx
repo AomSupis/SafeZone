@@ -5,14 +5,13 @@ import { useEntryLanguage } from '../../lib/entry-i18n';
 import { DICTS } from '../../lib/caregiver/i18n';
 import { ageSeconds, isStale } from '../../lib/caregiver/data';
 import { HEALTH_DICTS, liveIsStale } from '../../lib/health';
-import LanguageSwitch from './LanguageSwitch';
 import BrandLogo from '../brand/BrandLogo';
 import HealthCards from '../health/HealthCards';
 import { useDemoNow } from '../health/useDemoNow';
 import { useHealth } from '../health/useHealth';
 
-export default function PatientHealth({ onBack }: { onBack: () => void }) {
-  const { lang, setLang } = useEntryLanguage();
+export default function PatientHealth() {
+  const { lang } = useEntryLanguage();
   const h = HEALTH_DICTS[lang];
   const t = DICTS[lang];
   const now = useDemoNow();
@@ -24,7 +23,7 @@ export default function PatientHealth({ onBack }: { onBack: () => void }) {
   const garmin = sample?.provider?.garmin ?? live?.provider?.garmin;
 
   return <div className="ci-feed hz-patient" lang={lang}>
-    <div className="ci-top"><button type="button" className="ci-back" onClick={onBack}>← {h.patientBack}</button><BrandLogo size="small"/><LanguageSwitch lang={lang} onChange={setLang}/></div>
+    <div className="ci-top"><BrandLogo size="small"/></div>
     <h1>{h.patientOpen}</h1>
     <HealthCards
       lang={lang}
