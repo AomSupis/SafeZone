@@ -35,6 +35,7 @@ export default function Welcome() {
       <p className="sz-eyebrow">{t.eyebrow}</p>
       <h1>{t.title}</h1>
       <p className="sz-intro">{t.intro}</p>
+      <p className="sz-note">{t.forWho}</p>
       <h2>{t.choose}</h2>
       <div className="sz-role-list">
         <button className={`sz-role ${role === 'patient' ? 'selected' : ''}`} aria-pressed={role === 'patient'} onClick={() => setRole('patient')}>

@@ -1,5 +1,7 @@
 # SafeZone — GPS Tracking and Geofencing Foundation
 
+SafeZone is for people living with memory or cognitive difficulties, including dementia, after a stroke or from medication side effects, and the families who care for them.
+
 **Demo only.** Uses synthetic GPS coordinates. Not a medical device, emergency system, or secure patient-tracking product. No authentication is provided in this prototype. Do not insert real personal/location data.
 
 ## What works
