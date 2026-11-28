@@ -11,6 +11,7 @@ import type { Zone, Risk, Location } from '../../lib/caregiver/data';
 import { awayHeading, demoSecondsToHhmmss, idle, metres, offset, startRoute, startWander, step, tickPlan, type Coord, type Mode, type Walker } from '../../lib/demo/engine';
 import { fetchRoute } from '../../lib/demo/routing';
 import { nextStamp } from '../../lib/demo/stamp';
+import { newlyFound } from '../../lib/demo/found';
 import { SCENARIOS, dueSteps, type CompanionAction, type Scenario } from '../../lib/demo/scenarios';
 import { HOME_AT, PEOPLE, PLACES, person, place as placeById, type PersonId } from '../../lib/caregiver/patient';
 import { zonedIso, zonedParts } from '../../lib/caregiver/outings';
@@ -56,6 +57,7 @@ export default function DemoConsole() {
   const walker = useRef<Walker>(idle(HOME));
   const trail = useRef<Coord[]>([]);
   const lastStamp = useRef(0);
+  const foundIds = useRef<Set<number> | null>(null);
   const signalOff = useRef(false);
   const modeRef = useRef<Mode>('walk');
   const destRef = useRef<Dest | null>(null);
@@ -274,13 +276,14 @@ export default function DemoConsole() {
     async function poll() {
       try {
         const sentAt = Date.now();
-        const [info, zones, history, risk, alerts, outings] = await Promise.all([
+        const [info, zones, history, risk, alerts, outings, foundList] = await Promise.all([
           call<ClockInfo>('/demo/clock'),
           call<{ zones: Zone[] }>(`/patients/${PATIENT_ID}/safe-zones`),
           call<Location[]>(`/patients/${PATIENT_ID}/history?limit=1`),
           call<Risk[]>(`/patients/${PATIENT_ID}/risk/history?limit=1`),
           call<{ id: number; acknowledged_at: string | null }[]>(`/patients/${PATIENT_ID}/alerts?limit=100`),
           call<{ outings: Outing[] }>(`/patients/${PATIENT_ID}/outings`),
+          call<{ id: number; status: string }[]>(`/patients/${PATIENT_ID}/incidents?status=found`),
         ]);
         if (!active) return;
         syncClock(info, (sentAt + Date.now()) / 2); setSpeed(info.speed); setDemo(info.enabled);
@@ -294,6 +297,15 @@ export default function DemoConsole() {
           prev.current.setup = true;
           if (zones.zones.length === 0) { await ensureHomeZone(); await seedDiary(); }
           if (latest) { walker.current = idle([latest.longitude, latest.latitude]); setPosition([latest.longitude, latest.latitude]); } else await place(HOME);
+        }
+        // B2: Found ends the story. Stop the walk and any scenario and put Mum at Home (a resting reading), so the
+        // heart-rate sample drops back to resting and no new incident opens while the demo keeps ticking.
+        const found = newlyFound(foundIds.current, foundList);
+        foundIds.current = found.seen;
+        if (found.fresh.length > 0 && info.enabled) {
+          scenario.current = null; setRunning(null);
+          await place(HOME);
+          addLog('Found: Mum is back home, the walk is stopped and her heart rate is back to resting', 'good');
         }
         // Event log from changes
         const p = prev.current;
