@@ -176,3 +176,56 @@ def test_health_live_cooldown_blocks_a_second_incident(client, monkeypatch):
         assert len(open_ids) == 1 and open_ids[0] != rid
     finally:
         _disable_clock()
+
+
+def _line_waves(incident):
+    """Steps that queued LINE deliveries to the family, and the total LINE deliveries."""
+    waves = [s for s in incident['steps'] if any(d['channel'] == 'line' for d in s['deliveries'])]
+    return waves, sum(1 for s in waves for d in s['deliveries'] if d['channel'] == 'line')
+
+
+def test_health_long_spike_sends_exactly_one_line_wave(client, monkeypatch):
+    """R2-N1: a spike that outlasts the debounce several times must not re-notify the family."""
+    monkeypatch.setenv('SAFEZONE_HR_DEBOUNCE_S', '30')
+    monkeypatch.setenv('SAFEZONE_HR_COOLDOWN_S', '600')
+    t0 = datetime(2026, 11, 22, 12, 0, tzinfo=timezone.utc)
+    try:
+        _enable_clock(t0)
+        for i in range(3):
+            _post(client, t0 - timedelta(seconds=180 - i * 90), 0, scenario='wandering')
+        for s in range(5, 301, 5):  # 5 minutes of fresh above-threshold readings, polling as the app does
+            clock.set(to=t0 + timedelta(seconds=s))
+            _post(client, t0 + timedelta(seconds=s), 0, scenario='wandering')
+            client.get('/patients/p/incidents')
+        incidents = client.get('/patients/p/incidents').json()
+        assert len(incidents) == 1
+        waves, deliveries = _line_waves(incidents[0])
+        recipients = [r for r in client.get('/patients/p/recipients').json()['recipients'] if 'line' in r['channels']]
+        assert len(waves) == 1, [w['kind'] for w in waves]
+        assert deliveries == len(recipients) >= 1
+        assert not any(st['kind'] == 'health' for st in incidents[0]['steps'])
+    finally:
+        _disable_clock()
+
+
+def test_health_attach_to_zone_exit_adds_one_wave_only(client, monkeypatch):
+    """Zone-exit wave + exactly one health wave, however long the spike lasts."""
+    monkeypatch.setenv('SAFEZONE_HR_DEBOUNCE_S', '30')
+    monkeypatch.setenv('SAFEZONE_HR_COOLDOWN_S', '600')
+    t0 = datetime(2026, 11, 22, 12, 0, tzinfo=timezone.utc)
+    try:
+        _enable_clock(t0)
+        client.put('/patients/p/safe-zones', json={'zones': [{'name': 'Home', 'latitude': 0, 'longitude': 0, 'radius_m': 100}]})
+        _post(client, t0 - timedelta(seconds=240), 0)
+        for i in range(4):
+            _post(client, t0 - timedelta(seconds=180 - i * 60), 0.003 + i * 0.0001)
+        for s in range(5, 301, 5):
+            clock.set(to=t0 + timedelta(seconds=s))
+            _post(client, t0 + timedelta(seconds=s), 0.004)
+            client.get('/patients/p/incidents')
+        incidents = client.get('/patients/p/incidents').json()
+        assert len(incidents) == 1
+        waves, _ = _line_waves(incidents[0])
+        assert [w['kind'] for w in waves] == ['line', 'health']
+    finally:
+        _disable_clock()

@@ -106,7 +106,10 @@ def evaluate(db: sqlite3.Connection, patient_id: str, now: datetime, *, demo: bo
     opened = _open(db, patient_id)
     note = sample_note(bpm, threshold, resting)
     if opened:
-        if not incidents.attach_health(db, opened['id'], now, note):
+        # One LINE wave per incident: an incident that a heart-rate alert opened already told the family,
+        # and attach_health itself refuses a second health step.
+        hr_origin = db.execute("SELECT 1 FROM alerts WHERE id=? AND kind='heart_rate'", (opened['alert_id'],)).fetchone()
+        if hr_origin or not incidents.attach_health(db, opened['id'], now, note):
             return 'exists'
         _save(db, patient_id, row['above_since'] if row and row['above_since'] else iso(now),
               iso(now), opened['id'], bpm)
