@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {HEALTH_DICTS, HR_TREND_MAX, activityLabel, deviceButtons, familyAlertLine, formatSteps, hrWarning, liveIsStale, pushTick, sleepParts, trendPoints, weekBars, weekday} from '../lib/health.ts';
+import {HEALTH_DICTS, HR_TREND_MAX, activityLabel, familyAlertLine, formatSteps, hrWarning, liveIsStale, pushTick, sleepParts, trendPoints, weekBars, weekday} from '../lib/health.ts';
 
 const live = (over = {}) => ({
   patient_id: 'p', sample: true, label: 'Sample data, not from a real device', at: '2026-11-28T03:00:00+00:00', tick_s: 5,
@@ -14,7 +14,7 @@ test('every card label says sample data in both languages, and Thai has every ke
   assert.equal(HEALTH_DICTS.en.sampleLabel, 'Sample data, not from a real device');
   assert.ok(HEALTH_DICTS.th.sampleLabel.includes('ตัวอย่าง'));
   assert.deepEqual(Object.keys(HEALTH_DICTS.th).sort(), Object.keys(HEALTH_DICTS.en).sort());
-  assert.equal(HEALTH_DICTS.en.roadmap, 'Roadmap');
+  assert.equal(HEALTH_DICTS.en.roadmap, undefined, 'the connect rows are demo switches now, not Roadmap');
 });
 
 test('the patient screen has its own copy in both languages', () => {
@@ -85,19 +85,3 @@ test('numbers and weekdays are localised without a timezone shift', () => {
   assert.ok(weekday('2026-11-28', 'th').length > 0);
 });
 
-test('Whoop and Apple Watch stay roadmap; Garmin is not-configured unless the provider is live', () => {
-  const h = HEALTH_DICTS.en;
-  const idle = deviceButtons(h, {status: 'unconfigured'});
-  assert.deepEqual(idle.map((b) => b.id), ['whoop', 'apple_watch', 'garmin']);
-  assert.equal(idle[0].kind, 'roadmap');
-  assert.equal(idle[1].kind, 'roadmap');
-  assert.equal(idle[2].kind, 'not_configured');
-  assert.equal(idle[2].badge, 'Not configured');
-  assert.equal(idle[2].disabled, true);
-  const live = deviceButtons(h, {status: 'live'});
-  assert.equal(live[2].kind, 'live');
-  assert.equal(live[2].badge, 'Connected');
-  assert.equal(live[2].disabled, false);
-  assert.equal(h.connectGarmin, 'Connect Garmin');
-  assert.ok(h.connectWhoop && h.connectApple);
-});

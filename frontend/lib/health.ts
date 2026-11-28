@@ -1,6 +1,6 @@
 // Health tab (Notion SZ-TASK-49): copy and pure helpers, shared by the caregiver screen and a future patient app.
 // No React and no caregiver context, so the node tests and either app can load this file directly.
-import type { HealthDay, HealthLive, HealthProviderView } from './api';
+import type { HealthDay, HealthLive, HealthPortal, HealthPortalId } from './api';
 
 export type HealthLang = 'en' | 'th';
 
@@ -41,15 +41,21 @@ const en = {
   trendLabel: 'Recent heart-rate readings',
   barsLabel: (title: string) => `${title}, last 7 days`,
   connectTitle: 'Connect a device',
-  roadmap: 'Roadmap',
-  connectWhoop: 'Connect Whoop',
-  connectApple: 'Connect Apple Watch',
-  appleNote: 'Needs a native iOS app (HealthKit)',
-  connectGarmin: 'Connect Garmin',
-  garminNote: 'Official Health API, or a personal data export',
-  garminNotConfigured: 'Not configured',
-  garminConnected: 'Connected',
-  notYet: 'Not available yet',
+  // Demo connection portals (backend/health_portals.py). A switch over sample data, never a vendor link.
+  exportBadge: 'Export',
+  portalConnected: 'Connected · sample data, not from a real device',
+  portalNotConnected: 'Not connected',
+  portalExport: 'Connected · from a Garmin personal data export',
+  connect: 'Connect',
+  disconnect: 'Disconnect',
+  connectAria: (name: string) => `Connect ${name}`,
+  disconnectAria: (name: string) => `Disconnect ${name}`,
+  portalsNote: 'A demo switch. Connecting shows sample readings under that name. No watch account is linked.',
+  portalDemoOnly: 'Available in the demo. Nothing was changed.',
+  portalFailed: 'That did not change just now. Try again.',
+  shownAs: (names: string) => `Shown as ${names} (demo)`,
+  introConnected: (names: string) => `${names} connected for the demo. The readings below are sample data, not from a real device.`,
+  introExport: 'Steps and sleep come from a Garmin personal data export. Heart rate is still sample data.',
   thresholdsNote: "Thresholds to be confirmed by the team's health lead",
   loading: 'Loading sample data…',
   failed: 'Cannot load the sample health data. Start the backend.',
@@ -57,6 +63,7 @@ const en = {
   patientOpen: 'My health',
   patientOpenDesc: 'Heart rate, steps and sleep',
   patientIntro: 'Your heart rate, steps and sleep. This is sample data, not from your watch yet.',
+  patientIntroConnected: (names: string) => `${names} connected for the demo. Your readings below are sample data, not from your watch.`,
   patientBack: 'Back',
 };
 
@@ -91,21 +98,27 @@ const th: HealthDict = {
   trendLabel: 'ค่าหัวใจล่าสุด',
   barsLabel: (title) => `${title} 7 วันที่ผ่านมา`,
   connectTitle: 'เชื่อมต่ออุปกรณ์',
-  roadmap: 'แผนในอนาคต',
-  connectWhoop: 'เชื่อมต่อ Whoop',
-  connectApple: 'เชื่อมต่อ Apple Watch',
-  appleNote: 'ต้องใช้แอป iOS (HealthKit)',
-  connectGarmin: 'เชื่อมต่อ Garmin',
-  garminNote: 'Health API ทางการ หรือไฟล์ส่งออกข้อมูลส่วนตัว',
-  garminNotConfigured: 'ยังไม่ได้ตั้งค่า',
-  garminConnected: 'เชื่อมต่อแล้ว',
-  notYet: 'ยังไม่เปิดให้ใช้',
+  exportBadge: 'ไฟล์ส่งออก',
+  portalConnected: 'เชื่อมต่อแล้ว · ข้อมูลตัวอย่าง ไม่ได้มาจากอุปกรณ์จริง',
+  portalNotConnected: 'ยังไม่ได้เชื่อมต่อ',
+  portalExport: 'เชื่อมต่อแล้ว · จากไฟล์ส่งออกข้อมูลส่วนตัวของ Garmin',
+  connect: 'เชื่อมต่อ',
+  disconnect: 'ยกเลิกการเชื่อมต่อ',
+  connectAria: (name) => `เชื่อมต่อ ${name}`,
+  disconnectAria: (name) => `ยกเลิกการเชื่อมต่อ ${name}`,
+  portalsNote: 'สวิตช์สำหรับเดโม เมื่อเชื่อมต่อจะแสดงค่าตัวอย่างภายใต้ชื่อนั้น ไม่ได้ผูกกับบัญชีนาฬิกาจริง',
+  portalDemoOnly: 'ใช้ได้ในโหมดเดโม ยังไม่มีการเปลี่ยนแปลง',
+  portalFailed: 'ยังเปลี่ยนไม่ได้ในตอนนี้ ลองอีกครั้ง',
+  shownAs: (names) => `แสดงในชื่อ ${names} (เดโม)`,
+  introConnected: (names) => `เชื่อมต่อ ${names} สำหรับเดโมแล้ว ค่าด้านล่างเป็นข้อมูลตัวอย่าง ไม่ได้มาจากอุปกรณ์จริง`,
+  introExport: 'ก้าวเดินและการนอนมาจากไฟล์ส่งออกข้อมูลส่วนตัวของ Garmin ส่วนอัตราการเต้นของหัวใจยังเป็นข้อมูลตัวอย่าง',
   thresholdsNote: 'เกณฑ์ต่าง ๆ รอผู้ดูแลด้านสุขภาพของทีมยืนยัน',
   loading: 'กำลังโหลดข้อมูลตัวอย่าง…',
   failed: 'โหลดข้อมูลสุขภาพตัวอย่างไม่ได้ กรุณาเปิด backend',
   patientOpen: 'สุขภาพของฉัน',
   patientOpenDesc: 'หัวใจ ก้าวเดิน และการนอน',
   patientIntro: 'อัตราการเต้นของหัวใจ ก้าวเดิน และการนอนของคุณ นี่เป็นข้อมูลตัวอย่าง ยังไม่ได้มาจากนาฬิกาของคุณ',
+  patientIntroConnected: (names) => `เชื่อมต่อ ${names} สำหรับเดโมแล้ว ค่าของคุณด้านล่างเป็นข้อมูลตัวอย่าง ยังไม่ได้มาจากนาฬิกาของคุณ`,
   patientBack: 'กลับ',
 };
 
@@ -174,23 +187,86 @@ export function weekday(date: string, lang: HealthLang): string {
   return new Intl.DateTimeFormat(lang === 'th' ? 'th-TH' : 'en-GB', { weekday: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, d)));
 }
 
-export type DeviceButtonKind = 'roadmap' | 'not_configured' | 'live';
-export type DeviceButton = {
-  id: 'whoop' | 'apple_watch' | 'garmin';
-  kind: DeviceButtonKind;
-  label: string;
-  note: string;
-  badge: string;
-  disabled: boolean;
+// ---- Demo connection portals (backend/health_portals.py) ------------------------------------------
+
+export const PORTAL_IDS: readonly HealthPortalId[] = ['garmin', 'whoop', 'apple_watch'];
+const PORTAL_NAMES: Record<HealthPortalId, string> = { garmin: 'Garmin', whoop: 'Whoop', apple_watch: 'Apple Watch' };
+
+/** What the rows show before GET /health/portals answers, or if it fails: every portal a sample switch, not connected. */
+export function defaultPortals(): HealthPortal[] {
+  return PORTAL_IDS.map((id) => ({ id, name: PORTAL_NAMES[id], state: 'disconnected', connected_at: null,
+    source: 'sample', demo: true, label: 'Sample data, not from a real device', switchable: true }));
+}
+
+/** The portal list in the fixed order, falling back to the defaults for anything missing. */
+export function portalList(portals: readonly HealthPortal[] | null | undefined): HealthPortal[] {
+  const byId = new Map((portals ?? []).map((p) => [p.id, p]));
+  return defaultPortals().map((d) => byId.get(d.id) ?? d);
+}
+
+/** What tapping the row's button does. A real Garmin export is set on the server, so it has no switch. */
+export function portalAction(portal: HealthPortal | undefined): 'connect' | 'disconnect' | null {
+  if (!portal || !portal.switchable) return null;
+  return portal.state === 'connected' ? 'disconnect' : 'connect';
+}
+
+export type PortalRow = {
+  id: HealthPortalId;
+  name: string;
+  connected: boolean;
+  /** One status line: connected (sample, or a Garmin export) or not connected. */
+  status: string;
+  action: 'connect' | 'disconnect' | null;
+  actionLabel: string | null;
+  ariaLabel: string | null;
 };
 
-/** Whoop and Apple Watch stay Roadmap. Garmin is live only when the backend provider is actually serving Garmin data. */
-export function deviceButtons(h: HealthDict, garmin: HealthProviderView['garmin'] | undefined | null): DeviceButton[] {
-  const live = garmin?.status === 'live';
-  return [
-    { id: 'whoop', kind: 'roadmap', label: h.connectWhoop, note: h.notYet, badge: h.roadmap, disabled: true },
-    { id: 'apple_watch', kind: 'roadmap', label: h.connectApple, note: h.appleNote, badge: h.roadmap, disabled: true },
-    { id: 'garmin', kind: live ? 'live' : 'not_configured', label: h.connectGarmin, note: h.garminNote,
-      badge: live ? h.garminConnected : h.garminNotConfigured, disabled: !live },
-  ];
+export function portalRows(h: HealthDict, portals: readonly HealthPortal[] | null | undefined): PortalRow[] {
+  return portalList(portals).map((p) => {
+    const connected = p.state === 'connected';
+    const action = portalAction(p);
+    return {
+      id: p.id, name: p.name, connected,
+      status: p.source === 'export' ? h.portalExport : connected ? h.portalConnected : h.portalNotConnected,
+      action,
+      actionLabel: action === 'connect' ? h.connect : action === 'disconnect' ? h.disconnect : null,
+      ariaLabel: action === 'connect' ? h.connectAria(p.name) : action === 'disconnect' ? h.disconnectAria(p.name) : null,
+    };
+  });
+}
+
+/** Sample portals switched on for the demo (a Garmin export is not one of them). */
+export function demoConnected(portals: readonly HealthPortal[] | null | undefined): HealthPortal[] {
+  return portalList(portals).filter((p) => p.source === 'sample' && p.state === 'connected');
+}
+
+export function joinNames(names: readonly string[], lang: HealthLang): string {
+  return new Intl.ListFormat(lang === 'th' ? 'th' : 'en-GB', { type: 'conjunction' }).format(names);
+}
+
+/** The line above the cards: a preview when nothing is connected, else which demo sources the sample is shown as. */
+export function healthIntro(h: HealthDict, lang: HealthLang, portals: readonly HealthPortal[] | null | undefined, who: 'caregiver' | 'patient'): string {
+  if (portalList(portals).some((p) => p.source === 'export' && p.state === 'connected')) return h.introExport;
+  const on = demoConnected(portals);
+  if (!on.length) return who === 'patient' ? h.patientIntro : h.intro;
+  const names = joinNames(on.map((p) => p.name), lang);
+  return who === 'patient' ? h.patientIntroConnected(names) : h.introConnected(names);
+}
+
+/** Extra words on the sample tag once a demo source is connected, e.g. "Shown as Whoop (demo)". */
+export function shownAsLine(h: HealthDict, lang: HealthLang, portals: readonly HealthPortal[] | null | undefined): string | null {
+  const on = demoConnected(portals);
+  return on.length ? h.shownAs(joinNames(on.map((p) => p.name), lang)) : null;
+}
+
+export type PortalNote = 'demo_only' | 'failed';
+
+/** A failed toggle: 404 means demo mode is off (calm note), anything else is a quiet try-again. */
+export function portalNote(status: number): PortalNote {
+  return status === 404 ? 'demo_only' : 'failed';
+}
+
+export function portalNoteText(h: HealthDict, note: PortalNote | null | undefined): string | null {
+  if (!note) return null;
+  return note === 'demo_only' ? h.portalDemoOnly : h.portalFailed;
 }
