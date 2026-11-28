@@ -1,0 +1,38 @@
+/* SafeZone design tokens: the one place for radius, spacing, type, colour, shadow and motion.
+   Imported first in app/layout.tsx. Other stylesheets read these (var(--r-md) etc.), so new screens
+   (for example a Timeline tab) inherit the same calm look just by using the tokens and the shared classes. */
+:root{
+  /* radius */
+  --r-xs:8px;--r-sm:12px;--r-md:18px;--r-lg:24px;--r-xl:32px;--r-pill:999px;
+  /* spacing (4-pt scale) and the smallest allowed tap target */
+  --s-1:4px;--s-2:8px;--s-3:12px;--s-4:16px;--s-5:20px;--s-6:24px;--s-7:32px;--s-8:40px;--tap:48px;
+  /* type: Nunito for the interface, Source Serif 4 for titles and greetings, Noto Sans Thai for Thai script. Scale 14/16/18/22/28/34 */
+  --font-ui:Nunito,'Noto Sans Thai',system-ui,sans-serif;
+  --font-th:'Noto Sans Thai',Nunito,system-ui,sans-serif;
+  --font-serif:'Source Serif 4','Noto Sans Thai',Georgia,serif;
+  --fs-sm:14px;--fs-md:16px;--fs-lg:18px;--fs-xl:22px;--fs-2xl:28px;--fs-3xl:34px;
+  /* colour: calm warm neutrals, plum brand, red only for alerts. Text pairs are >= 4.5:1 (AA) */
+  --bg:#FAF6F1;--bg-desk:#EFE8DF;--surface:#FFFFFF;--surface-2:#F6F0E9;--line:#ECE3D9;--line-strong:#DCCFC4;
+  --ink:#2A2320;--muted:#6A5E56;--brand:#6B3F69;--brand-dark:#522F50;--brand-tint:#F1E8F0;--red:#B42318;
+  /* shadow: three levels only */
+  --sh-1:0 1px 2px rgba(42,35,32,.06),0 2px 8px rgba(42,35,32,.05);
+  --sh-2:0 4px 16px rgba(42,35,32,.08);
+  --sh-3:0 16px 48px rgba(42,35,32,.14);
+  --sh-up:0 -4px 24px rgba(42,35,32,.07);
+  /* motion */
+  --ease:cubic-bezier(.2,.7,.2,1);--dur:180ms;--dur-slow:260ms;
+}
+body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+
+/* Shared motion layer: buttons and tappable cards step on hover and press. Reduced-motion users get none of it. */
+@media(prefers-reduced-motion:no-preference){
+  :where(.cg-shell,.sz-entry,.ai-page) :where(button,a.cg-btn,[role=button],label.cg-btn){transition:background-color var(--dur) var(--ease),border-color var(--dur) var(--ease),color var(--dur) var(--ease),box-shadow var(--dur) var(--ease),transform var(--dur) var(--ease)}
+  :where(.cg-shell,.sz-entry) :where(.cg-btn,.sz-primary,.cg-ck-btn,.cg-pill,.sz-role):not(:disabled):not([aria-disabled=true]):hover{transform:translateY(-1px);box-shadow:var(--sh-2)}
+  :where(.cg-shell,.sz-entry,.ai-page) :where(button,.cg-btn,.cg-ck-btn,.sz-role):not(:disabled):not([aria-disabled=true]):active{transform:scale(.98);box-shadow:var(--sh-1)}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
+/* Counters and tiny badges stay compact; every other text is 13px or more. */
+.cg-dot,.sz-tab-badge,.cg-mini-badge,.cg-avatar,.hz-sample-badge,.hz-roadmap-badge,.hz-bar-col small{font-size:12px}
+/* Tap targets: every button and link a person presses is at least 48px in both directions. */
+:where(.cg-shell,.sz-entry,.ai-page,.sz-patient) :where(button,[role=button],a.cg-btn,a.cg-link,label.cg-btn):not(.cg-marker){min-height:var(--tap);min-width:var(--tap)}
