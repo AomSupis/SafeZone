@@ -199,9 +199,12 @@ def register_companion(app, db_path, on_help=None):
     """`on_help(patient_id)` is called when the person's own words contain a help or emergency phrase. It is how the
     companion reaches the alert ladder (see companion_help.py). Same rule for the scripted, OpenAI and voice paths."""
     def raise_help(patient_id, text):
-        if on_help is None or not needs_help(text): return
-        try: on_help(patient_id)
-        except Exception: logging.getLogger('safezone.companion').exception('care-help alert failed')
+        if on_help is None or not needs_help(text):
+            return
+        try:
+            on_help(patient_id)
+        except Exception:
+            logging.getLogger('safezone.companion').exception('care-help alert failed')
 
     @contextmanager
     def database():
@@ -386,7 +389,8 @@ def register_companion(app, db_path, on_help=None):
                  'realtime_transcription' if body.role == 'user' else 'realtime'))
             db.execute('INSERT INTO companion_realtime_items VALUES(?,?,?,?)', (row.lastrowid, body.connection_id, body.item_id, body.position))
             db.commit()
-            if body.role == 'user': raise_help(patient_id, body.text)
+            if body.role == 'user':
+                raise_help(patient_id, body.text)
             return {'messages': messages(db, session_id)}
 
     @router.get('/sessions/{session_id}')
