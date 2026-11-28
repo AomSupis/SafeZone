@@ -9,6 +9,7 @@ import { ageSeconds, directionsUrl, edgeDistance, isStale, mapZones, nearbyPlace
 import { currentOuting, fmtTime, type Outing } from '../../lib/caregiver/outings';
 import type { Dict } from '../../lib/caregiver/i18n';
 import type { Place, Risk } from '../../lib/caregiver/data';
+import MapControlsSheet, { type SheetMetrics } from './MapControlsSheet';
 
 /** "Near Tom's house" when a labelled place is close, otherwise where she is relative to her zone. */
 export function placeText(t: Dict, risk: Risk | null, near?: Place | null): string {
@@ -54,6 +55,7 @@ function OutingBlock({ o }: { o: Outing }) {
 export default function Home() {
   const { t, lang, data, error, loaded, now, alerts, go } = useApp();
   const [centre, setCentre] = useState(0);
+  const [sheetMetrics, setSheetMetrics] = useState<SheetMetrics>({ visible: 420, container: 800 });
   const { latest, risk } = data;
   const stale = isStale(latest, now);
   const zone = primaryZone(risk);
@@ -71,8 +73,8 @@ export default function Home() {
   else if (risk?.geofence_state === 'uncertain') chip = <span className="cg-chip cg-chip-grey">{t.nearEdge}</span>;
   else if (risk?.geofence_state === 'unconfigured') chip = <span className="cg-chip cg-chip-grey">{t.noZone}</span>;
 
-  return <div className="cg-home">
-    <MapView className="cg-map-full" mode="live" history={data.history} zones={mapZones(data)} stale={stale} bottomPadding={outing ? 540 : 420} centreSignal={centre} label={latest ? `${t.mum}: ${placeText(t, risk, near)}` : t.waiting} />
+  return <div className="cg-home cg-home-map">
+    <MapView className="cg-map-full" mode="live" history={data.history} zones={mapZones(data)} stale={stale} bottomPadding={sheetMetrics.visible} centreSignal={centre} label={latest ? `${t.mum}: ${placeText(t, risk, near)}` : t.waiting} />
 
     <div className="cg-topbar">
       <button type="button" className="cg-pill" aria-label={t.switchPerson}>
@@ -87,10 +89,9 @@ export default function Home() {
       </div>
     </div>
 
-    <button type="button" className="cg-round cg-float cg-locate" aria-label={t.centre} onClick={() => setCentre((c) => c + 1)}><Locate /></button>
+    <button type="button" className="cg-round cg-float cg-locate" aria-label={t.centre} hidden={sheetMetrics.container - sheetMetrics.visible < 140} style={{ bottom: sheetMetrics.visible + 14 }} onClick={() => setCentre((c) => c + 1)}><Locate /></button>
 
-    <section className="cg-sheet" aria-live="polite">
-      <div className="cg-grabber" />
+    <MapControlsSheet label={t.mapControls} expandLabel={t.expandMapControls} collapseLabel={t.collapseMapControls} hint={t.dragMapControls} onMetrics={setSheetMetrics}>
       {error && <p role="alert" className="cg-error">{t.apiDown}</p>}
       <div className="cg-sheet-head">
         <div>
@@ -112,6 +113,8 @@ export default function Home() {
       {outing && <OutingBlock o={outing} />}
 
       <CallMumButton sub />
+      <button type="button" className="cg-btn cg-btn-outline cg-checkin-home" onClick={() => go({ name: 'checkins' })}><Calendar size={20}/>{lang === 'th' ? 'เช็กอิน' : 'Check-in'}</button>
+      <button type="button" className="cg-btn cg-btn-outline cg-checkin-home" onClick={() => go({ name: 'care-reports' })}><Shield size={20}/>{lang === 'th' ? 'ประวัติการสนทนา' : 'Conversation history'}</button>
 
       <div className="cg-grid-2">
         {latest ? <a className="cg-btn cg-btn-outline" href={directionsUrl(latest)} target="_blank" rel="noopener noreferrer"><Nav size={20} />{t.directions}</a>
@@ -130,6 +133,6 @@ export default function Home() {
         <button type="button" className="cg-link" onClick={() => go({ name: 'share' })}>{t.share}</button>
       </div>
       <p className="cg-tiny">{t.demo}</p>
-    </section>
+    </MapControlsSheet>
   </div>;
 }

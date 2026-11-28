@@ -4,6 +4,7 @@ import { useParams } from 'next/navigation';
 import { CAREGIVER_NAME } from '../../../lib/caregiver/config';
 import { ApiError, apiFetch, paths, type CheckinRecorded, type CheckinView } from '../../../lib/api';
 import { DICTS, type Lang } from '../../../lib/caregiver/i18n';
+import BrandLogo from '../../../components/brand/BrandLogo';
 
 // The page a companion opens from a LINE message. No account: the secret in the link is the credential.
 type Action = 'depart' | 'not_yet' | 'arrived' | 'ok' | 'need_help' | 'cannot_see' | 'home';
@@ -72,7 +73,7 @@ export default function CheckInPage() {
   return <main className="cg-shell cg-ck" lang={lang === 'th' ? 'th' : 'en-GB'}>
     <div className="cg-ck-page">
       <header className="cg-ck-top">
-        <strong>SafeZone</strong>
+        <BrandLogo size="compact"/>
         <span className="cg-seg" role="group" aria-label="Language / ภาษา">
           <button type="button" aria-pressed={lang === 'en'} onClick={() => setLang('en')}>EN</button>
           <button type="button" aria-pressed={lang === 'th'} onClick={() => setLang('th')} lang="th">ไทย</button>

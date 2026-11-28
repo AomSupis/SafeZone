@@ -9,6 +9,7 @@ const en = {
   alerts: (n: number) => (n ? `Alerts, ${n} need attention` : 'Alerts'),
   switchPerson: 'Following Mum. Switch person',
   centre: 'Centre map on Mum',
+  mapControls: 'Map controls', expandMapControls: 'Show controls', collapseMapControls: 'Hide controls', dragMapControls: 'Drag down to view the map',
   waiting: 'Waiting for the first location…',
   apiDown: 'Cannot reach SafeZone. Start the backend and simulator.',
   inZone: (zone: string) => `In ${zone} zone`,
@@ -330,6 +331,7 @@ const en = {
 export type Dict = typeof en;
 
 const th: Dict = {
+  mapControls: 'แผงควบคุมแผนที่', expandMapControls: 'แสดงแผงควบคุม', collapseMapControls: 'ซ่อนแผงควบคุม', dragMapControls: 'ลากลงเพื่อดูแผนที่',
   mum: 'แม่',
   back: 'กลับ',
   backToMap: 'กลับไปที่แผนที่',

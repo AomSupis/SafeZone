@@ -1,6 +1,7 @@
 'use client';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { DICTS, type Lang } from '../../lib/caregiver/i18n';
+import { useCallback, useMemo, useState } from 'react';
+import { DICTS } from '../../lib/caregiver/i18n';
+import { useEntryLanguage } from '../../lib/entry-i18n';
 import { activeAlerts, localiseData, useSafeZone } from '../../lib/caregiver/data';
 import { AppContext, type Screen } from './context';
 import Home from './Home';
@@ -12,28 +13,16 @@ import ZoneEditor from './ZoneEditor';
 import LabelPlace from './LabelPlace';
 import Contacts from './Contacts';
 import { OutingForm, OutingsScreen } from './Outings';
+import CheckInFeed from '../checkins/CheckInFeed';
+import CaregiverReports from '../companion/CaregiverReports';
+import BrandLogo from '../brand/BrandLogo';
 
-const LANG_KEY = 'safezone.lang';
 
 export default function CaregiverApp() {
   const { data: raw, error, loaded, now, markFound, acknowledge, saveZones, savePlaces, saveContacts, saveOuting, outingEvent, askCompanion } = useSafeZone();
-  const [lang, setLangState] = useState<Lang>('en');
+  const { lang, setLang } = useEntryLanguage();
   const [stack, setStack] = useState<Screen[]>([{ name: 'home' }]);
   const [dismissed, setDismissed] = useState<Set<string>>(() => new Set());
-
-  useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem(LANG_KEY);
-      if (saved === 'en' || saved === 'th') setLangState(saved);
-    } catch { /* storage unavailable: keep English */ }
-  }, []);
-
-  useEffect(() => { document.documentElement.lang = lang === 'th' ? 'th' : 'en-GB'; }, [lang]);
-
-  const setLang = useCallback((l: Lang) => {
-    setLangState(l);
-    try { window.localStorage.setItem(LANG_KEY, l); } catch { /* ignore */ }
-  }, []);
 
   const go = useCallback((s: Screen) => { setStack((st) => [...st, s]); window.scrollTo(0, 0); }, []);
   const back = useCallback(() => setStack((st) => (st.length > 1 ? st.slice(0, -1) : st)), []);
@@ -47,7 +36,10 @@ export default function CaregiverApp() {
   return <AppContext.Provider value={ctx}>
     <div className="cg-shell" lang={lang === 'th' ? 'th' : 'en-GB'}>
       <div className="cg-phone">
+        {screen.name !== 'checkins' && screen.name !== 'care-reports' && <div className="cg-logo-header"><BrandLogo size="compact"/></div>}
         {screen.name === 'home' && <Home />}
+        {screen.name === 'checkins' && <CheckInFeed onBack={back}/>}
+        {screen.name === 'care-reports' && <CaregiverReports onBack={back}/>}
         {screen.name === 'history' && <History />}
         {screen.name === 'call' && <CallScreen at={screen.at} />}
         {screen.name === 'share' && <ShareScreen />}

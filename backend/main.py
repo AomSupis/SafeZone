@@ -49,6 +49,16 @@ def cors_origins():
 
 app = FastAPI(title='Dementia Safety GPS Demo API', version='0.1.0')
 app.include_router(voice_checkin_contract.router)
+if __package__:
+    from .checkins import register_checkins
+else:
+    from checkins import register_checkins
+register_checkins(app, DB_PATH)
+if __package__:
+    from .companion import register_companion
+else:
+    from companion import register_companion
+register_companion(app, DB_PATH)
 app.add_middleware(CORSMiddleware, allow_origins=cors_origins(), allow_credentials=False, allow_methods=['GET', 'POST', 'PUT', 'DELETE'], allow_headers=['*'])
 
 @contextmanager

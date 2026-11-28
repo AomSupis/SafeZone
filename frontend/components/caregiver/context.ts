@@ -6,7 +6,7 @@ import type { EmergencyContact, Outing, OutingInput, Place, Snapshot, UiAlert, Z
 export type Screen =
   | { name: 'home' } | { name: 'history' } | { name: 'call'; at: string } | { name: 'share' }
   | { name: 'alert'; key: string | null } | { name: 'settings' } | { name: 'who' }
-  | { name: 'zones' } | { name: 'place' } | { name: 'contacts' }
+  | { name: 'zones' } | { name: 'place' } | { name: 'contacts' } | { name: 'checkins' } | { name: 'care-reports' }
   | { name: 'outings' } | { name: 'outing'; id: string | null };
 
 export type Ctx = {
