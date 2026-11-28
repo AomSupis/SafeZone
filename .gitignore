@@ -9,3 +9,5 @@ node_modules/
 datasets/
 ml/artifacts/
 *.tsbuildinfo
+.tools/
+checkin-media/

@@ -22,8 +22,10 @@ if __package__:
     from . import envfile
     envfile.load()
     from .clock import MAX_SPEED, clock
+    from .origins import allowed_origins
+    from . import companion_help
     from .geofencing import assess
-    from . import line_notify, health_sample, voice_checkin_contract
+    from . import line_notify, health_alert, health_live, health_providers, health_sample, voice_checkin_contract
     from .ladder import service as incidents, store as ladder_store
     from .ladder.states import IllegalTransition
     from .ladder.dispatcher import Dispatcher
@@ -32,11 +34,16 @@ else:
     import envfile
     envfile.load()
     from clock import MAX_SPEED, clock
+    from origins import allowed_origins
+    import companion_help
     from geofencing import assess
     import line_notify
     from ladder import service as incidents, store as ladder_store
     from ladder.states import IllegalTransition
     from ladder.dispatcher import Dispatcher
+    import health_alert
+    import health_live
+    import health_providers
     import health_sample
     import voice_checkin_contract
     from outings import due_prompts, iso, outing_zone, parse, status as outing_status
@@ -44,18 +51,34 @@ else:
 DB_PATH = Path(os.environ.get('GPS_DB_PATH', str(Path(__file__).parent / 'gps.db')))
 DB_PATH.parent.mkdir(parents=True, exist_ok=True)
 LOCK = Lock()
-CALL_AFTER = int(os.environ.get("SAFEZONE_CALL_AFTER_S", "120"))
+CALL_AFTER = int(os.environ.get("SAFEZONE_CALL_AFTER_S", "300"))
 # Sends ladder deliveries on its own thread (one per process: run a single uvicorn worker).
 dispatcher = Dispatcher(lambda: incidents.dispatch_pending(database, LOCK, incidents.notifiers, clock.now))
-def cors_origins():
-    origins = [entry.strip().removesuffix('/') for entry in os.environ.get('SAFEZONE_CORS_ORIGINS', '').split(',') if entry.strip()]
-    if any('*' in origin for origin in origins):
-        raise RuntimeError('Wildcard origins are not allowed')
-    return origins or ['http://localhost:3000', 'http://127.0.0.1:3000']
+cors_origins = allowed_origins  # SAFEZONE_CORS_ORIGINS, shared with the companion's realtime origin check
 
 
 app = FastAPI(title='Dementia Safety GPS Demo API', version='0.1.0')
 app.include_router(voice_checkin_contract.router)
+if __package__:
+    from .checkins import register_checkins
+else:
+    from checkins import register_checkins
+register_checkins(app, DB_PATH)
+if __package__:
+    from .companion import register_companion
+else:
+    from companion import register_companion
+
+
+def raise_care_help(patient_id: str) -> None:
+    """The care companion heard a help phrase: raise it on the existing alert ladder (companion_help.py)."""
+    with LOCK, database() as db:
+        companion_help.request(db, patient_id, clock.now())
+        db.commit()
+    dispatcher.kick()
+
+
+register_companion(app, DB_PATH, on_help=raise_care_help)
 app.add_middleware(CORSMiddleware, allow_origins=cors_origins(), allow_credentials=False, allow_methods=['GET', 'POST', 'PUT', 'DELETE'], allow_headers=['*'])
 
 @contextmanager
@@ -101,7 +124,10 @@ with database() as db:
     db.execute('CREATE TABLE IF NOT EXISTS line_events (id TEXT PRIMARY KEY, received_at TEXT NOT NULL)')
     # LINE accounts that have messaged or tapped SafeZone. Kept by /demo/reset, so the presenter stays linked.
     db.execute('CREATE TABLE IF NOT EXISTS line_users (user_id TEXT PRIMARY KEY, seen_at TEXT NOT NULL)')
+    if 'kind' not in {row[1] for row in db.execute('PRAGMA table_info(alerts)')}:
+        db.execute("ALTER TABLE alerts ADD COLUMN kind TEXT NOT NULL DEFAULT 'zone'")
     ladder_store.create_tables(db)
+    health_alert.create_tables(db)
     db.execute('''CREATE TABLE IF NOT EXISTS places (
         patient_id TEXT PRIMARY KEY, places_json TEXT NOT NULL
     )''')
@@ -190,10 +216,15 @@ def post_location(location: LocationIn):
             VALUES (?, ?, ?, ?, ?, ?)''', (location_id, location.patient_id, timestamp, revision,
                                          result['geofence_state'], json.dumps(result)))
         if result['crossing'] == 'exit':
-            alert = db.execute('''INSERT INTO alerts (patient_id, location_id, timestamp, message)
-                VALUES (?, ?, ?, ?)''', (location.patient_id, location_id, timestamp,
+            alert = db.execute('''INSERT INTO alerts (patient_id, location_id, timestamp, message, kind)
+                VALUES (?, ?, ?, ?, 'zone')''', (location.patient_id, location_id, timestamp,
                                         result['reasons'][0]))
-            incidents.open_for_exit(db, location.patient_id, alert.lastrowid, clock.now())
+            if incidents.open_for_exit(db, location.patient_id, alert.lastrowid, clock.now()) is None:
+                # Another incident (heart rate or companion help) is open: the family still hears about the exit, once.
+                incidents.attach_zone_exit(db, location.patient_id, clock.now())
+        health_alert.evaluate(db, location.patient_id, clock.now(),
+                              demo=clock.enabled, speed=clock.speed if clock.enabled else 1.0)
+        companion_help.retry_pending(db, location.patient_id, clock.now())
         db.commit()
     dispatcher.kick()  # deliveries are sent by the background thread; this reading never waits on a notifier
     return {'id': location_id, 'status': 'stored'}
@@ -847,6 +878,9 @@ def demo_reset(body: DemoReset = DemoReset()):
         pid = body.patient_id
         db.execute('DELETE FROM incident_deliveries WHERE incident_id IN (SELECT id FROM incidents WHERE patient_id=?)', (pid,))
         db.execute('DELETE FROM incident_steps WHERE incident_id IN (SELECT id FROM incidents WHERE patient_id=?)', (pid,))
+        db.execute('DELETE FROM health_alert_state WHERE patient_id=?', (pid,))
+        companion_help.create_tables(db)
+        db.execute('DELETE FROM care_help_state WHERE patient_id=?', (pid,))
         db.execute('DELETE FROM incidents WHERE patient_id=?', (pid,))
         db.execute('DELETE FROM alerts WHERE patient_id=?', (pid,))
         db.execute('DELETE FROM risk_assessments WHERE patient_id=?', (pid,))
@@ -876,7 +910,39 @@ def incident_row(db, patient_id, incident_id):
 @app.get('/patients/{patient_id}/health/sample')
 def get_health_sample(patient_id: str):
     require_patient_id(patient_id)
-    return health_sample.sample(patient_id, clock.now())
+    return health_providers.week(patient_id, clock.now())
+
+
+@app.get('/patients/{patient_id}/health/live')
+def get_health_live(patient_id: str):
+    """Sample heart rate for this moment on the demo clock. Read-only: it never opens an incident."""
+    require_patient_id(patient_id)
+    now = clock.now()
+    with database() as db:
+        readings = health_alert.load_readings(db, patient_id, now)
+        week = health_providers.week(patient_id, now)
+        resting = week['days'][-1]['resting_hr']
+        payload = health_live.live_sample(
+            patient_id, now, readings, resting,
+            stale_after_s=health_live.signal_stale_after_s(clock.enabled, clock.speed if clock.enabled else 1.0))
+        open_row = db.execute("SELECT * FROM incidents WHERE patient_id=? AND status='open'", (patient_id,)).fetchone()
+        payload['alert'] = None
+        if open_row:
+            rendered = incidents.render(db, open_row, CALL_AFTER)
+            has_health = any(step['kind'] == 'health' for step in rendered['steps'])
+            hr_origin = db.execute(
+                "SELECT 1 FROM alerts WHERE id=? AND kind='heart_rate'", (open_row['alert_id'],)
+            ).fetchone()
+            source = 'heart_rate' if hr_origin else ('attached' if has_health else None)
+            # Only claim the family was alerted about the heart rate once a heart-rate LINE step exists:
+            # an open zone-exit incident during the HR debounce has not told anyone about the heart rate.
+            if source is not None:
+                payload['alert'] = {
+                    'incident_id': rendered['id'], 'stage': rendered['stage'], 'status': rendered['status'],
+                    'mock': rendered['mock'], 'sample': True, 'source': source,
+                }
+        payload['provider'] = week['provider']
+        return payload
 
 
 class RecipientIn(BaseModel):
@@ -934,6 +1000,9 @@ def dispatch_ladder() -> None:
 def list_incidents(patient_id: str, status: Literal['open', 'found', 'all'] = 'all'):
     require_patient_id(patient_id)
     with LOCK, database() as db:
+        health_alert.evaluate(db, patient_id, clock.now(),
+                              demo=clock.enabled, speed=clock.speed if clock.enabled else 1.0)
+        companion_help.retry_pending(db, patient_id, clock.now())
         incidents.escalate_due(db, patient_id, clock.now(), CALL_AFTER)
         db.commit()
     dispatch_ladder()
@@ -945,6 +1014,9 @@ def list_incidents(patient_id: str, status: Literal['open', 'found', 'all'] = 'a
 def escalate_incidents(patient_id: str):
     require_patient_id(patient_id)
     with LOCK, database() as db:
+        health_alert.evaluate(db, patient_id, clock.now(),
+                              demo=clock.enabled, speed=clock.speed if clock.enabled else 1.0)
+        companion_help.retry_pending(db, patient_id, clock.now())
         ids = incidents.escalate_due(db, patient_id, clock.now(), CALL_AFTER)
         db.commit()
     dispatch_ladder()

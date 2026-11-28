@@ -44,8 +44,8 @@ FAMILY_TEXT = {
 
 
 def alert_url(key=None):
-    """The caregiver app's alert screen: /alerts/<key> opens that alert, /alerts the top one."""
-    return f"{public_url()}/alerts" + (f"/{urllib.parse.quote(key, safe='')}" if key else '')
+    """The caregiver app's alert screen: /caregiver/alerts/<key> opens that alert, /caregiver/alerts the top one."""
+    return f"{public_url()}/caregiver/alerts" + (f"/{urllib.parse.quote(key, safe='')}" if key else '')
 
 
 def family_message(outing, action, time_text, recorded_at=''):

@@ -1,0 +1,54 @@
+{
+  "source": "garmin-personal-data-export",
+  "days": [
+    {
+      "date": "2026-11-21",
+      "steps": 3000,
+      "resting_hr": 60,
+      "sleep_h": 7.0,
+      "hrv_ms": 30
+    },
+    {
+      "date": "2026-11-22",
+      "steps": 3100,
+      "resting_hr": 61,
+      "sleep_h": 7.1,
+      "hrv_ms": 31
+    },
+    {
+      "date": "2026-11-23",
+      "steps": 3200,
+      "resting_hr": 62,
+      "sleep_h": 7.2,
+      "hrv_ms": 32
+    },
+    {
+      "date": "2026-11-24",
+      "steps": 3300,
+      "resting_hr": 63,
+      "sleep_h": 7.3,
+      "hrv_ms": 33
+    },
+    {
+      "date": "2026-11-25",
+      "steps": 3400,
+      "resting_hr": 64,
+      "sleep_h": 7.4,
+      "hrv_ms": 34
+    },
+    {
+      "date": "2026-11-26",
+      "steps": 3500,
+      "resting_hr": 65,
+      "sleep_h": 7.5,
+      "hrv_ms": 35
+    },
+    {
+      "date": "2026-11-27",
+      "steps": 3600,
+      "resting_hr": 66,
+      "sleep_h": 7.6,
+      "hrv_ms": 36
+    }
+  ]
+}

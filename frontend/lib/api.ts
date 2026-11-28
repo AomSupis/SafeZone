@@ -45,18 +45,39 @@ export type RequestOptions = {
   method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
   body?: unknown;
   signal?: AbortSignal;
+  /** Give up after this many ms. The fetch then rejects with a 'TimeoutError', which surfaces as a network ApiError. */
+  timeoutMs?: number;
 };
+
+/** URL for things the browser loads itself (<img>, <video>, <a href>), e.g. apiUrl(paths.checkinMedia(id, mediaId)). */
+export const apiUrl = (path: string) => `${API_BASE_URL}${path}`;
+
+function withTimeout(signal?: AbortSignal, timeoutMs?: number): AbortSignal | undefined {
+  if (timeoutMs === undefined) return signal;
+  const timeout = AbortSignal.timeout(timeoutMs);
+  return signal ? AbortSignal.any([signal, timeout]) : timeout;
+}
 
 /** Low-level call. Resolves with the JSON body, or throws ApiError (AbortError passes through untouched). */
 export async function apiFetch<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { method = 'GET', body, signal } = options;
+  const { method = 'GET', body, signal, timeoutMs } = options;
+  return send<T>(path, {
+    method, signal: withTimeout(signal, timeoutMs),
+    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+}
+
+/** Multipart POST for file uploads. No Content-Type header: the browser sets it with the boundary. Errors as apiFetch. */
+export async function apiFetchForm<T>(path: string, form: FormData, options: Pick<RequestOptions, 'signal' | 'timeoutMs'> = {}): Promise<T> {
+  return send<T>(path, { method: 'POST', body: form, signal: withTimeout(options.signal, options.timeoutMs) });
+}
+
+/** Shared by apiFetch and apiFetchForm: runs the request and maps every failure to ApiError. */
+async function send<T>(path: string, init: RequestInit): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(`${API_BASE_URL}${path}`, {
-      method, signal, cache: 'no-store',
-      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
+    response = await fetch(apiUrl(path), { ...init, cache: 'no-store' });
   } catch (e) {
     if (e instanceof DOMException && e.name === 'AbortError') throw e;
     throw new ApiError('network', 0, path, e instanceof Error ? e.message : String(e));
@@ -115,8 +136,16 @@ export const paths = {
   incidentsEscalate: (id: string) => `${p(id)}/incidents/escalate`,
   recipients: (id: string) => `${p(id)}/recipients`,
   healthSample: (id: string) => `${p(id)}/health/sample`,
+  /** Live sample heart rate on the demo clock (backend/health_live.py). Sample only. */
+  healthLive: (id: string) => `${p(id)}/health/live`,
   /** Voice check-in seam: the backend answers 501 until Lucas's voice bot lands. */
   voiceCheckin: (id: string) => `${p(id)}/checkins/voice`,
+  /** Shared check-in feed: posts with photos or video, and comments. Pass beforeId to page back. */
+  checkins: (id: string, beforeId?: number) => `${p(id)}/checkins${beforeId === undefined ? '' : `?before_id=${beforeId}`}`,
+  checkinComments: (id: string, postId: number) => `${p(id)}/checkins/${postId}/comments`,
+  checkinMedia: (id: string, mediaId: string) => `${p(id)}/checkins/media/${encodeURIComponent(mediaId)}`,
+  /** Care companion routes. `sub` is the rest of the path, e.g. '/sessions' or '/reports/overview?tz=...'. */
+  companion: (id: string, sub = '') => `${p(id)}/companion${sub}`,
   demoClock: () => '/demo/clock',
   demoReset: () => '/demo/reset',
 } as const;
@@ -141,7 +170,7 @@ export type CheckinRecorded = { status: 'recorded'; action: string };
 export type ClockSnapshot = { enabled: boolean; now: string; speed: number };
 
 // ---- Alert ladder (backend/incidents.py). Every step is a mock: nothing is sent or dialled. ----
-export type IncidentStepKind = 'line' | 'reply' | 'call' | 'found';
+export type IncidentStepKind = 'line' | 'reply' | 'call' | 'found' | 'health' | 'care_help' | 'zone_exit';
 export type Channel = 'line' | 'call';
 export type DeliveryStatus = 'pending' | 'mock_recorded' | 'sent' | 'failed' | 'skipped';
 /** One message to one relative for one ladder step. Mock notifiers record 'mock_recorded'. */
@@ -170,11 +199,32 @@ export type RecipientsResponse = { patient_id: string; recipients: Recipient[]; 
 export type EscalateResponse = { escalated: number[] };
 
 // ---- Health tab sample data (backend/health_sample.py). Sample only; connectors are roadmap. ----
-export type HealthSource = { id: 'whoop' | 'apple_watch'; name: string; status: 'roadmap'; note?: string };
+export type HealthSource = { id: 'whoop' | 'apple_watch' | 'garmin'; name: string; status: 'roadmap' | 'live' | 'unconfigured' | 'sample'; note?: string };
 export type HealthDay = { date: string; steps: number; resting_hr: number; sleep_h: number; hrv_ms: number };
+export type HealthProviderStatus = 'live' | 'sample' | 'unconfigured';
+export type HealthProviderView = {
+  requested: 'sample' | 'garmin';
+  active: { id: 'sample' | 'garmin'; status: HealthProviderStatus; fallback: boolean };
+  garmin: { status: 'live' | 'unconfigured' };
+};
 export type HealthSample = {
-  patient_id: string; sample: true; label: string; sources: HealthSource[];
+  patient_id: string; sample: boolean; label: string; sources: HealthSource[];
   metrics: { key: keyof Omit<HealthDay, 'date'>; unit: string }[]; days: HealthDay[]; thresholds_note: string;
+  provider?: HealthProviderView;
+};
+/** One heart-rate tick. `activity` comes from the latest readings: outside every zone (not paused) is 'wandering'.
+ * `above_threshold` is a sample spike; the server may already have opened or attached a ladder incident. */
+export type HealthLiveAlert = {
+  incident_id: number; stage: IncidentStage; status: 'open' | 'found';
+  mock: boolean; sample: true; source: 'heart_rate' | 'attached';
+};
+export type HealthLive = {
+  patient_id: string; sample: true; label: string; at: string; tick_s: number;
+  activity: 'resting' | 'walking' | 'wandering'; activity_since: string | null;
+  last_reading_at: string | null; stale: boolean; moving: boolean;
+  heart_rate: { bpm: number; unit: 'bpm'; resting_bpm: number; threshold_bpm: number; above_threshold: boolean };
+  thresholds_note: string; alert: HealthLiveAlert | null;
+  provider?: HealthProviderView;
 };
 
 // ---- Voice check-in seam (backend/voice_checkin_contract.py). Agreed shape only; Lucas implements it. ----

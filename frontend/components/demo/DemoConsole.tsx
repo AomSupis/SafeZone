@@ -433,7 +433,7 @@ export default function DemoConsole() {
       <aside className="dm-side">
         <header className="dm-bar">
           <div className="dm-bar-top">
-            <p className="dm-clock" suppressHydrationWarning>{demoSecondsToHhmmss(now, PATIENT_TZ)}</p>
+            <p className="dm-clock" suppressHydrationWarning>{demo === null ? '--:--:--' : demoSecondsToHhmmss(now, PATIENT_TZ)}</p>
             <div className="dm-seg" role="group" aria-label="Time speed">
               {SPEEDS.map((s) => <button key={s} disabled={disabled} className={speed === s ? 'on' : ''} onClick={() => void setClock(s)}>{s}×</button>)}
               <button disabled={disabled} className={speed === 0 ? 'on' : ''} onClick={() => void setClock(0)} aria-label="Pause">❚❚</button>
@@ -446,7 +446,7 @@ export default function DemoConsole() {
               {lineInfo ? <p>Token {lineInfo.token ? 'set' : 'MISSING'} · secret {lineInfo.secret ? 'set' : 'MISSING'} · your LINE {lineInfo.demo_user ? 'linked' : 'MISSING (send “join CODE” from your phone)'} · family notices {lineInfo.family ? 'on' : 'off'}{lineInfo.demo_user_invalid ? '. SAFEZONE_DEMO_LINE_USER_ID is not a LINE user ID (U + 32 characters), so it is ignored.' : ''}</p> : <p>Can’t read the API’s LINE settings.</p>}
               <label className="dm-check"><input type="checkbox" checked={phone} onChange={(e) => { setPhone(e.target.checked); phoneTaps.current = e.target.checked; }} /> I’ll tap on my phone (scenarios skip their taps)</label>
             </details>
-            <a href="/" target="_blank" rel="noreferrer" className="dm-link">Caregiver app ↗</a>
+            <a href="/caregiver?preview=1" target="_blank" rel="noreferrer" className="dm-link">Caregiver app ↗</a>
           </div>
           {demo === false && <p className="dm-warn" role="alert">Demo mode is off. Start it with <code>./scripts/demo.sh</code>.</p>}
           {otherConsole && <p className="dm-warn" role="alert">Another demo console is also moving Mum (another tab or browser). Close it, or readings jump between two places and raise an alert each time.</p>}
@@ -537,7 +537,7 @@ export default function DemoConsole() {
       </div>
 
       <section className="dm-phone" aria-label="Caregiver app">
-        <iframe src="/" title="Caregiver app" />
+        <iframe src="/caregiver?preview=1" title="Caregiver app" />
       </section>
     </div>
   );

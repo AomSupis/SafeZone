@@ -120,7 +120,10 @@ export default function MapView({ history, zones, mode, stale, risks = [], steps
     if (ready.current) draw(); else pending.current = draw;
   }, [history, zones, risks, steps, stale, mode, showUsualRoute]);
 
-  useEffect(() => { map.current?.setPadding({ top: 72, bottom: bottomPadding, left: 0, right: 0 }); }, [bottomPadding]);
+  useEffect(() => {
+    const current = map.current;
+    if (current) current.setPadding({ top: 72, bottom: Math.max(0, Math.min(bottomPadding, current.getContainer().clientHeight - 96)), left: 0, right: 0 });
+  }, [bottomPadding]);
 
   useEffect(() => {
     const latest = history.at(-1);
