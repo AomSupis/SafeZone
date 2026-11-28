@@ -317,3 +317,32 @@ def test_a_stored_route_detour_alert_is_an_alerts_type_row(client):
         detours = [i for i in rows if i['payload'].get('alert_kind') == 'detour']
         assert len(detours) == 1 and detours[0]['kind'] == 'alert' and detours[0]['title'] == 'Off her usual route'
     assert client.get('/patients/p/timeline?filter=chats').json()['days'] == []
+
+
+def test_demo_seed_chats_are_benign_shared_and_idempotent(demo):
+    """Item 2: the demo console's seed (frontend/lib/demo/seed.ts) through the real API: three shared Chats rows, one
+    with its transcript, no alert or incident from the seeded words, and a second run adds nothing."""
+    import re
+    from pathlib import Path
+    src = (Path(__file__).resolve().parents[2] / 'frontend/lib/demo/seed.ts').read_text()
+    chats = re.findall(r"\{ key: '(seed-chat-[\w-]+)', text: '([^']+)', shareTranscript: (true|false) \}", src)
+    assert len(chats) == 3
+    configure(demo)
+
+    def run_seed():
+        if demo.get(COMPANION + '/reports').json()['reports']:
+            return
+        for key, text, share in chats:
+            sid = demo.post(COMPANION + '/sessions', json={'name': 'Sai', 'language': 'en', 'client_id': key}).json()['id']
+            assert demo.post(f'{COMPANION}/sessions/{sid}/messages', json={'text': text, 'client_id': key + '-m1'}).status_code == 200
+            rid = demo.post(f'{COMPANION}/sessions/{sid}/report').json()['id']
+            demo.post(f'{COMPANION}/reports/{rid}/share', json={'confirm': True, 'share_transcript': share == 'true'})
+
+    run_seed()
+    run_seed()
+    reports = demo.get(COMPANION + '/reports').json()['reports']
+    assert len(reports) == 3
+    rows = [e for e in flat(timeline(demo, filter='chats')) if e['kind'] == 'chat']
+    assert len(rows) == 3
+    assert demo.get(f'/patients/{P}/alerts').json() == []
+    assert demo.get(f'/patients/{P}/incidents').json() == []

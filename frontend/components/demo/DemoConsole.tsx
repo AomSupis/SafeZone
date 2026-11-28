@@ -4,13 +4,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import maplibregl from 'maplibre-gl';
 import { PATIENT_ID, PATIENT_TZ } from '../../lib/caregiver/config';
-import { apiFetch, errorMessage } from '../../lib/api';
+import { apiFetch, apiFetchForm, errorMessage } from '../../lib/api';
 import { clockNow, clockSpeed, isDemoClock, syncClock, type ClockInfo } from '../../lib/caregiver/clock';
 import type { Outing, OutingInput } from '../../lib/caregiver/outings';
 import type { Zone, Risk, Location } from '../../lib/caregiver/data';
 import { awayHeading, demoSecondsToHhmmss, idle, metres, offset, startRoute, startWander, step, tickPlan, type Coord, type Mode, type Walker } from '../../lib/demo/engine';
 import { fetchRoute } from '../../lib/demo/routing';
 import { nextStamp } from '../../lib/demo/stamp';
+import { seedStories, type SeedApi } from '../../lib/demo/seed';
 import { SCENARIOS, dueSteps, type CompanionAction, type Scenario } from '../../lib/demo/scenarios';
 import { HOME_AT, PEOPLE, PLACES, person, place as placeById, type PersonId } from '../../lib/caregiver/patient';
 import { zonedIso, zonedParts } from '../../lib/caregiver/outings';
@@ -44,6 +45,17 @@ function zoneFeatures(zones: Zone[], outings: Outing[]): GeoJSON.FeatureCollecti
 function call<T>(path: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE' = 'GET', body?: unknown): Promise<T> {
   return apiFetch<T>(path, { method, body });
 }
+
+/** Seed calls go through the shared client (JSON, and multipart for Story posts). */
+const SEED_API: SeedApi = {
+  getJson: (path) => apiFetch(path),
+  postJson: (path, body) => apiFetch(path, { method: 'POST', body }),
+  postForm: (path, fields) => {
+    const form = new FormData();
+    for (const [key, value] of Object.entries(fields)) form.append(key, value);
+    return apiFetchForm(path, form);
+  },
+};
 
 export default function DemoConsole() {
   const host = useRef<HTMLDivElement>(null);
@@ -176,6 +188,14 @@ export default function DemoConsole() {
     await call(`/patients/${PATIENT_ID}/outings`, 'POST', make('Doctor appointment', hospital, next(2), '10:00', '12:30', 'once', 'nam', 45));
   }, []);
 
+  /** Shared chats and Story posts, only when none exist yet (Reset does not clear them, so this never duplicates). */
+  const seedChatsAndStory = useCallback(async () => {
+    try {
+      const made = await seedStories(SEED_API, PATIENT_ID);
+      if (made.chats || made.posts) addLog(`Seeded ${made.chats} shared chats and ${made.posts} Story posts`, 'info');
+    } catch (e) { addLog(`Could not seed chats and Story: ${errorMessage(e)}`, 'warn'); }
+  }, [addLog]);
+
   const resetDemo = useCallback(async () => {
     // B2: the API clock goes back to wall time on reset, so forget the last (sped-up) stamp too.
     lastStamp.current = 0;
@@ -190,9 +210,10 @@ export default function DemoConsole() {
       setLog([]);
       await place(HOME);
       await seedDiary();
+      await seedChatsAndStory();
       addLog("Demo reset. Mum is at home. Saturday temple and a doctor's appointment are in the diary.", 'good');
     } catch (e) { fail(e); } finally { setBusy(''); }
-  }, [ensureHomeZone, place, seedDiary, addLog, fail]);
+  }, [ensureHomeZone, place, seedDiary, seedChatsAndStory, addLog, fail]);
 
   const runScenario = useCallback(async (def: Scenario) => {
     setBusy('scenario'); setError('');
@@ -293,6 +314,7 @@ export default function DemoConsole() {
         if (!prev.current.setup && info.enabled) {
           prev.current.setup = true;
           if (zones.zones.length === 0) { await ensureHomeZone(); await seedDiary(); }
+          await seedChatsAndStory();
           if (latest) { walker.current = idle([latest.longitude, latest.latitude]); setPosition([latest.longitude, latest.latitude]); } else await place(HOME);
         }
         // Event log from changes
@@ -316,7 +338,7 @@ export default function DemoConsole() {
     }
     void poll();
     return () => { active = false; clearTimeout(timer); };
-  }, [addLog, ensureHomeZone, seedDiary, place]);
+  }, [addLog, ensureHomeZone, seedDiary, seedChatsAndStory, place]);
 
   // ---- Movement and scenario loop -------------------------------------------------------------
   useEffect(() => {
