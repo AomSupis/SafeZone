@@ -15,7 +15,7 @@ export type TimelinePayload = {
   // Places
   zone?: string | null; location_id?: number; latitude?: number; longitude?: number; minutes?: number; resumed_at?: string;
   // Alerts and the ladder
-  alert_id?: number | null; alert_kind?: 'heart_rate' | 'care_help'; incident_id?: number | null;
+  alert_id?: number | null; alert_kind?: 'heart_rate' | 'care_help' | 'detour'; distance_m?: number; ended_at?: string | null; incident_id?: number | null;
   step?: 'call' | 'reply' | 'found' | 'health' | 'care_help'; by?: string | null; mock?: boolean;
   // Outings
   outing_id?: string; outing_title?: string; place_name?: string; companion_name?: string; event?: OutingEvent; by_gps?: boolean; due_at?: string;
@@ -154,7 +154,12 @@ export function rowCopy(item: TimelineItem, lang: TLang, name: Name = (s) => s):
       const m = p.minutes ?? 1;
       return { title: th ? `ไม่มีสัญญาณ ${m} นาที` : `No signal for ${m} min`, detail: th ? 'ช่วงนี้ตำแหน่งอาจไม่เป็นปัจจุบัน' : 'Her location may be out of date for this time' };
     }
-    case 'alert': return p.alert_kind === 'care_help'
+    case 'alert': if (p.alert_kind === 'detour') {
+      const m = p.distance_m ? Math.round(p.distance_m) : 0;
+      const away = m ? (th ? `ห่างจากเส้นทางปกติสูงสุดประมาณ ${m} ม.` : `Up to about ${m} m from her usual route.`) : '';
+      const back = p.ended_at ? (th ? ' กลับเข้าเส้นทางแล้ว' : ' Back on her usual route.') : (th ? ' ยังอยู่นอกเส้นทาง' : ' Still off her usual route.');
+      return { title: th ? 'ออกนอกเส้นทางปกติ' : 'Off her usual route', detail: (away + back).trim() };
+    } else return p.alert_kind === 'care_help'
       ? { title: th ? 'ขอความช่วยเหลือผ่านเพื่อนผู้ช่วยดูแล' : 'Asked for help in the care companion', detail: th ? 'คำพูดของแม่เป็นส่วนตัว เว้นแต่แม่เลือกแบ่งปัน' : 'Her words stay private unless she shares them' }
       : { title: th ? 'แจ้งเตือนอัตราการเต้นของหัวใจ (ข้อมูลตัวอย่าง)' : 'Heart-rate alert (sample)', detail: th ? 'ไม่ได้มาจากอุปกรณ์จริง' : 'Not from a real device' };
     case 'incident': {
@@ -213,4 +218,46 @@ export function openAlertKey(item: TimelineItem, bellKeys: readonly string[]): s
     return bellKeys.find((k) => k.startsWith(`${prefix}-${p.outing_id}-`)) ?? null;
   }
   return null;
+}
+
+
+// ---- Route detours ----------------------------------------------------------------------------------
+// The backend stores no detour event (the usual route is demo data in the app), so the app derives them from the
+// live history, as the Home banner does. They are Alerts-type rows and never go to the bell.
+
+export type RouteStepLike = { at: string; active: boolean; distanceM: number };
+
+/** One Alerts-type row per run of off-route readings. A run that is over says when she was back. */
+export function detourRows(steps: readonly RouteStepLike[], tz: string): TimelineItem[] {
+  const out: TimelineItem[] = [];
+  let run: { at: string; max: number } | null = null;
+  const close = (endedAt: string | null) => {
+    if (!run) return;
+    out.push({
+      id: `detour-${run.at}`, at: run.at, day: localDay(run.at, tz), kind: 'alert', title: 'Off her usual route',
+      detail: '', state: null, payload: { alert_kind: 'detour', distance_m: run.max, ended_at: endedAt },
+    });
+    run = null;
+  };
+  for (const step of steps) {
+    if (step.active) run = run ? { at: run.at, max: Math.max(run.max, step.distanceM) } : { at: step.at, max: step.distanceM };
+    else close(step.at);
+  }
+  close(null);
+  return out;
+}
+
+/** Add derived rows to the days already loaded, newest first. Rows older than the oldest loaded page wait for it. */
+export function mergeDetours(days: readonly TimelineDay[], rows: readonly TimelineItem[], hasMore: boolean): TimelineDay[] {
+  const oldest = days.flatMap((d) => d.items).reduce<number | null>((m, i) => (m === null || Date.parse(i.at) < m ? Date.parse(i.at) : m), null);
+  const known = new Set(days.flatMap((d) => d.items.map((i) => i.id)));
+  const out = days.map((d) => ({ ...d, items: [...d.items] }));
+  for (const row of rows) {
+    if (known.has(row.id) || (hasMore && oldest !== null && Date.parse(row.at) < oldest)) continue;
+    let day = out.find((d) => d.date === row.day);
+    if (!day) { day = { date: row.day, items: [] }; out.push(day); }
+    day.items.push(row);
+  }
+  for (const d of out) d.items.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+  return out.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
 }

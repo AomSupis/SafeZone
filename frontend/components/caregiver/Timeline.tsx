@@ -2,7 +2,7 @@
 // Timeline tab: what happened, day by day in her timezone. Places, alerts, outing check-ins and the conversations
 // she chose to share (a summary line only; the transcript is one tap away, and only when she shared it).
 // Open act-now rows can open the alert screen; the bell stays the place to act. Everything else is read-only.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from './context';
 import { apiFetch, apiFetchOptional, paths } from '../../lib/api';
 import { PATIENT_ID, PATIENT_TZ } from '../../lib/caregiver/config';
@@ -10,16 +10,17 @@ import { localise } from '../../lib/caregiver/patient';
 import { topicsTitle } from '../../lib/care-overview';
 import { companionCall, type Message } from '../../lib/companion';
 import {
-  TIMELINE_FILTERS, TIMELINE_WORDS, appendDays, chatExpand, chatRead, chatSummary, dayLabel, filterDays, localDay, openAlertKey, rowCopy, rowTone, timeLabel,
+  TIMELINE_FILTERS, TIMELINE_WORDS, appendDays, chatExpand, chatRead, chatSummary, dayLabel, detourRows, filterDays, localDay, mergeDetours, openAlertKey, rowCopy, rowTone, timeLabel,
   type TimelineDay, type TimelineFilter, type TimelineItem, type TimelineResponse, type TimelineState, type TLang,
 } from '../../lib/timeline';
+import { routeSteps } from '../../lib/caregiver/data';
 import ConversationThread from '../companion/ConversationThread';
 
 const REFRESH_MS = 15000;
 const STATE_CHIP: Record<TimelineState, string> = { open: 'cg-chip-red', handled: 'cg-chip-grey', found: 'cg-chip-green' };
 
 export default function Timeline() {
-  const { lang, alerts, go, now } = useApp();
+  const { lang, alerts, go, now, data } = useApp();
   const w = TIMELINE_WORDS[lang];
   const [chip, setChip] = useState<TimelineFilter>('all');
   const [days, setDays] = useState<TimelineDay[]>([]);
@@ -74,7 +75,9 @@ export default function Timeline() {
   }, []);
 
   const today = localDay(now, PATIENT_TZ);
-  const shown = filterDays(days, chip);
+  // Route detours are derived from her live history (the backend has no usual route), as Alerts-type rows.
+  const detours = useMemo(() => detourRows(routeSteps(data.history).map((s) => ({ at: s.location.timestamp, active: s.reading.active, distanceM: s.reading.distanceM })), PATIENT_TZ), [data.history]);
+  const shown = filterDays(chip === 'chats' ? days : mergeDetours(days, detours, next !== null), chip);
   const bellKeys = alerts.map((a) => a.key);
 
   return <div className="cg-page cg-tl-page">

@@ -16,8 +16,11 @@ Included (all from the API's own SQLite file; the companion tables live there to
   report's keyword topics. Never the transcript, never her quoted words: the transcript stays behind
   GET .../companion/reports/{id}/conversation and its transcript_shared_at check.
 
-Left out: route detours (the usual route lives in the frontend demo data, the backend has no route to compare
-against), the "start" / "now" markers of the old walk-history screen, LINE deliveries per recipient, prompts sent
+Route detours: the usual route lives in the frontend demo data, so the backend stores no detour event. An alert of kind
+route / detour / route_deviation, if one is ever stored, is listed as an Alerts-type row (never in the bell); the app
+also derives detours from the live history itself (frontend/lib/timeline.ts, detourRows).
+
+Left out: the "start" / "now" markers of the old walk-history screen, LINE deliveries per recipient, prompts sent
 to the outing companion, and anything timestamped more than 5 minutes after the (demo) clock's now (B1).
 """
 import json
@@ -49,6 +52,7 @@ TOPIC_PHRASE = {'sleep': 'rest and sleep', 'food': 'food and drink', 'mood': 'fe
 OUTING_TAPS = {'departed': 'Set off', 'arrived': 'Arrived', 'ok': 'All OK', 'need_help': 'Needs help',
                'cannot_see': "Can't see her", 'ended': 'Home safely', 'cancelled': 'Outing cancelled'}
 RESPONSES = ('ok', 'need_help', 'cannot_see')
+DETOUR_KINDS = ('route', 'detour', 'route_deviation')  # alert kinds the backend would store for a detour (none is written today)
 
 
 def at_utc(value: str) -> datetime:
@@ -134,6 +138,11 @@ def alert_events(alerts, states, incident_by_alert):
         kind = a['kind'] or 'zone'
         if kind == 'zone':
             continue  # shown on its zone_exit
+        if kind in DETOUR_KINDS:
+            # A stored route-deviation alert, if one is ever written: an Alerts-type row, never in the bell.
+            out.append(item(f"alert-{a['id']}", a['timestamp'], 'alert', 'Off her usual route', a['message'], states[a['id']],
+                            alert_id=a['id'], alert_kind='detour', incident_id=incident_by_alert.get(a['id'])))
+            continue
         title = 'Heart-rate alert (sample)' if kind == 'heart_rate' else 'Asked for help in the care companion'
         detail = a['message'] if kind == 'heart_rate' else 'Her words are not shared unless she shares the conversation.'
         out.append(item(f"alert-{a['id']}", a['timestamp'], 'alert', title, detail, states[a['id']],

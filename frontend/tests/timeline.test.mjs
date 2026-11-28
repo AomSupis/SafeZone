@@ -163,3 +163,54 @@ test('no history or care-reports route is left on Home, Settings or the screen l
   assert.match(read('../components/caregiver/CaregiverApp.tsx'), /screen\.name === 'timeline' && <Timeline \/>/);
   assert.match(read('../app/layout.tsx'), /import '\.\/timeline\.css';/);
 });
+
+// ---- Route detours (R3 item 2) ----
+import {detourRows, mergeDetours} from '../lib/timeline.ts';
+
+const steps = (...rows) => rows.map(([at, active, distanceM]) => ({at: `2026-11-27T${at}:00+00:00`, active, distanceM}));
+
+test('detours: one Alerts-type row per run of off-route readings, with the farthest distance and when she was back', () => {
+  const rows = detourRows(steps(['10:00', false, 10], ['10:01', true, 90], ['10:02', true, 140], ['10:03', false, 20], ['11:00', true, 80]), 'Asia/Bangkok');
+  assert.equal(rows.length, 2);
+  assert.deepEqual(rows.map((r) => [r.kind, r.state, r.payload.alert_kind]), [['alert', null, 'detour'], ['alert', null, 'detour']]);
+  assert.equal(rows[0].at, '2026-11-27T10:01:00+00:00');
+  assert.equal(rows[0].payload.distance_m, 140);
+  assert.equal(rows[0].payload.ended_at, '2026-11-27T10:03:00+00:00');
+  assert.equal(rows[1].payload.ended_at, null, 'the second detour is still going');
+  assert.equal(rows[0].day, '2026-11-27');
+  assert.deepEqual(detourRows(steps(['10:00', false, 5]), 'Asia/Bangkok'), []);
+});
+
+test('detours: a detour row is never a bell row and never opens the alert screen', () => {
+  const [row] = detourRows(steps(['10:01', true, 90]), 'Asia/Bangkok');
+  assert.equal(openAlertKey(row, ['route-2026-11-27T10:01:00+00:00', 'zone-1']), null);
+  for (const chip of ['all', 'alerts']) assert.ok(matchesChip(row, chip));
+  assert.ok(!matchesChip(row, 'chats'));
+  assert.equal(rowTone(row), 'brand');
+});
+
+test('detours: copy in English and Thai, ongoing and ended', () => {
+  const [ended, ongoing] = detourRows(steps(['10:01', true, 140], ['10:03', false, 20], ['11:00', true, 80]), 'Asia/Bangkok');
+  assert.deepEqual(rowCopy(ended, 'en'), {title: 'Off her usual route', detail: 'Up to about 140 m from her usual route. Back on her usual route.'});
+  assert.equal(rowCopy(ongoing, 'en').detail, 'Up to about 80 m from her usual route. Still off her usual route.');
+  assert.equal(rowCopy(ended, 'th').title, 'ออกนอกเส้นทางปกติ');
+  assert.match(rowCopy(ended, 'th').detail, /140 ม\./);
+  assert.match(rowCopy(ongoing, 'th').detail, /ยังอยู่นอกเส้นทาง/);
+});
+
+test('detours merge into the loaded days, newest first, without duplicates, and wait for an unloaded earlier page', () => {
+  const rows = detourRows(steps(['10:01', true, 90], ['10:02', false, 5]), 'Asia/Bangkok');
+  const days = [day('2026-11-27', [chat({at: '2026-11-27T16:58:00+00:00'}), exit({at: '2026-11-27T09:00:00+00:00'})])];
+  const merged = mergeDetours(days, rows, false);
+  assert.deepEqual(merged[0].items.map((i) => i.kind + ':' + i.at.slice(11, 16)), ['chat:16:58', 'alert:10:01', 'zone_exit:09:00']);
+  assert.equal(mergeDetours(merged, rows, false)[0].items.length, 3, 'a second merge adds nothing');
+  const early = detourRows(steps(['07:00', true, 90], ['07:05', false, 5]), 'Asia/Bangkok');
+  assert.equal(mergeDetours(days, early, true)[0].items.length, 2, 'older than the oldest loaded row, more pages exist: not shown yet');
+  assert.equal(mergeDetours(days, early, false)[0].items.length, 3);
+  assert.deepEqual(mergeDetours([], rows, false).map((d) => d.date), ['2026-11-27']);
+});
+
+test('the Timeline screen merges derived detours from her history, except on the Chats chip', () => {
+  const src = read('../components/caregiver/Timeline.tsx');
+  assert.ok(src.includes('detourRows(routeSteps(data.history)') && src.includes("chip === 'chats' ? days : mergeDetours"));
+});

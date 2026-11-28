@@ -264,3 +264,23 @@ def test_unknown_patient_bad_filter_and_bad_timezone(client):  # noqa: F811
     assert client.get(TL, params={'tz': 'Mars/Olympus'}).status_code == 422
     assert client.get(TL, params={'before': '2026-11-28T10:00:00'}).status_code == 422  # needs a timezone
     assert client.get(TL, params={'limit': 0}).status_code == 422
+
+
+def test_a_stored_route_detour_alert_is_an_alerts_type_row(client):
+    """R3 item 2: the backend writes no detour today; one stored with kind route/detour still lists on the Timeline."""
+    import sqlite3
+    from datetime import datetime, timezone
+    now = datetime.now(timezone.utc)
+    assert client.post('/locations', json=dict(patient_id='p', latitude=0, longitude=0, timestamp=now.isoformat(),
+                                               accuracy_m=5, scenario='normal')).status_code == 201
+    location_id = client.get('/patients/p/history?limit=1').json()[0]['id']
+    from backend import main
+    db = sqlite3.connect(main.DB_PATH)
+    db.execute("INSERT INTO alerts (patient_id, location_id, timestamp, message, kind) VALUES ('p', ?, ?, 'She is off the usual route.', 'detour')",
+               (location_id, now.isoformat(timespec='microseconds')))
+    db.commit(); db.close()
+    for which in ('all', 'alerts'):
+        rows = [i for d in client.get(f'/patients/p/timeline?filter={which}').json()['days'] for i in d['items']]
+        detours = [i for i in rows if i['payload'].get('alert_kind') == 'detour']
+        assert len(detours) == 1 and detours[0]['kind'] == 'alert' and detours[0]['title'] == 'Off her usual route'
+    assert client.get('/patients/p/timeline?filter=chats').json()['days'] == []
