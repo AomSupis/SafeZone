@@ -112,23 +112,31 @@ def open_for_exit(db: sqlite3.Connection, patient_id: str, alert_id: int, now: d
 
 HEALTH_NOTE = 'LINE alert to the care circle: sample heart-rate alert, not from a real device'
 HEALTH_STEP_KIND = 'health'
+CARE_HELP_NOTE = 'LINE alert to the care circle: she asked for help in the care companion (her words are not shared)'
+CARE_HELP_STEP_KIND = 'care_help'
 
 
-def attach_health(db: sqlite3.Connection, incident_id: int, now: datetime, note: str) -> bool:
-    """Add a one-time sample heart-rate step, and queue LINE deliveries so the family is notified once.
+def attach_step(db: sqlite3.Connection, incident_id: int, kind: str, now: datetime, note: str) -> bool:
+    """Add a one-time extra step (with one LINE delivery per recipient) to an incident that is already open.
 
-    Returns False if this incident already has a health step (idempotent). Does not change ladder state.
+    Returns False if this incident already has a step of that kind (idempotent: one wave per kind per incident).
+    Does not change ladder state, so the call timer keeps running from the original LINE step.
     """
-    if db.execute("SELECT 1 FROM incident_steps WHERE incident_id=? AND kind=?", (incident_id, HEALTH_STEP_KIND)).fetchone():
+    if db.execute("SELECT 1 FROM incident_steps WHERE incident_id=? AND kind=?", (incident_id, kind)).fetchone():
         return False
     at = now.isoformat()
     mock = isinstance(notifiers.line, MockLineNotifier)
-    step_id = _step(db, incident_id, HEALTH_STEP_KIND, at, 'mock' if mock else None, note)
+    step_id = _step(db, incident_id, kind, at, 'mock' if mock else None, note)
     row = db.execute('SELECT patient_id FROM incidents WHERE id=?', (incident_id,)).fetchone()
     for recipient in store.recipients(db, row['patient_id']):
         if 'line' in recipient.channels:
             _delivery(db, incident_id, step_id, recipient, 'line', at)
     return True
+
+
+def attach_health(db: sqlite3.Connection, incident_id: int, now: datetime, note: str) -> bool:
+    """One-time sample heart-rate step on an open incident. See attach_step."""
+    return attach_step(db, incident_id, HEALTH_STEP_KIND, now, note)
 
 
 def escalate_due(db: sqlite3.Connection, patient_id: str, now: datetime, call_after_s: int) -> list[int]:

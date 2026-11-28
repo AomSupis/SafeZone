@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field, field_validator
 if __package__:
     from .clock import MAX_SPEED, clock
     from .origins import allowed_origins
+    from . import companion_help
     from .geofencing import assess
     from . import line_notify, health_alert, health_live, health_providers, health_sample, voice_checkin_contract
     from .ladder import service as incidents, store as ladder_store
@@ -27,6 +28,7 @@ if __package__:
 else:
     from clock import MAX_SPEED, clock
     from origins import allowed_origins
+    import companion_help
     from geofencing import assess
     import line_notify
     from ladder import service as incidents, store as ladder_store
@@ -59,7 +61,17 @@ if __package__:
     from .companion import register_companion
 else:
     from companion import register_companion
-register_companion(app, DB_PATH)
+
+
+def raise_care_help(patient_id: str) -> None:
+    """The care companion heard a help phrase: raise it on the existing alert ladder (companion_help.py)."""
+    with LOCK, database() as db:
+        companion_help.request(db, patient_id, clock.now())
+        db.commit()
+    dispatcher.kick()
+
+
+register_companion(app, DB_PATH, on_help=raise_care_help)
 app.add_middleware(CORSMiddleware, allow_origins=cors_origins(), allow_credentials=False, allow_methods=['GET', 'POST', 'PUT', 'DELETE'], allow_headers=['*'])
 
 @contextmanager
@@ -200,6 +212,7 @@ def post_location(location: LocationIn):
             incidents.open_for_exit(db, location.patient_id, alert.lastrowid, clock.now())
         health_alert.evaluate(db, location.patient_id, clock.now(),
                               demo=clock.enabled, speed=clock.speed if clock.enabled else 1.0)
+        companion_help.retry_pending(db, location.patient_id, clock.now())
         db.commit()
     dispatcher.kick()  # deliveries are sent by the background thread; this reading never waits on a notifier
     return {'id': location_id, 'status': 'stored'}
@@ -644,6 +657,8 @@ def demo_reset(body: DemoReset = DemoReset()):
         db.execute('DELETE FROM incident_deliveries WHERE incident_id IN (SELECT id FROM incidents WHERE patient_id=?)', (pid,))
         db.execute('DELETE FROM incident_steps WHERE incident_id IN (SELECT id FROM incidents WHERE patient_id=?)', (pid,))
         db.execute('DELETE FROM health_alert_state WHERE patient_id=?', (pid,))
+        companion_help.create_tables(db)
+        db.execute('DELETE FROM care_help_state WHERE patient_id=?', (pid,))
         db.execute('DELETE FROM incidents WHERE patient_id=?', (pid,))
         db.execute('DELETE FROM alerts WHERE patient_id=?', (pid,))
         db.execute('DELETE FROM risk_assessments WHERE patient_id=?', (pid,))
@@ -765,6 +780,7 @@ def list_incidents(patient_id: str, status: Literal['open', 'found', 'all'] = 'a
     with LOCK, database() as db:
         health_alert.evaluate(db, patient_id, clock.now(),
                               demo=clock.enabled, speed=clock.speed if clock.enabled else 1.0)
+        companion_help.retry_pending(db, patient_id, clock.now())
         incidents.escalate_due(db, patient_id, clock.now(), CALL_AFTER)
         db.commit()
     dispatch_ladder()
@@ -778,6 +794,7 @@ def escalate_incidents(patient_id: str):
     with LOCK, database() as db:
         health_alert.evaluate(db, patient_id, clock.now(),
                               demo=clock.enabled, speed=clock.speed if clock.enabled else 1.0)
+        companion_help.retry_pending(db, patient_id, clock.now())
         ids = incidents.escalate_due(db, patient_id, clock.now(), CALL_AFTER)
         db.commit()
     dispatch_ladder()

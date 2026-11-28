@@ -4,6 +4,7 @@ No diagnosis, health score, automatic contact, or authenticated identity is prov
 The local engine is scripted. Optional OpenAI replies require per-session consent.
 """
 import json
+import logging
 import os
 import re
 import sqlite3
@@ -23,10 +24,12 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 load_dotenv(Path(__file__).with_name('.env'), override=False)
 if __package__:
     from .clock import clock
+    from .companion_help import needs_help
     from .origins import allowed_origins
     from .realtime_voice import create_call, hang_up
 else:
     from clock import clock
+    from companion_help import needs_help
     from origins import allowed_origins
     from realtime_voice import create_call, hang_up
 
@@ -192,7 +195,14 @@ class ShareIn(BaseModel):
     share_transcript: bool = False
 
 
-def register_companion(app, db_path):
+def register_companion(app, db_path, on_help=None):
+    """`on_help(patient_id)` is called when the person's own words contain a help or emergency phrase. It is how the
+    companion reaches the alert ladder (see companion_help.py). Same rule for the scripted, OpenAI and voice paths."""
+    def raise_help(patient_id, text):
+        if on_help is None or not needs_help(text): return
+        try: on_help(patient_id)
+        except Exception: logging.getLogger('safezone.companion').exception('care-help alert failed')
+
     @contextmanager
     def database():
         db = sqlite3.connect(db_path, timeout=15)
@@ -376,6 +386,7 @@ def register_companion(app, db_path):
                  'realtime_transcription' if body.role == 'user' else 'realtime'))
             db.execute('INSERT INTO companion_realtime_items VALUES(?,?,?,?)', (row.lastrowid, body.connection_id, body.item_id, body.position))
             db.commit()
+            if body.role == 'user': raise_help(patient_id, body.text)
             return {'messages': messages(db, session_id)}
 
     @router.get('/sessions/{session_id}')
@@ -397,6 +408,7 @@ def register_companion(app, db_path):
                 if session['ended_at']: raise HTTPException(409, 'session_ended')
                 history = messages(db, session_id)
                 if len(history) >= 100: raise HTTPException(409, 'session_limit')
+            raise_help(patient_id, body.text)  # before the engine is chosen: a model failure cannot hide a help request
             turn = [*history, {'role': 'user', 'text': body.text}]
             engine = session['mode']
             if engine == 'openai':

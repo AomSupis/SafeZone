@@ -114,6 +114,9 @@ A sustained sample heart-rate spike uses the **same incident ladder** (LINE → 
 - **Labelling:** a new incident uses alert `kind=heart_rate` and a message that starts with "Sample heart-rate
   alert" and "Not from a real device." The LINE step note says the same. The Health tab warning names who was
   alerted from the incident (`Family alerted on LINE`, plus the usual mock wording when notifiers are mocks).
+- **Patient wording (confirmed with Junyi, 00:58):** the patient's "My health" screen and the caregiver Health tab are the same component
+  (`HealthCards`), so the patient sees the heart-rate warning with the same wording as the caregiver ("Heart rate above N bpm",
+  "Sample data, not from a real device.", and the same "Family alerted on LINE" line once a LINE step exists, in EN and TH). Deliberately not softened for the patient.
 
 ## Stage order (zone LINE, then heart-rate LINE, then the call)
 
@@ -133,3 +136,22 @@ Demo speed and reading rate: use **10x** and a GPS reading about once per real s
 A reading must arrive at least every 8 demo seconds times the speed, otherwise the signal counts as lost and the heart rate freezes
 (1x: 8 s; 10x: 80 demo s). At 10x the story takes about 17 s (heart-rate step) and 30 s (call) of real time.
 At 30x the same order still holds in demo time, but each step lasts only a second or two on screen.
+
+## Care-companion help alerts (`care_help`)
+
+If the person tells the care companion she needs help (for example "I need help", "I'm lost", "chest pain",
+"ช่วยด้วย", "หลงทาง"), the family hears about it through this same ladder. There is no second alert system.
+
+- **Open incident:** one `care_help` step is attached to it, with one round of LINE deliveries (like the heart-rate step). No second incident.
+- **No open incident:** one incident opens from an alert with `kind=care_help` (label: "Care companion help request"), and the usual
+  LINE → call → Found ladder runs. If the zone or the heart rate trips afterwards, it joins this incident the usual way.
+- **Idempotent and debounced:** at most one `care_help` wave per incident (an incident that a help request opened never gets another),
+  and no new help alert for `SAFEZONE_HELP_COOLDOWN_S` (default 600 s, on the API clock) after the last one. Repeating the phrase does nothing.
+  "No second LINE wave" is read as: one wave per kind per incident, never a second incident.
+- **Same for every path:** the check runs on the person's own words before the engine is chosen, so the scripted, OpenAI and realtime-voice
+  paths behave identically, and a model failure cannot hide a help request. The assistant's words never trigger it.
+- **Needs a location reading:** an alert row needs a GPS reading that has no alert yet (`alerts.location_id` is unique). If there is none, the
+  request waits (up to 10 min) and is retried on the next GPS reading or incident poll. It attaches straight away to an open incident.
+- **Privacy:** her words are not copied into the alert or the LINE text. The family sees only that she asked for help; she still chooses whether to share the conversation.
+- **Limits:** detection is a plain phrase list (EN and TH) with a simple "no / not / ไม่" check just before the phrase. It will miss help requests that use other words
+  and can fire on a phrase that was not one. It is a prompt to call her, not a clinical judgement.

@@ -17,6 +17,23 @@ test('heart-rate alert subtitle has its own copy in English and Thai, not "Left 
 test('the heart-rate alert screen uses healthWhen for its subtitle', () => {
   const src = readFileSync(new URL('../components/caregiver/Alerts.tsx', import.meta.url), 'utf8');
   const health = src.slice(src.indexOf('function HealthAlert'));
-  assert.match(health.slice(0, 2000), /sub=\{t\.healthWhen\(/);
+  assert.match(health.slice(0, 2000), /t\.healthWhen/);
   assert.doesNotMatch(health.slice(0, 2000), /sub=\{t\.zoneWhen\(/);
+});
+
+test('a care-companion help alert is its own kind with its own EN/TH copy, never "Left at" or a zone exit', () => {
+  const data = readFileSync(new URL('../lib/caregiver/data.ts', import.meta.url), 'utf8');
+  assert.match(data, /pending\.kind === 'care_help' \? 'carehelp'/);
+  assert.match(data, /kind\?: 'zone' \| 'heart_rate' \| 'care_help'/);
+  for (const lang of ['en', 'th']) {
+    const t = DICTS[lang];
+    assert.ok(t.careHelpTitle && t.careHelpWhy && t.ladderCareHelp);
+    assert.ok(t.careHelpWhen('10:00', '30 s ago').includes('10:00'));
+    assert.notEqual(t.careHelpTitle, t.zoneTitle);
+    assert.notEqual(t.careHelpTitle, t.healthTitle);
+  }
+  assert.match(DICTS.th.careHelpTitle, /[ก-๙]/);
+  const src = readFileSync(new URL('../components/caregiver/Alerts.tsx', import.meta.url), 'utf8');
+  assert.match(src, /alert\.kind === 'carehelp' && <HealthAlert alert=\{alert\} careHelp/);
+  assert.match(src, /s\.kind === 'care_help'/);
 });

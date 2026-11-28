@@ -21,6 +21,7 @@ writable by anyone who finds it.
 | `SAFEZONE_HR_THRESHOLD_CEILING_BPM` | `150` | Upper bound of the sample HR threshold. |
 | `SAFEZONE_HR_DEBOUNCE_S` | `30` | Seconds on the API clock a sample spike must last before it opens or attaches a ladder incident. |
 | `SAFEZONE_HR_COOLDOWN_S` | `600` | Seconds on the API clock before a new HR incident can open after the last one. |
+| `SAFEZONE_HELP_COOLDOWN_S` | `600` | Seconds on the API clock before a care-companion help phrase can raise another alert (see `docs/ALERT_LADDER.md`). |
 | `SAFEZONE_HEALTH_PROVIDER` | `sample` | `sample` or `garmin`. Falls back to sample if Garmin credentials are missing or invalid. |
 | `GARMIN_API_KEY` | unset | Read by `GarminProvider`. Not sufficient on its own to read heart-rate data. Never commit the value. |
 | `GARMIN_CLIENT_ID` / `GARMIN_CLIENT_SECRET` / `GARMIN_ACCESS_TOKEN` | unset | Official Garmin Health API OAuth (program client + user access token). |
@@ -79,6 +80,17 @@ laptop in Chrome). The plain options are:
   coordinates), alerts, and `/patients/{id}/outings`, which returns each outing's `companion_token` (the only
   credential for `/checkin/{token}`), and the alert-ladder routes (anyone can read incidents, reply or press Found). That is acceptable only with synthetic data. Shut the tunnel down after the demo.
 - Use a fresh `GPS_DB_PATH` and never load real people's data.
+
+### Risk note: paid OpenAI and open uploads (decision: left open)
+
+The care-companion routes (`/patients/{id}/companion/...`) and the check-in routes (`/patients/{id}/checkins`, photo and video upload) have **no
+authentication and no gating**, with or without `SAFEZONE_DEMO`. Junyi chose to leave them open for the demo. On a public URL that means:
+
+- If `OPENAI_API_KEY` is set on that backend, **anyone who finds the URL can spend your OpenAI money** (online replies, realtime voice sessions). Only
+  per-conversation limits exist; there is no per-caller limit. Do not put a real key on a public backend. Without a key the companion is scripted and free.
+- Anyone can upload photos and videos to the host's disk (size and type are checked, nothing else), read the feed, and send help phrases that raise a
+  care-help alert on the ladder. Use synthetic data and shut the tunnel down after the demo.
+- Before this goes anywhere real: put the companion and check-in routes behind the caregiver or patient session, rate-limit them, and set a spend cap on the OpenAI key.
 
 ## Pre-stage check
 

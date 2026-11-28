@@ -1,7 +1,7 @@
 'use client';
 import { useState, type ReactNode } from 'react';
 import MapView from './MapView';
-import { Check, Clock, Heart, Nav, NoSignal, Route, Users, Warn } from './Icons';
+import { Bell, Check, Clock, Heart, Nav, NoSignal, Route, Users, Warn } from './Icons';
 import { Badge, BackBar, CallMumButton } from './ui';
 import { useApp } from './context';
 import { placeText } from './Home';
@@ -14,7 +14,7 @@ import type { Incident, IncidentStep } from '../../lib/api';
 function Ladder({ incident }: { incident: Incident }) {
   const { t, lang, markFound } = useApp();
   const [state, setState] = useState<'idle' | 'saving' | 'failed'>('idle');
-  const label = (s: IncidentStep) => (s.kind === 'line' ? t.ladderLine : s.kind === 'call' ? t.ladderCall : s.kind === 'reply' ? t.ladderReply(s.by ?? '') : s.kind === 'health' ? (s.note || t.ladderHealth) : t.ladderFound(s.by ?? ''));
+  const label = (s: IncidentStep) => (s.kind === 'line' ? t.ladderLine : s.kind === 'call' ? t.ladderCall : s.kind === 'reply' ? t.ladderReply(s.by ?? '') : s.kind === 'health' ? (s.note || t.ladderHealth) : s.kind === 'care_help' ? (s.note || t.ladderCareHelp) : t.ladderFound(s.by ?? ''));
   async function found() {
     setState('saving');
     try { await markFound(incident.id, CAREGIVER_NAME[lang]); setState('idle'); } catch { setState('failed'); }
@@ -256,7 +256,8 @@ function CheckinAlert({ alert }: { alert: UiAlert }) {
 }
 
 
-function HealthAlert({ alert }: { alert: UiAlert }) {
+/** The heart-rate alert, and the care-companion help alert, which has the same shape (a LINE wave, then the ladder). */
+function HealthAlert({ alert, careHelp = false }: { alert: UiAlert; careHelp?: boolean }) {
   const { t, lang, data, now, acknowledge } = useApp();
   const api = data.alerts.find((a) => a.id === alert.apiAlert?.id) ?? alert.apiAlert!;
   const [state, setState] = useState<'idle' | 'saving' | 'failed'>('idle');
@@ -266,10 +267,11 @@ function HealthAlert({ alert }: { alert: UiAlert }) {
     try { await acknowledge(api.id); setState('idle'); } catch { setState('failed'); }
   }
   return <>
-    <Header tone="urgent" icon={<Heart size={32} />} badge={t.urgent} title={t.healthTitle} sub={t.healthWhen(clockTime(api.timestamp, lang), t.ago(ageSeconds(api.timestamp, now)))} />
+    <Header tone="urgent" icon={careHelp ? <Bell size={32} /> : <Heart size={32} />} badge={t.urgent} title={careHelp ? t.careHelpTitle : t.healthTitle}
+      sub={(careHelp ? t.careHelpWhen : t.healthWhen)(clockTime(api.timestamp, lang), t.ago(ageSeconds(api.timestamp, now)))} />
     <div className="cg-body">
       <p className="cg-p">{api.message}</p>
-      <p className="cg-small cg-muted">{t.healthWhy}</p>
+      <p className="cg-small cg-muted">{careHelp ? t.careHelpWhy : t.healthWhy}</p>
       <div className="cg-grid-2">
         <CallMumButton variant="compact" />
       </div>
@@ -290,11 +292,12 @@ export function AlertScreen({ alertKey }: { alertKey: string | null }) {
   // Keep showing an acknowledged zone alert so the caregiver sees the confirmation.
   const [pinned] = useState(() => alerts.find((a) => a.key === alertKey) ?? null);
   const live = alerts.find((a) => a.key === alertKey);
-  const alert = live ?? ((pinned?.kind === 'zone' || pinned?.kind === 'health') && data.alerts.some((a) => a.id === pinned.apiAlert?.id) ? pinned : null);
+  const alert = live ?? ((pinned?.kind === 'zone' || pinned?.kind === 'health' || pinned?.kind === 'carehelp') && data.alerts.some((a) => a.id === pinned.apiAlert?.id) ? pinned : null);
   if (!alert) return <div className="cg-page"><BackBar label={t.backToMap} /><p className="cg-p cg-empty">{t.noAlerts}</p></div>;
   return <div className="cg-page cg-page-flush">
     {alert.kind === 'zone' && <ZoneAlert alert={alert} />}
     {alert.kind === 'health' && <HealthAlert alert={alert} />}
+    {alert.kind === 'carehelp' && <HealthAlert alert={alert} careHelp />}
     {alert.kind === 'route' && <RouteAlert alert={alert} />}
     {alert.kind === 'signal' && <SignalAlert alert={alert} />}
     {alert.kind === 'help' && <HelpAlert alert={alert} />}
