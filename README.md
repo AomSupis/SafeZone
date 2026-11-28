@@ -679,7 +679,7 @@ Top-three accuracy decreased from 87.4% to 87.0%. Coverage for wandering walks w
 ## Demo role selection and login
 
 The shared `BrandLogo` component uses the team's supplied light artwork on role
-selection/login, patient and caregiver screens, Updates, conversation/reports,
+selection/login, patient and caregiver screens, Story, the companion reports,
 the companion response page, demo console and simulator. The logo and favicon
 assets under `frontend/public/brand` embed the provided JPEG unchanged inside SVG
 viewports selecting only the light artwork. This preserves the supplied lettering
@@ -692,12 +692,62 @@ backend authorization. The role and display name live in sessionStorage for the
 current tab. Refresh preserves the profile; Log out clears it and returns to role
 selection. These profiles do not change or bind the shared synthetic patient data.
 
-Both apps share one bottom tab bar (`frontend/components/nav/TabBar.tsx`, state in `frontend/lib/tabs.ts`): **Home, Health, Updates, Settings**
-(Thai: หน้าหลัก, สุขภาพ, อัปเดต, ตั้งค่า). Caregiver: Home is the map and alerts, Health is Mum's health, Updates is the shared photo feed, Settings holds
-zones, places, outings, contacts, the language toggle and Log out. Patient: Home is the companion, Health is My health, Updates is the same feed,
-Settings holds the language switch and Log out. The same four tabs fit both apps, so nothing was adapted. The patient's voice conversation is a
-focused full-screen task, so the bar steps aside there and Back returns to Home. The bar is a sticky block (never fixed), so it cannot cover the map
-sheet, an alert or a form, and it pads for the phone's bottom safe area. The Home tab shows the number of open alerts.
+Both apps use one bottom tab bar component (`frontend/components/nav/TabBar.tsx`, state in `frontend/lib/tabs.ts`), with a tab list per role:
+
+- Caregiver: **Home · Timeline · Story · Health · Settings** (Thai: หน้าหลัก, ไทม์ไลน์, เรื่องราว, สุขภาพ, ตั้งค่า). Home is "do I need to act?",
+  Timeline is "what happened?", Story is the shared photo-and-text feed, Health is Mum's health, and Settings holds Share location, zones, places,
+  outings, contacts, the language toggle and Log out.
+- Patient: **Home · Story · Health · Settings**. Home is the companion, Story is the same feed, Health is My health, Settings holds the language
+  switch and Log out. There is no patient Timeline.
+
+The patient's voice conversation is a focused full-screen task, so the bar steps aside there and Back returns to Home. The bar is a sticky block
+(never fixed), so it cannot cover the map sheet, an alert or a form, and it pads for the phone's bottom safe area. Tabs are at least 64 px tall.
+The Home tab shows the number of act-now alerts (see the bell below).
+
+### Caregiver Home and the bell
+
+Home is quiet: the map, the person pill and locate control, the status chips (in zone / outside / on outing / signal may be old) and two large
+actions, **Go to her** (Google Maps directions to her last fix, `directionsUrl`; off when there is no location) and **Call her** (`CallMumButton`
+and the `call` screen, as before). If an act-now alert is open, a banner on the sheet names it and opens the alert screen. Conversation history,
+History, Share and the outing buttons are no longer on Home: Share is in Settings, outings stay in Settings, and the rest is on the Timeline.
+
+The bell (top right), the Home banner and the Home tab badge show **act-now alerts only** (`frontend/lib/caregiver/bell.ts`): a zone exit, a heart-rate
+spike, a care-companion help phrase, and the outing alerts (needs help or can't see her, a missed check-in, not arrived, overdue). A route detour or
+an old GPS fix never enters the bell; it stays on the status chip. Acknowledging, pressing Found or marking an outing alert handled clears it from
+the bell, and it shows on the Timeline as handled or found. The alert ladder itself is unchanged (`docs/ALERT_LADDER.md`).
+
+### Caregiver Timeline
+
+The Timeline tab is one day-grouped list of what happened, in her timezone (default `Asia/Bangkok`), with **All / Alerts / Chats** chips. It reads
+`GET /patients/{patient_id}/timeline?filter=all|alerts|chats&tz=Asia/Bangkok&before=<iso>&limit=100` (`backend/timeline.py`). Nothing new is stored;
+it is built from the existing tables:
+
+- zone exits and entries, signal gaps, heart-rate and care-help alerts, and ladder steps (call, replies, Found), each with its open / handled /
+  found state;
+- outing taps and the missed check-in, not arrived and overdue moments;
+- chats: companion reports she chose to share (`shared_at` set) only.
+
+`filter=alerts` leaves chats out; `filter=chats` shows only shared chats. An unknown patient is 404. Pages run newest first; `next_before` is the
+cursor for older items. Nothing more than 5 minutes past the API clock is shown (the B1 future-timestamp rule). Route detours are not on the
+backend Timeline (the usual route lives in the frontend demo data).
+
+Consent: a chat row is a one-line summary built from the report's topics (deterministic, no model call). The list never carries the transcript
+or her quoted words. Tapping a chat opens the transcript only when she also shared it (`transcript_shared_at` set, the existing
+`GET .../companion/reports/{report_id}/conversation`, otherwise 403); if not, the row says only the summary was shared. Open act-now rows can open
+the alert screen, but the bell stays the place to act. The old walk-history map and the separate History and Conversation history screens are gone.
+
+### Health tab: demo connection portals
+
+The Health tab shows live heart rate first, then the sample week (steps, sleep), then one compact connect group for Garmin, Whoop and Apple Watch.
+Every row is tappable in demo mode:
+
+- `GET /patients/{patient_id}/health/portals` returns each portal's state with an honest label (`source: sample`, `demo: true`,
+  "Sample data, not from a real device").
+- `POST /patients/{patient_id}/health/portals/{provider}/connect` and `/disconnect` (`garmin`, `whoop`, `apple_watch`; idempotent) flip a
+  per-patient flag in the `health_portals` table. They answer **404 without `SAFEZONE_DEMO=1`**, and the app then says "Available in the demo".
+- Connected means the same sample week is shown under that name: "Connected · sample data, not from a real device". Nothing calls Garmin, Whoop,
+  Apple or LINE, and no `GARMIN_*` value is read for this. A real Garmin personal data export (`GARMIN_EXPORT_PATH`) still shows as "From a Garmin
+  personal data export". See `docs/HEALTH.md`.
 
 The caregiver map's bottom controls can be dragged down from the grip to reveal
 the map, or dragged up to restore. Clicking the grip also toggles the panel;
@@ -707,34 +757,35 @@ Map padding and the locate button follow the visible panel height. The map fits
 the available screen, including the demo profile and logo bars.
 
 The receiving-care home at `/patient` opens the voice care companion and the
-shared Updates feed. `/caregiver`
-retains the existing caregiver features and shows explicitly shared summaries.
+shared Story feed. `/caregiver`
+retains the existing caregiver features and shows explicitly shared summaries on the Timeline.
 The `/demo` console embeds `/caregiver?preview=1` without a login profile so the
 presentation still works. This preview is not an authentication or security feature.
 
 The original snapshot also shipped VS Code launch targets (`.vscode/`); they were left out of the
 repository as editor-specific setup (the zip notes they were edited for export). Use the commands in this README instead.
 
-## Shared Updates feed (local demo)
+## Shared Story feed (local demo)
 
-The receiving-care home now calls the former **My day** entry **Updates** (Thai:
-**อัปเดต**; it was called "Check-in" before this integration, which clashed with the LINE outing check-in and the voice check-in).
-The caregiver app has a matching Updates entry. Both open the same
+The Story tab (Thai: **เรื่องราว**) is the shared photo-and-text journal. It was called "Check-in", then "Updates"; neither name is used for the feed any more.
+The caregiver and patient Story tabs open the same
 patient_001 feed: either role can post text, photos and videos, and comment on any
-post. New posts and comments refresh every five seconds. Older posts can be loaded
+post. It is styled as a calm journal: large photos, short captions, day headers in her
+timezone and a **Look back** / **Go to a day** picker, with no like or comment counts and no tab badge.
+New posts and comments refresh every five seconds. Older posts can be loaded
 with the pagination button. English/Thai switching follows the app preference.
 
 A post may contain text (up to 4,000 characters), attachments, or both. Up to four
-attachments of 25 MiB each are accepted: JPEG, PNG, WebP, GIF, MP4, WebM and MOV.
+attachments of 25 MiB each (100 MiB in total) are accepted: JPEG, PNG, WebP, GIF, MP4, WebM and MOV.
 Videos use the browser's native player; codec playback support depends on the
 browser. Comments accept up to 2,000 characters. Empty posts/comments are rejected;
 upload errors retain the draft. Client-generated request IDs prevent retry duplicates.
 
-Updates posts/comments are stored in the existing SQLite database. Media files are
+Story posts/comments are stored in the existing SQLite database. Media files are
 stored under backend/checkin-media by default (ignored by Git). GPS_DB_PATH also
 controls the default media parent; CHECKIN_MEDIA_PATH can override the media folder.
 Restarting the API does not erase posts/media. Reset demo resets GPS/outing data,
-not Updates posts. Nothing is uploaded to an external storage service.
+not Story posts. Nothing is uploaded to an external storage service.
 
 API routes (the paths, the `checkins` backend module and the `checkins` table keep their old name: renaming them touches the API, the
 media folder and the tests for no user-visible gain, so only the words people read were changed):
@@ -748,7 +799,7 @@ media folder and the tests for no user-visible gain, so only the words people re
 As with the rest of this prototype, role/name fields are demo labels, not verified
 identities or access control. Both demo roles share the synthetic care circle.
 Run `python -m pytest backend/tests -q` for the API regression suite, including
-Updates persistence, patient scoping, media validation, range reads and retries.
+Story persistence, patient scoping, media validation, range reads and retries.
 
 ## Voice care companion (demo)
 
@@ -782,23 +833,22 @@ Finishing a conversation creates a persistent, private summary from the person's
 own transcribed replies. Topic matching links exact quotes and repeated mentions,
 retains unmatched words, and identifies unmentioned topics as unknown. This is not
 a diagnosis, medical risk score or clinical assessment. The person reviews the
-summary and explicitly confirms sharing before it appears in caregiver reports.
-Caregivers see a daily Overall report followed by conversation history. The daily
-overview includes all shared summaries from the selected patient day (Asia/Bangkok),
-independent of the recent-history page limit. It selects up to three representative
-patient replies, retains attribution/negative wording, suggests a gentle follow-up,
-and keeps unmentioned topics unknown. This is a deterministic evidence summary,
-not a model-generated clinical interpretation. History uses a date-grouped list
-with Today/All filters and automatic refresh. Each row opens a separate detail
-view. Summary-only records use a simple text list; full conversations group
-consecutive turns by speaker. Mode and sharing notes are kept in the detail view.
+summary and explicitly confirms sharing before it appears on the caregiver Timeline.
+Caregivers see each shared conversation as a Timeline chat row: a one-line summary
+from its topics, under her local day (Asia/Bangkok). Tapping the row shows the full
+conversation, grouped by speaker, only when she shared it; otherwise it says only the
+summary was shared. The daily overview API (`GET .../companion/reports/overview`)
+still selects up to three representative patient replies, retains attribution/negative
+wording, suggests a gentle follow-up, and keeps unmentioned topics unknown. This is a
+deterministic evidence summary, not a model-generated clinical interpretation. The
+caregiver app no longer has a separate Conversation history screen.
 
 New sharing confirmation explicitly includes the summary and the full patient/AI
 transcript. A separate persisted transcript-sharing timestamp gates the caregiver
 conversation endpoint. Existing summary-only shares stay summary-only after upgrade;
 the patient can separately confirm sharing the full conversation from their summary.
 Patients can preview the complete transcript before sharing. Caregivers can mark
-history entries as reviewed. No call or external
+a shared chat as read on the Timeline. No call or external
 notification is sent. As elsewhere, this demo uses a shared synthetic patient and
 has no authenticated access control; private/share states demonstrate the workflow.
 

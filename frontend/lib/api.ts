@@ -138,6 +138,9 @@ export const paths = {
   healthSample: (id: string) => `${p(id)}/health/sample`,
   /** Live sample heart rate on the demo clock (backend/health_live.py). Sample only. */
   healthLive: (id: string) => `${p(id)}/health/live`,
+  /** Demo connect switches for Garmin / Whoop / Apple Watch (backend/health_portals.py). Writes 404 without SAFEZONE_DEMO=1. */
+  healthPortals: (id: string) => `${p(id)}/health/portals`,
+  healthPortal: (id: string, provider: HealthPortalId, action: 'connect' | 'disconnect') => `${p(id)}/health/portals/${encodeURIComponent(provider)}/${action}`,
   /** Voice check-in seam: the backend answers 501 until Lucas's voice bot lands. */
   voiceCheckin: (id: string) => `${p(id)}/checkins/voice`,
   /** Shared check-in feed: posts with photos or video, and comments. Pass beforeId to page back. */
@@ -146,6 +149,15 @@ export const paths = {
   checkinMedia: (id: string, mediaId: string) => `${p(id)}/checkins/media/${encodeURIComponent(mediaId)}`,
   /** Care companion routes. `sub` is the rest of the path, e.g. '/sessions' or '/reports/overview?tz=...'. */
   companion: (id: string, sub = '') => `${p(id)}/companion${sub}`,
+  /** POST: the caregiver has read a shared conversation summary (idempotent; only shared reports). */
+  companionReview: (id: string, reportId: string) => `${p(id)}/companion/reports/${encodeURIComponent(reportId)}/review`,
+  /** Caregiver Timeline, grouped by day in `tz` (the patient's timezone). Pass the last reply's `next_before` to page back. */
+  timeline: (id: string, q: { filter?: 'all' | 'alerts' | 'chats'; tz?: string; before?: string | null; limit?: number } = {}) => {
+    const query = new URLSearchParams({ filter: q.filter ?? 'all', tz: q.tz ?? 'Asia/Bangkok' });
+    if (q.before) query.set('before', q.before);
+    if (q.limit !== undefined) query.set('limit', String(q.limit));
+    return `${p(id)}/timeline?${query}`;
+  },
   demoClock: () => '/demo/clock',
   demoReset: () => '/demo/reset',
 } as const;
@@ -212,6 +224,14 @@ export type HealthSample = {
   metrics: { key: keyof Omit<HealthDay, 'date'>; unit: string }[]; days: HealthDay[]; thresholds_note: string;
   provider?: HealthProviderView;
 };
+/** Demo connection portals (backend/health_portals.py). `source: 'sample'` is a demo switch over the sample week;
+ * `source: 'export'` is only Garmin, and only when a real personal data export is configured (not switchable). */
+export type HealthPortalId = 'garmin' | 'whoop' | 'apple_watch';
+export type HealthPortal = {
+  id: HealthPortalId; name: string; state: 'connected' | 'disconnected'; connected_at: string | null;
+  source: 'sample' | 'export'; demo: boolean; label: string; switchable: boolean;
+};
+export type HealthPortals = { patient_id: string; source: 'sample'; demo: true; label: string; writable: boolean; portals: HealthPortal[] };
 /** One heart-rate tick. `activity` comes from the latest readings: outside every zone (not paused) is 'wandering'.
  * `above_threshold` is a sample spike; the server may already have opened or attached a ladder incident. */
 export type HealthLiveAlert = {

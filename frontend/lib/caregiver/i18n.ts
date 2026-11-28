@@ -30,6 +30,11 @@ const en = {
   you: 'You',
   following: (names: string) => `${names} follow Mum`,
   share: 'Share location',
+  // home
+  callHer: 'Call her',
+  bannerOpen: 'Tap to see what to do',
+  bannerMore: (n: number) => `${n} more ${n === 1 ? 'alert' : 'alerts'}`,
+  bannerLabel: (title: string) => `Open alert: ${title}`,
   ago: (s: number) => (s < 60 ? 'just now' : s < 3600 ? `${Math.round(s / 60)} min ago` : `${Math.round(s / 3600)} h ago`),
   // history
   walkTitle: "Mum's walk today",
@@ -369,6 +374,11 @@ const th: Dict = {
   you: 'คุณ',
   following: (names) => `${names} ติดตามแม่`,
   share: 'แชร์ตำแหน่ง',
+  // home
+  callHer: 'โทรหาแม่',
+  bannerOpen: 'แตะเพื่อดูว่าต้องทำอะไร',
+  bannerMore: (n: number) => `และอีก ${n} รายการ`,
+  bannerLabel: (title: string) => `เปิดการแจ้งเตือน: ${title}`,
   ago: (s) => (s < 60 ? 'เมื่อสักครู่' : s < 3600 ? `เมื่อ ${Math.round(s / 60)} นาทีที่แล้ว` : `เมื่อ ${Math.round(s / 3600)} ชม.ที่แล้ว`),
   walkTitle: 'เส้นทางของแม่วันนี้',
   lgUsual: 'เส้นทางปกติ',

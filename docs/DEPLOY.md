@@ -31,7 +31,7 @@ writable by anyone who finds it.
 | `SAFEZONE_CALL_NOTIFIER` | `mock` | Alert ladder phone step. Keep `mock`: nothing is dialled. |
 | `OPENAI_API_KEY` | unset | Care companion (Lucas). Optional: without it the companion stays in the labelled scripted mode. With it, online replies and realtime voice are possible **and paid**, and these routes are open whether or not `SAFEZONE_DEMO` is set (no auth). `companion.py` also loads `backend/.env` via python-dotenv without overriding exported values. Never commit it. |
 | `SAFEZONE_AI_MODEL` / `SAFEZONE_REALTIME_MODEL` / `SAFEZONE_REALTIME_VOICE` / `SAFEZONE_TRANSCRIBE_MODEL` | see `backend/.env.example` | Companion model and voice names. The realtime connect route only accepts browser origins in `SAFEZONE_CORS_ORIGINS`. |
-| `CHECKIN_MEDIA_PATH` | `checkin-media/` next to `GPS_DB_PATH` | Where check-in photos and videos are stored. `/demo/reset` does not delete check-in posts or media. |
+| `CHECKIN_MEDIA_PATH` | `checkin-media/` next to `GPS_DB_PATH` | Where Story photos and videos are stored (the `checkins` routes). `/demo/reset` does not delete Story posts or media. |
 
 ### Frontend (`frontend/.env.example`)
 
@@ -79,18 +79,19 @@ laptop in Chrome). The plain options are:
 
 ## Rules for a backend on a public URL
 
-- Keep `SAFEZONE_DEMO` **unset**. Then `/demo/reset`, `POST /demo/clock`, contacts and recipients answer 404.
+- Keep `SAFEZONE_DEMO` **unset**. Then `/demo/reset`, `POST /demo/clock`, contacts, recipients and the Health portal connect / disconnect answer 404.
 - Without demo mode the console at `/demo` cannot speed time or reset, and the Contacts screen says contacts are off.
   If the stage run needs them, run the API locally instead of opening demo mode to the internet.
 - Never set `SAFEZONE_CORS_ORIGINS` to `*` (the API refuses to start).
 - Still exposed without auth, even with demo mode off: GPS history and location, safe zones, places (home
   coordinates), alerts, and `/patients/{id}/outings`, which returns each outing's `companion_token` (the only
-  credential for `/checkin/{token}`), and the alert-ladder routes (anyone can read incidents, reply or press Found). That is acceptable only with synthetic data. Shut the tunnel down after the demo.
+  credential for `/checkin/{token}`), the alert-ladder routes (anyone can read incidents, reply or press Found), and
+  `/patients/{id}/timeline` (places, alerts and shared chat summaries; never transcripts). That is acceptable only with synthetic data. Shut the tunnel down after the demo.
 - Use a fresh `GPS_DB_PATH` and never load real people's data.
 
 ### Risk note: paid OpenAI and open uploads (decision: left open)
 
-The care-companion routes (`/patients/{id}/companion/...`) and the check-in routes (`/patients/{id}/checkins`, photo and video upload) have **no
+The care-companion routes (`/patients/{id}/companion/...`) and the Story routes (`/patients/{id}/checkins`, photo and video upload) have **no
 authentication and no gating**, with or without `SAFEZONE_DEMO`. Junyi chose to leave them open for the demo. On a public URL that means:
 
 - If `OPENAI_API_KEY` is set on that backend, **anyone who finds the URL can spend your OpenAI money** (online replies, realtime voice sessions). Only

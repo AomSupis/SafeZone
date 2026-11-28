@@ -8,6 +8,7 @@ import { localise } from './patient';
 import { clockNow, clockSpeed, isDemoClock, syncClock, type ClockInfo } from './clock';
 import { apiFetch, apiFetchOptional, errorMessage, isAbort, paths, type AskResponse, type ContactsResponse, type Incident, type OutingsResponse, type PlacesResponse, type ZonesResponse } from '../api';
 import { outingAlertSpecs, type Outing, type OutingAlertKind, type OutingInput } from './outings';
+import { attachedHelpAlert, outingAlerts, pendingApiAlert } from './bell';
 
 export type { Outing, OutingInput } from './outings';
 
@@ -214,15 +215,16 @@ export function routeSteps(history: Location[]): RouteStep[] {
 export type AlertKind = 'zone' | 'health' | 'carehelp' | 'route' | 'signal' | OutingAlertKind;
 export type UiAlert = { kind: AlertKind; key: string; since: string; apiAlert?: ApiAlert; distanceM?: number; outing?: Outing };
 
-/** Active alerts, most serious first. Zone exits come from the API; the others are derived here. */
+/**
+ * Every open alert, most serious first, including the soft ones (detour, old signal).
+ * Zone exits come from the API; the others are derived here. The bell shows `bellAlerts` of this.
+ */
 export function activeAlerts(data: Snapshot, now: number, dismissed: Set<string>): UiAlert[] {
   const out: UiAlert[] = [];
-  const pending = data.alerts.find((a) => !a.acknowledged_at);
-  if (pending) {
-    const health = pending.kind === 'heart_rate' || pending.message.startsWith('Sample heart-rate alert');
-    const kind: AlertKind = pending.kind === 'care_help' ? 'carehelp' : health ? 'health' : 'zone';
-    out.push({ kind, key: `${kind}-${pending.id}`, since: pending.timestamp, apiAlert: pending });
-  }
+  const pending = pendingApiAlert(data.alerts);
+  if (pending) out.push(pending);
+  const attached = attachedHelpAlert(data.alerts, data.incidents, dismissed);
+  if (attached) out.push(attached);
   if (data.latest && isStale(data.latest, now)) {
     const key = `signal-${data.latest.id}`;
     if (!dismissed.has(key)) out.push({ kind: 'signal', key, since: data.latest.timestamp });
@@ -236,9 +238,7 @@ export function activeAlerts(data: Snapshot, now: number, dismissed: Set<string>
     const key = `route-${since}`;
     if (!dismissed.has(key)) out.push({ kind: 'route', key, since, distanceM: last.reading.distanceM });
   }
-  for (const spec of outingAlertSpecs(data.outings)) {
-    if (!dismissed.has(spec.key)) out.push({ kind: spec.kind, key: spec.key, since: spec.since, outing: spec.outing });
-  }
+  out.push(...outingAlerts(outingAlertSpecs(data.outings), dismissed));
   return out;
 }
 

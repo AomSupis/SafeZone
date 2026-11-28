@@ -136,11 +136,23 @@ def test_openai_adapter_only_sends_this_conversation_and_does_not_store(monkeypa
     assert captured['input'] == [{'role': 'user', 'content': 'Hello'}]
 
 
-def test_refusal_and_help_responses_are_not_contact_claims():
+def test_refusal_and_help_responses_are_honest_about_family_alerts():
     refusal = local_reply([{'role': 'user', 'text': 'I would rather talk later.'}], 'en')
     assert 'finish for now' in refusal
-    help_reply = local_reply([{'role': 'user', 'text': 'Please call Nam'}], 'en')
-    assert 'cannot contact anyone automatically' in help_reply
+    # "Please call Nam" is a support topic but not a help phrase: talk about the ability, do not claim we already alerted.
+    named = local_reply([{'role': 'user', 'text': 'Please call Nam'}], 'en')
+    assert 'I can let your care circle know' in named
+    assert 'cannot contact' not in named and 'cannot call' not in named
+    asked = local_reply([{'role': 'user', 'text': 'I need help'}], 'en')
+    assert 'I have let your care circle know you asked for help' in asked
+    danger = local_reply([{'role': 'user', 'text': "I can't breathe"}], 'en')
+    assert 'I have also let your care circle know you asked for help' in danger
+    assert 'cannot call' not in danger
+    # Thai
+    named_th = local_reply([{'role': 'user', 'text': 'อยากให้หนามโทรหา'}], 'th')
+    assert 'สามารถแจ้งผู้ดูแล' in named_th
+    asked_th = local_reply([{'role': 'user', 'text': 'ช่วยด้วย'}], 'th')
+    assert 'ได้แจ้งผู้ดูแลของคุณแล้ว' in asked_th
     lonely = local_reply([{'role': 'user', 'text': 'I feel lonely'}], 'en')
     assert 'little more' in lonely and 'eat' not in lonely
     sleep = local_reply([{'role': 'user', 'text': 'I did not sleep well'}], 'en')

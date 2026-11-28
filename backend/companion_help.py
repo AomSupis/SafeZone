@@ -7,9 +7,9 @@ as a zone exit or a heart-rate spike:
 * none is open -> open one, from a labelled `care_help` alert, and the usual ladder (LINE -> call) runs;
 * repeats are ignored: once per incident, and not again within SAFEZONE_HELP_COOLDOWN_S after the last raise.
 
-Detection is a plain word match on the person's own words, identical for the scripted, OpenAI and realtime-voice
+Detection is an explicit phrase list on the person's own words, identical for the scripted, OpenAI and realtime-voice
 paths (the hook runs before the engine is chosen). It is not a clinical or emotional judgement: it can miss
-help requests and can fire on a phrase that was not one. Her words are never copied into the alert or the LINE
+help requests, and it ignores everyday uses of "fell", "help me", "emergency", "ambulance", ปวด and เจ็บ. Her words are never copied into the alert or the LINE
 message: the family is told that she asked for help, and she still chooses whether to share the conversation.
 """
 import os
@@ -28,10 +28,44 @@ ALERT_KIND = 'care_help'
 ALERT_MESSAGE = ('Care companion help request: she said something in the care companion that sounds like she needs help. '
                  'Her words are not shared unless she chooses to share the conversation.')
 
-_EN = (r"help me|need (some |a bit of )?help|please help|help!|can'?t breathe|cannot breathe|chest pain|immediate danger|"
-       r"emergency|ambulance|i('?m| am| have been| got) lost|i('?ve| have)? fallen|i fell|i('?m| am) hurt|in pain|"
-       r"it hurts|bleeding|call (an |the )?ambulance")
-_TH = r"ช่วยด้วย|ช่วยฉัน|ต้องการความช่วยเหลือ|หลงทาง|หลงแล้ว|ล้มแล้ว|ล้มลง|เจ็บ|ปวด|หายใจไม่ออก|ฉุกเฉิน|รถพยาบาล|เลือดออก"
+_EN = (
+    r"\bneed(?:\s+(?:some|a bit of))?\s+help\b"
+    r"|please\s+help(?:\s+me)?(?:\s+(?:please|now))?(?=\s*[!.,?]?\s*$|\s*[!.,])"
+    r"|\bhelp\s+me(?:\s+(?:please|now))?(?=\s*[!.,?]?\s*$|\s*[!.,])"
+    r"|\bhelp\s*[!]"
+    r"|\bhelp\s*,"  # "help, I fell"
+    r"|\bhelp\s+me\s+(?:get\s+)?(?:up|home)\b"
+    r"|\bhelp\s+me\s+find\s+my\s+way\b"
+    r"|\bcan(?:not|'?t)\s+breathe\b"
+    r"|\bcan(?:not|'?t)\s+get\s+up\b"
+    r"|\b(?:don'?t|do\s+not)\s+know\s+where\s+i\s+am\b"
+    r"|\bchest\s+pain\b"
+    r"|\bchest\s+hurts\b"
+    r"|\bimmediate\s+danger\b"
+    # Not bare "emergency" / "ambulance" ("what's the emergency number", "a film about an ambulance driver").
+    r"|\b(?:it'?s|it\s+is|this\s+is|there'?s|there\s+is)\s+(?:an\s+)?emergency\b"
+    r"|\b(?:call|need|get|send)\s+(?:an\s+|the\s+)?ambulance\b"
+    r"|\bi(?:'?m|\s+am|\s+have\s+been|\s+got)\s+lost\b"
+    # "I fell" / "I have fallen", but not "fell asleep", "fell in love", "fell for", "fell behind".
+    r"|\bi(?:(?:'?ve|\s+have)\s+)?fallen(?!\s+(?:asleep|in\s+love|for|behind))\b"
+    r"|\bi\s+fell(?!\s+(?:asleep|in\s+love|for|behind))\b"
+    r"|\bi(?:'?m|\s+am)\s+hurt\b"
+    r"|\bin\s+pain\b"
+    r"|\bit\s+hurts(?!\s+when)\b"
+    r"|\bbleeding\b"
+)
+# Explicit Thai phrases only: no bare ปวด / เจ็บ / ฉุกเฉิน / รถพยาบาล (ปวดเมื่อย, เจ็บใจ, "what's the emergency number").
+# ล้ม is a fall, but not compounds like ล้มเหลว, ล้มเลิก, ล้มละลาย, ล้มหัวเราะ, ล้มป่วย.
+# ปวด\S{0,6}มาก catches ปวดมาก / ปวดท้องมาก / ปวดหลังมาก, but not ปวดเมื่อย.
+_TH = (
+    r"ช่วยด้วย|ช่วยฉันด้วย|ต้องการความช่วยเหลือ|"
+    r"ช่วยฉัน(?=\s*[!?,]?\s*$)|"
+    r"หลงทาง|หลงแล้ว|ล้มแล้ว|ล้มลง|"
+    r"ฉันล้ม|ล้ม(?!เหลว|เลิก|ละลาย|หัวเราะ|ป่วย|หมอน)|"
+    r"ลุกไม่ขึ้น|ไม่รู้ว่าอยู่ที่ไหน|"
+    r"เจ็บหน้าอก|เจ็บมาก|ปวดท้อง|ปวด(?!เมื่อย)\S{0,6}มาก|หายใจไม่ออก|เลือดออก|"
+    r"เรียกรถพยาบาล|ต้องการรถพยาบาล|เรียกฉุกเฉิน"
+)
 _HELP = re.compile(_EN + '|' + _TH, re.I)
 # "no pain", "not in pain", "don't need help", "ไม่เจ็บ": a negation just before the phrase cancels it.
 _NEGATED = re.compile(

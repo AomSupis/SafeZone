@@ -79,6 +79,16 @@ def raise_care_help(patient_id: str) -> None:
 
 
 register_companion(app, DB_PATH, on_help=raise_care_help)
+if __package__:
+    from .timeline import register_timeline
+else:
+    from timeline import register_timeline
+register_timeline(app, DB_PATH)  # read-only; its tables are created below and by register_companion
+if __package__:
+    from .health_portals import register_health_portals
+else:
+    from health_portals import register_health_portals
+register_health_portals(app, DB_PATH)  # demo connect switches; writes 404 without SAFEZONE_DEMO=1
 app.add_middleware(CORSMiddleware, allow_origins=cors_origins(), allow_credentials=False, allow_methods=['GET', 'POST', 'PUT', 'DELETE'], allow_headers=['*'])
 
 @contextmanager

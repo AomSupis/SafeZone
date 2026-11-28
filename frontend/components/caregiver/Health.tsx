@@ -3,26 +3,27 @@
 // the cards themselves (components/health/HealthCards.tsx) take only props.
 import { useApp } from './context';
 import { ageSeconds, isStale } from '../../lib/caregiver/data';
-import { HEALTH_DICTS, liveIsStale } from '../../lib/health';
+import { HEALTH_DICTS, healthIntro, liveIsStale } from '../../lib/health';
 import HealthCards from '../health/HealthCards';
 import { useHealth } from '../health/useHealth';
+import { useHealthPortals } from '../health/useHealthPortals';
 
 export default function Health() {
   const { lang, now, t } = useApp();
   const h = HEALTH_DICTS[lang];
   const { sample, live, ticks, failed, liveDown } = useHealth();
+  const { portals, busy, note, toggle } = useHealthPortals();
   const stale = liveIsStale(live, now, (timestamp, at) => isStale({ timestamp } as Parameters<typeof isStale>[0], at));
   const signalLine = (live?.last_reading_at && stale)
     ? t.updatedStale(t.ago(ageSeconds(live.last_reading_at, now)))
     : h.live;
-  const garmin = sample?.provider?.garmin ?? live?.provider?.garmin;
 
   return <div className="cg-page hz-page">
     <div className="cg-bar"><span className="cg-bar-title"><h1 className="cg-h2 cg-inline">{h.title}</h1></span></div>
     <HealthCards
       lang={lang}
       copy={h}
-      intro={h.intro}
+      intro={healthIntro(h, lang, portals, 'caregiver')}
       sample={sample}
       live={live}
       ticks={ticks}
@@ -30,7 +31,10 @@ export default function Health() {
       liveDown={liveDown}
       stale={stale}
       signalLine={signalLine}
-      garmin={garmin}
+      portals={portals}
+      onTogglePortal={toggle}
+      portalBusy={busy}
+      portalNote={note}
     />
   </div>;
 }

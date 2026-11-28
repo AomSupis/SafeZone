@@ -5,14 +5,15 @@ import type { Screen } from '../../components/caregiver/context';
 export const BASE = '/caregiver';
 
 const SIMPLE: Record<string, Screen['name']> = {
-  '': 'home', history: 'history', share: 'share', settings: 'settings', outings: 'outings',
-  health: 'health', updates: 'checkins', 'updates/reports': 'care-reports',
+  '': 'home', timeline: 'timeline', story: 'story', share: 'share', settings: 'settings', outings: 'outings', health: 'health',
   'settings/care-team': 'who', 'settings/zones': 'zones', 'settings/places': 'place', 'settings/contacts': 'contacts',
 };
 const PATHS = Object.fromEntries(Object.entries(SIMPLE).map(([path, name]) => [name, path])) as Record<string, string>;
+/** Older URLs (from before Timeline and Story) that may still be in LINE messages or bookmarks: they open the new screens. */
+const OLD: Record<string, Screen['name']> = { history: 'timeline', updates: 'story', 'updates/reports': 'timeline' };
 
 /** First path segments under /caregiver the app answers; anything else is a real 404. */
-export const TOP_LEVEL = new Set(['history', 'share', 'settings', 'outings', 'alerts', 'call', 'health', 'updates']);
+export const TOP_LEVEL = new Set(['timeline', 'story', 'share', 'settings', 'outings', 'alerts', 'call', 'health', 'history', 'updates']);
 
 function inApp(s: Screen): string {
   switch (s.name) {
@@ -34,6 +35,7 @@ export function pathToScreen(pathname: string, search = ''): Screen | null {
   parts = parts.slice(1);
   const path = parts.join('/');
   if (path in SIMPLE) return { name: SIMPLE[path] } as Screen;
+  if (path in OLD) return { name: OLD[path] } as Screen;
   if (parts[0] === 'alerts' && parts.length <= 2) return { name: 'alert', key: parts[1] ?? null };
   if (parts[0] === 'outings' && parts.length === 2) return { name: 'outing', id: parts[1] === 'new' ? null : parts[1] };
   if (path === 'call') return { name: 'call', at: new URLSearchParams(search).get('at') ?? new Date().toISOString() };
@@ -46,7 +48,6 @@ export function parentsOf(s: Screen): Screen[] {
     case 'home': return [];
     case 'outing': return [{ name: 'home' }, { name: 'settings' }, { name: 'outings' }];
     case 'who': case 'zones': case 'place': case 'contacts': case 'outings': return [{ name: 'home' }, { name: 'settings' }];
-    case 'care-reports': return [{ name: 'home' }, { name: 'checkins' }];
     default: return [{ name: 'home' }];
   }
 }

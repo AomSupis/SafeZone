@@ -31,3 +31,32 @@ test('long excerpts show omission without breaking emoji or changing the origina
   assert.equal(excerpt('I did not eat. 💜💜💜', 16), 'I did not eat. 💜…');
   assert.equal(excerpt('I did not eat.'), 'I did not eat.');
 });
+
+// ---- Timeline overview card (R3 item 3) ----
+import {readFileSync as readSrc} from 'node:fs';
+import {OVERVIEW_CARD_WORDS, overviewCardCopy, overviewDay} from '../lib/care-overview.ts';
+
+test('overview card: about the most recent loaded day with a shared chat, else today', () => {
+  const days = [{date: '2026-11-28', items: [{kind: 'zone_exit'}]}, {date: '2026-11-27', items: [{kind: 'alert'}, {kind: 'chat'}]}, {date: '2026-11-26', items: [{kind: 'chat'}]}];
+  assert.equal(overviewDay(days, '2026-11-28'), '2026-11-27');
+  assert.equal(overviewDay([{date: '2026-11-27', items: [{kind: 'alert'}]}], '2026-11-28'), '2026-11-28');
+  assert.equal(overviewDay([], '2026-11-28'), '2026-11-28');
+});
+
+test('overview card copy: counts and topics in English and Thai, never her quoted words', () => {
+  const overview = {session_count: 2, unreviewed: 1, topics: ['sleep', 'mood'], highlights: [{name: 'Sai', quote: 'I could not sleep at all', report_id: 'r1', message_id: 1, topics: ['sleep']}]};
+  assert.deepEqual(overviewCardCopy(overview, 'en'), {basis: '2 shared conversations', topics: 'Rest & sleep · Feelings', unreviewed: '1 not read yet'});
+  assert.deepEqual(overviewCardCopy(overview, 'th'), {basis: 'บทสนทนาที่แบ่งปัน 2 ครั้ง', topics: 'การพักผ่อน · ความรู้สึก', unreviewed: 'ยังไม่ได้อ่าน 1 ครั้ง'});
+  assert.ok(!JSON.stringify([overviewCardCopy(overview, 'en'), overviewCardCopy(overview, 'th')]).includes('sleep at all'));
+  assert.equal(overviewCardCopy({session_count: 1, unreviewed: 0, topics: ['food']}, 'en').unreviewed, '');
+  assert.equal(overviewCardCopy({session_count: 0, unreviewed: 0, topics: []}, 'en').basis, OVERVIEW_CARD_WORDS.en.none);
+  assert.equal(overviewCardCopy({session_count: 0, unreviewed: 0, topics: []}, 'th').basis, OVERVIEW_CARD_WORDS.th.none);
+});
+
+test('overview card: the Timeline reads the existing overview API for that day, above the list, and not on Alerts', () => {
+  const src = readSrc(new URL('../components/caregiver/Timeline.tsx', import.meta.url), 'utf8');
+  assert.ok(src.includes('/reports/overview?day=${day}&tz='));
+  assert.ok(src.indexOf('<OverviewCard') < src.indexOf('shown.map((day)'));
+  assert.ok(src.includes("chip !== 'alerts' && <OverviewCard"));
+  assert.ok(!src.includes('highlights') && !src.includes('quote'), 'the card never renders her quoted replies');
+});

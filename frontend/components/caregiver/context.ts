@@ -4,10 +4,10 @@ import type { Dict, Lang } from '../../lib/caregiver/i18n';
 import type { EmergencyContact, Outing, OutingInput, Place, Snapshot, UiAlert, Zone } from '../../lib/caregiver/data';
 
 export type Screen =
-  | { name: 'home' } | { name: 'history' } | { name: 'call'; at: string } | { name: 'share' }
+  | { name: 'home' } | { name: 'call'; at: string } | { name: 'share' }
   | { name: 'alert'; key: string | null } | { name: 'settings' } | { name: 'who' }
-  | { name: 'zones' } | { name: 'place' } | { name: 'contacts' } | { name: 'checkins' } | { name: 'care-reports' }
-  | { name: 'outings' } | { name: 'outing'; id: string | null } | { name: 'health' };
+  | { name: 'zones' } | { name: 'place' } | { name: 'contacts' } | { name: 'story' }
+  | { name: 'outings' } | { name: 'outing'; id: string | null } | { name: 'health' } | { name: 'timeline' };
 
 /** The signed-in demo profile, when the app runs inside the login flow (absent in the /demo console preview). */
 export type Session = { name: string; logout: () => void };
@@ -20,6 +20,7 @@ export type Ctx = {
   error: string;
   loaded: boolean;
   now: number;
+  /** Act-now alerts only (`bellAlerts`): what the bell, the Home banner and the Home badge show. */
   alerts: UiAlert[];
   dismiss: (key: string) => void;
   acknowledge: (id: number) => Promise<void>;

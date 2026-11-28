@@ -1,0 +1,12 @@
+/* Caregiver Home (restructure slice 2): the live-alert banner and the two peer actions. Additive only; uses the cg-shell tokens. */
+.cg-home-banner{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:12px 14px;border-radius:8px;background:var(--red-tint);color:var(--red-ink);border:1px solid var(--red)}
+.cg-home-banner svg{flex-shrink:0;color:var(--red)}
+.cg-home-banner .cg-option-text{flex:1;min-width:0}
+.cg-home-banner .cg-option-text strong{font-size:17px;color:var(--red-ink)}
+.cg-home-banner .cg-option-text span{color:var(--red-ink)}
+.cg-home-banner:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+.cg-home-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.cg-home-actions .cg-btn{min-height:64px;font-size:18px;padding:0 10px}
+.cg-home-actions .cg-btn svg{width:24px;height:24px}
+.cg-home-outing{display:flex;align-items:center;gap:8px;margin:0}
+.cg-home-outing svg{flex-shrink:0;color:var(--brand)}

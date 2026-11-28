@@ -26,14 +26,15 @@ export function Avatar({ initial, colour, size = 40 }: { initial: string; colour
 }
 
 /** Rings Mum's mobile (tracker-only tier) and opens the "did she answer?" follow-up. */
-export function CallMumButton({ variant = 'primary', sub }: { variant?: 'primary' | 'compact'; sub?: boolean }) {
+export function CallMumButton({ variant = 'primary', sub, label, className = '' }: { variant?: 'primary' | 'compact'; sub?: boolean; label?: string; className?: string }) {
   const { t, go } = useApp();
   const href = telHref(PERSON.phone);
-  return <a className={`cg-btn cg-btn-primary ${variant === 'primary' ? 'cg-btn-xl' : ''}`} href={href ?? undefined} role={href ? undefined : 'button'} tabIndex={0}
+  const text = label ?? t.call;
+  return <a className={`cg-btn cg-btn-primary ${variant === 'primary' ? 'cg-btn-xl' : ''} ${className}`} href={href ?? undefined} role={href ? undefined : 'button'} tabIndex={0}
     onClick={() => go({ name: 'call', at: new Date(clockNow()).toISOString() })}
     onKeyDown={(e) => { if (!href && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); go({ name: 'call', at: new Date(clockNow()).toISOString() }); } }}>
     <Phone size={variant === 'primary' ? 24 : 20} />
-    {sub ? <span className="cg-btn-stack"><span>{t.call}</span><small>{t.callSub}</small></span> : t.call}
+    {sub ? <span className="cg-btn-stack"><span>{text}</span><small>{t.callSub}</small></span> : text}
   </a>;
 }
 

@@ -43,6 +43,16 @@ def test_shared_feed_comments_retry_and_restart(setup):
     assert len(persisted) == 1 and len(persisted[0]['comments']) == 1
 
 
+def test_story_both_roles_post_into_one_feed(setup):
+    client, _ = setup
+    base = '/patients/p/checkins'
+    mine = client.post(base, data=data('patient', 'sai1', 'Tea in the garden')).json()
+    theirs = client.post(base, data=data('caregiver', 'nok1', 'Thinking of you')).json()
+    posts = client.get(base).json()['posts']
+    assert [(p['author_role'], p['text']) for p in posts] == [('caregiver', 'Thinking of you'), ('patient', 'Tea in the garden')]
+    assert {p['id'] for p in posts} == {mine['id'], theirs['id']}
+
+
 def test_image_video_storage_and_range_requests(setup):
     client, path = setup
     base = '/patients/p/checkins'

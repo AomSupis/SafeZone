@@ -6,7 +6,7 @@
 .sz-entry-top .safezone-logo{margin:0}.sz-patient-top{gap:12px}.sz-patient-tools{flex-shrink:0}
 .ai-top,.ci-top{gap:8px}.ai-top>.safezone-logo,.ci-top>.safezone-logo{flex-shrink:1;min-width:88px}
 .ai-top>.ai-link,.ci-top>.ci-back{flex-shrink:0;white-space:nowrap}
-.cg-logo-header{display:flex;align-items:center;justify-content:center;height:56px;padding:9px 20px;background:#fbf6ef;border-bottom:1px solid #e8ddd2}
+.cg-logo-header{display:flex;align-items:center;justify-content:center;height:56px;padding:9px 20px;background:#faf6f1;border-bottom:1px solid #ece3d9}
 .cg-logo-header .safezone-logo{width:144px;flex-shrink:0}
 .cg-phone>.cg-logo-header~.cg-home{height:calc(100dvh - 56px);min-height:684px}
 @media(min-width:600px){.cg-phone>.cg-logo-header~.cg-home{height:calc(100dvh - 104px)}}

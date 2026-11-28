@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import {parentsOf, pathToScreen, screenToPath, TOP_LEVEL} from '../lib/caregiver/routes.ts';
 
 const screens = [
-  {name: 'home'}, {name: 'history'}, {name: 'share'}, {name: 'settings'}, {name: 'who'}, {name: 'zones'},
+  {name: 'home'}, {name: 'timeline'}, {name: 'share'}, {name: 'settings'}, {name: 'who'}, {name: 'zones'},
   {name: 'place'}, {name: 'contacts'}, {name: 'outings'}, {name: 'outing', id: null}, {name: 'outing', id: 'abc123'},
   {name: 'alert', key: null}, {name: 'alert', key: 'help-abc123-2026-11-28T00:39:44+00:00'},
   {name: 'call', at: '2026-11-28T00:39:44.000Z'},
-  {name: 'health'}, {name: 'checkins'}, {name: 'care-reports'},
+  {name: 'health'}, {name: 'story'},
 ];
 
 test('every screen survives a round trip through its URL', () => {
@@ -44,4 +44,12 @@ test('a deep link puts the screens underneath first, Home at the bottom', () => 
   assert.deepEqual(parentsOf({name: 'outing', id: 'x'}), [{name: 'home'}, {name: 'settings'}, {name: 'outings'}]);
   assert.deepEqual(parentsOf({name: 'zones'}), [{name: 'home'}, {name: 'settings'}]);
   assert.deepEqual(parentsOf({name: 'alert', key: null}), [{name: 'home'}]);
+});
+
+test('older Updates and History links open Story and Timeline', () => {
+  assert.deepEqual(pathToScreen('/caregiver/history'), {name: 'timeline'});
+  assert.deepEqual(pathToScreen('/caregiver/updates'), {name: 'story'});
+  assert.deepEqual(pathToScreen('/caregiver/updates/reports'), {name: 'timeline'});
+  assert.equal(screenToPath({name: 'timeline'}), '/caregiver/timeline');
+  assert.equal(screenToPath({name: 'story'}), '/caregiver/story');
 });

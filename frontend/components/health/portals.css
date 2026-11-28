@@ -1,0 +1,19 @@
+/* Health layout and demo connection portals (restructure slice 6). Additive only: health.css is the Designer's file.
+   Uses the same tokens (--brand, --ink, --muted, --hair, --outline, --paper); the patient screen defines them in health.css. */
+.hz-intro{margin:0}
+.hz-week{display:flex;flex-direction:column;gap:8px}
+.hz-section-title{margin:4px 0 0 4px;font-size:15px;font-weight:500;color:var(--muted)}
+.hz-week h3{margin:0}
+.hz-week>.hz-sample{border-top:0;padding-top:0;margin:0 4px}
+.hz-portal-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.hz-portal-row{display:flex;align-items:center;gap:12px;min-height:64px;padding:6px 0;border-top:1px solid var(--hair)}
+.hz-portal-row:first-child{border-top:0}
+.hz-portal-text{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.hz-portal-text strong{font-size:17px;font-weight:500;color:var(--ink)}
+.hz-portal-text small{font-size:14px;line-height:1.35;color:var(--muted)}
+.hz-portal-text small.hz-portal-on{color:var(--brand)}
+.hz-portal-btn{flex-shrink:0;min-height:56px;min-width:120px;padding:0 16px;border-radius:8px}
+.hz-portal-btn[data-action=connect]{background:var(--brand);border:1px solid var(--brand);color:#fff}
+.hz-portal-btn[data-action=disconnect]{background:var(--paper);border:1px solid var(--outline);color:var(--ink)}
+.hz-portal-btn:disabled{opacity:.55;cursor:progress}
+.hz-portal-note{margin:0;padding:10px 12px;border-radius:8px;background:var(--grey-tint);color:var(--grey);font-size:15px}

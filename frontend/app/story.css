@@ -1,0 +1,40 @@
+/* Story: a calm, private journal. Additive only: the page, compose card and reply form keep .ci-* from checkins.css.
+   Tokens come from .cg-shell when present; the fallbacks are the same values for the patient app. */
+.st-feed .ci-audience{font-size:14px}
+.st-feed .ci-primary,.st-feed .ci-attach,.st-feed .ci-send{min-height:48px;font-size:16px!important}
+.st-feed .ci-limits{font-size:12px}
+.st-feed .ci-status,.st-loading{font-size:16px}
+.st-feed .ci-more{font-size:16px;min-height:56px}
+
+/* Look back: one row of recent days, plus a date picker for anything older */
+.st-lookback{margin:8px 0 6px}
+.st-lookback-title{font-family:inherit;font-size:14px!important;font-weight:600!important;color:var(--muted,#6B5D54);margin:0 0 10px!important}
+.st-days{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 8px;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch}
+.st-day-chip{flex:0 0 auto;scroll-snap-align:start;min-height:48px;padding:0 18px;border-radius:999px;border:1px solid var(--line,#E8DDD2);background:var(--paper,#FFFFFF);color:var(--brand,#6B3F69);font-size:16px;white-space:nowrap}
+.st-day-chip:hover{background:var(--brand-tint,#EFE4EE)}
+.st-pick{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:8px;font-size:15px;color:var(--muted,#6B5D54)}
+.st-pick input{min-height:48px;padding:0 12px;border-radius:12px;border:1px solid var(--line,#E8DDD2);background:var(--paper,#FFFFFF);color:var(--ink,#2B211C);font-size:16px}
+.st-jump-note{min-height:24px;margin:8px 0 0!important;font-size:15px;line-height:1.6;color:var(--muted,#6B5D54)}
+
+/* Days and moments */
+.st-day{margin-top:28px}
+.st-day-head{font-family:'Source Serif 4',Georgia,serif;font-size:22px!important;font-weight:500!important;color:var(--ink,#2B211C);margin:0 0 14px!important;scroll-margin-top:16px}
+.st-feed:lang(th) .st-day-head{font-family:'Noto Sans Thai',sans-serif}
+.st-day-head:focus{outline:none}
+.st-day-head:focus-visible{outline:3px solid #9a7197;outline-offset:3px}
+.st-post{margin:0 0 32px}
+.st-by{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 10px!important;font-size:15px;line-height:1.5;color:var(--muted,#6B5D54);overflow-wrap:anywhere}
+.st-dot{width:8px;height:8px;border-radius:50%;background:var(--brand,#6B3F69);opacity:.55;flex-shrink:0}
+.st-dot.caregiver{background:#5b6b8c}
+.st-media{display:flex;flex-direction:column;gap:10px}
+.st-media a{display:block}
+.st-media img,.st-media video{display:block;width:100%;max-height:80vh;object-fit:cover;border-radius:20px;background:#eee6dd}
+.st-media video{object-fit:contain}
+.st-caption{margin:12px 2px 0!important;font-size:17px;line-height:1.7;color:var(--ink,#2B211C);white-space:pre-wrap;overflow-wrap:anywhere}
+.st-post-words .st-caption{margin:0!important;padding:22px 20px;border-radius:20px;background:var(--paper,#FFFFFF);border:1px solid var(--line,#E8DDD2);font-family:'Source Serif 4',Georgia,serif;font-size:20px;line-height:1.6}
+.st-feed:lang(th) .st-post-words .st-caption{font-family:'Noto Sans Thai',sans-serif;font-size:19px}
+.st-replies{margin-top:6px}
+.st-reply-toggle{min-height:48px;padding:0 2px;border:0;background:none;color:var(--brand,#6B3F69);font-size:15px}
+.st-reply{padding:10px 14px;margin:6px 0;border-radius:14px;background:#f6f1eb}
+.st-reply .st-by{margin:0 0 4px!important;font-size:13px}
+.st-reply>p:last-child{margin:0!important;font-size:16px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}

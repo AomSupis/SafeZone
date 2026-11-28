@@ -45,7 +45,11 @@ export function excerpt(text: string, limit = 170) {
   return characters.length > limit ? characters.slice(0, limit).join('').trimEnd() + '…' : characters.join('');
 }
 export function conversationTitle(report: CareReport, lang: 'en' | 'th') {
-  const topics = new Set(report.evidence.flatMap(item => item.topics)); const t = REPORT_WORDS[lang];
+  return topicsTitle(report.evidence.flatMap(item => item.topics), lang);
+}
+/** The same title from the topics alone (the Timeline's chat rows carry topics, not the evidence). */
+export function topicsTitle(list: readonly Topic[], lang: 'en' | 'th') {
+  const topics = new Set(list); const t = REPORT_WORDS[lang];
   if (topics.has('sleep') && topics.has('mood')) return t.restCompany;
   if (topics.has('mood') && topics.has('support')) return t.feelingsSupport;
   const first = [...topics][0]; return first ? t.shortTopic[first] : t.littleCheckin;
@@ -69,4 +73,33 @@ export function reportOverview(report: CareReport): Overview {
     }
   }
   return { date: '', timezone: '', session_count: 1, patient_turns: report.patient_turns, unreviewed: report.reviewed_at ? 0 : 1, highlights, topics, unknown: report.unknown };
+}
+
+
+// ---- Timeline overview card (R3 item 3) ---------------------------------------------------------------
+// One compact card at the top of the Timeline: the daily overview of shared conversations for one day.
+// Counts and topics only. No quotes: the chat rows below are the place a shared conversation is opened.
+
+export type DayLike = { date: string; items: readonly { kind: string }[] };
+
+/** The day the card is about: the most recent loaded day that has a shared chat, else `today`. Days are newest first. */
+export function overviewDay(days: readonly DayLike[], today: string): string {
+  return days.find((d) => d.items.some((i) => i.kind === 'chat'))?.date ?? today;
+}
+
+export const OVERVIEW_CARD_WORDS = {
+  en: { title: 'Daily overview', conversations: (n: number) => `${n} shared ${n === 1 ? 'conversation' : 'conversations'}`,
+    topics: 'Talked about', unreviewed: (n: number) => `${n} not read yet`, none: 'No conversations were shared this day.',
+    loading: 'Loading the overview…', failed: 'Could not load the overview.', scope: 'Based only on what was shared. Not a clinical assessment.' },
+  th: { title: 'ภาพรวมรายวัน', conversations: (n: number) => `บทสนทนาที่แบ่งปัน ${n} ครั้ง`,
+    topics: 'พูดคุยเรื่อง', unreviewed: (n: number) => `ยังไม่ได้อ่าน ${n} ครั้ง`, none: 'วันนี้ไม่มีการแบ่งปันบทสนทนา',
+    loading: 'กำลังโหลดภาพรวม…', failed: 'โหลดภาพรวมไม่ได้', scope: 'อ้างอิงเฉพาะสิ่งที่แบ่งปัน ไม่ใช่การประเมินทางคลินิก' },
+};
+
+/** What the card says for an overview, in the UI language. Never includes the highlights (her quoted words). */
+export function overviewCardCopy(o: Pick<Overview, 'session_count' | 'topics' | 'unreviewed'>, lang: 'en' | 'th') {
+  const w = OVERVIEW_CARD_WORDS[lang];
+  if (o.session_count === 0) return { basis: w.none, topics: '', unreviewed: '' };
+  const names = o.topics.map((topic) => REPORT_WORDS[lang].shortTopic[topic]).join(lang === 'th' ? ' · ' : ' · ');
+  return { basis: w.conversations(o.session_count), topics: names, unreviewed: o.unreviewed > 0 ? w.unreviewed(o.unreviewed) : '' };
 }

@@ -23,7 +23,7 @@ test('the heart-rate alert screen uses healthWhen for its subtitle', () => {
 
 test('a care-companion help alert is its own kind with its own EN/TH copy, never "Left at" or a zone exit', () => {
   const data = readFileSync(new URL('../lib/caregiver/data.ts', import.meta.url), 'utf8');
-  assert.match(data, /pending\.kind === 'care_help' \? 'carehelp'/);
+  assert.match(readFileSync(new URL('../lib/caregiver/bell.ts', import.meta.url), 'utf8'), /pending\.kind === 'care_help' \? 'carehelp'/);
   assert.match(data, /kind\?: 'zone' \| 'heart_rate' \| 'care_help'/);
   for (const lang of ['en', 'th']) {
     const t = DICTS[lang];
