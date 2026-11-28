@@ -195,10 +195,31 @@ and the person with her checks in by tapping a link: no app or account is needed
 - **LINE:** `backend/line_notify.py` pushes prompts through the LINE Messaging API when
   `LINE_CHANNEL_ACCESS_TOKEN` is set (and `SAFEZONE_PUBLIC_URL` points at the frontend). It needs a LINE Official
   Account, and the companion must add it once. Until then nothing is sent; the caregiver copies the check-in link
-  (or sends it with the LINE share button). Run `dispatch` every minute or so from a scheduler. Linking a companion's
-  LINE user ID (a webhook) is not built yet, and the prompt buttons open the check-in page rather than replying in chat.
+  (or sends it with the LINE share button). Run `dispatch` every minute or so from a scheduler. Set `LINE_CHANNEL_SECRET` too and point the
+  channel's webhook URL at `https://<your-tunnel>/line/webhook` (LINE console > Messaging API > Webhook URL, then
+  turn on Use webhook). The webhook checks `X-Line-Signature`, links a companion when they send `join <code>`
+  (the code is the outing's companion token), and records taps on the prompt buttons, which are postbacks, so a
+  tap happens inside the chat and the bot replies with a confirmation. Handled events are remembered in
+  `line_events`, so LINE's redeliveries do nothing twice.
 - **Demo only:** the companion link is a secret token in the URL. There is no sign-in, and the API is not secured
   for real patient data.
+
+## Live LINE in the demo
+
+`./scripts/demo.sh` starts everything for a live demo: the API in demo mode, an ngrok tunnel on your static domain,
+the LINE webhook (set through the LINE API, so nothing to paste in the console) and the frontend. Put the settings in
+a `.env` file in the repo root (see `backend/.env.example`): the channel token and secret, `SAFEZONE_DEMO_LINE_USER_ID`
+and `NGROK_DOMAIN`. Add your own LINE as a friend of the Official Account first.
+
+- In demo mode every outing's companion without a LINE account is played by the account in `SAFEZONE_DEMO_LINE_USER_ID`,
+  so Yai Boon's, Nurse Mali's and the grandchildren's prompts all arrive on your phone, labelled `[Demo: Yai Boon's LINE]`.
+- Prompts go out by themselves. A background loop in the API (every 3 real seconds, on the demo clock) sends whatever
+  is due, so speeding the clock up brings the prompts forward. Outside demo mode set `SAFEZONE_AUTO_DISPATCH=1`.
+- **The family hears about every tap.** When the companion taps a button (on LINE or the check-in page), every caregiver in the patient's recipients (`/patients/{id}/recipients`, Nok and Nam by default) who gets LINE and has a `line_user_id` gets a short notice, except the companion who tapped: set off, arrived, all fine, taking her home, and `URGENT` for "I need a hand" and "I can't see her". "Not yet" tells nobody. In the demo, caregivers with no LINE account are played by your own LINE: one notice, labelled `[Demo: Nok's and Nam's LINE]`. Each notice counts against the channel's monthly push quota.
+- **Send LINE prompt now** in the console sends the card the companion would get at that moment and logs whether it arrived, with LINE's reason if it did not. A line beneath it shows which LINE settings the API has (token, secret, your user ID).
+- Tapping a button on your phone records the same event as the in-app buttons. Tick **Tap on my phone** in the demo
+  console to stop scenarios tapping for the companion, so the audience sees you do it.
+- The free ngrok plan includes one static domain (ngrok dashboard > Domains), so the webhook URL never changes.
 
 ## Demo console (map, speed-up and scenarios)
 

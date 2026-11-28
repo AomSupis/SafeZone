@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useEntryLanguage } from '../../lib/entry-i18n';
 import LanguageSwitch from './LanguageSwitch';
 import BrandLogo from '../brand/BrandLogo';
-import { readDemoSession, roleHome, SESSION_KEY, type DemoRole } from '../../lib/demo-session';
+import { afterSignIn, readDemoSession, SESSION_KEY, type DemoRole } from '../../lib/demo-session';
 
 export default function Welcome() {
   const router = useRouter();
@@ -15,7 +15,7 @@ export default function Welcome() {
   const [name, setName] = useState('');
   const [error, setError] = useState<'' | 'nameError' | 'storageError'>('');
   const [entering, setEntering] = useState(false);
-  useEffect(() => { const saved = readDemoSession(); if (saved) router.replace(roleHome(saved.role)); }, [router]);
+  useEffect(() => { const saved = readDemoSession(); if (saved) router.replace(afterSignIn(saved.role, window.location.search)); }, [router]);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -23,7 +23,7 @@ export default function Welcome() {
     try {
       sessionStorage.setItem(SESSION_KEY, JSON.stringify({ role, name: name.trim() }));
       setEntering(true);
-      router.push(roleHome(role));
+      router.push(afterSignIn(role, window.location.search));
     } catch { setError('storageError'); }
   }
 

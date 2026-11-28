@@ -7,6 +7,9 @@ export { API_BASE_URL as API } from '../api';
 export const PATIENT_ID = 'patient_001';
 /** Timezone the patient lives in; outing times are entered and shown in it, wherever the caregiver is. */
 export const PATIENT_TZ = process.env.NEXT_PUBLIC_PATIENT_TZ || 'Asia/Bangkok';
+
+/** SafeZone's own LINE Official Account Basic ID (e.g. "@123abcde"), used to build invite links. Set NEXT_PUBLIC_LINE_BASIC_ID. */
+export const SAFEZONE_LINE_ID: string | null = process.env.NEXT_PUBLIC_LINE_BASIC_ID || null;
 /** Who the companion page says set the outing up. */
 export const CAREGIVER_NAME: Record<Lang, string> = { en: 'Nok', th: 'นก' };
 

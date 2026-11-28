@@ -24,7 +24,8 @@ export default function DemoHome({ role }: { role: DemoRole }) {
     // The existing presentation console embeds the caregiver view independently.
     if (role === 'caregiver' && new URLSearchParams(window.location.search).get('preview') === '1') { setPreview(true); return; }
     const saved = readDemoSession();
-    if (!saved) { router.replace('/'); return; }
+    // Not signed in: sign in first, then come back to this exact screen (a LINE alert link, say).
+    if (!saved) { router.replace(`/?next=${encodeURIComponent(window.location.pathname + window.location.search)}`); return; }
     if (saved.role !== role) { router.replace(roleHome(saved.role)); return; }
     setSession(saved);
   }, [role, router]);

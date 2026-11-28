@@ -7,15 +7,20 @@ import sqlite3
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from threading import Lock
+from threading import Event, Lock, Thread
 from typing import Annotated, Literal, Optional, Union
 from zoneinfo import ZoneInfo
 
-from fastapi import Depends, FastAPI, HTTPException, Query
+from urllib.parse import parse_qs
+
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, field_validator
 
 if __package__:
+    from . import envfile
+    envfile.load()
     from .clock import MAX_SPEED, clock
     from .origins import allowed_origins
     from . import companion_help
@@ -26,6 +31,8 @@ if __package__:
     from .ladder.dispatcher import Dispatcher
     from .outings import due_prompts, iso, outing_zone, parse, status as outing_status
 else:
+    import envfile
+    envfile.load()
     from clock import MAX_SPEED, clock
     from origins import allowed_origins
     import companion_help
@@ -124,6 +131,9 @@ with database() as db:
         acknowledged_at TEXT
     )''')
     db.execute('CREATE INDEX IF NOT EXISTS idx_alerts_patient ON alerts(patient_id, id DESC)')
+    db.execute('CREATE TABLE IF NOT EXISTS line_events (id TEXT PRIMARY KEY, received_at TEXT NOT NULL)')
+    # LINE accounts that have messaged or tapped SafeZone. Kept by /demo/reset, so the presenter stays linked.
+    db.execute('CREATE TABLE IF NOT EXISTS line_users (user_id TEXT PRIMARY KEY, seen_at TEXT NOT NULL)')
     if 'kind' not in {row[1] for row in db.execute('PRAGMA table_info(alerts)')}:
         db.execute("ALTER TABLE alerts ADD COLUMN kind TEXT NOT NULL DEFAULT 'zone'")
     ladder_store.create_tables(db)
@@ -470,11 +480,71 @@ class OutingIn(BaseModel):
             raise HTTPException(status_code=422, detail='An outing can be at most 24 hours long')
 
 
-def outing_values(patient_id, body, outing_id, token):
+LINE_USER_ID = re.compile(r'^U[0-9a-f]{32}$')
+
+
+def configured_demo_line_user():
+    """SAFEZONE_DEMO_LINE_USER_ID if it is a Messaging API user ID (U + 32 hex), not a LINE app ID like @name."""
+    user = os.environ.get('SAFEZONE_DEMO_LINE_USER_ID', '').strip()
+    return user if LINE_USER_ID.match(user) else None
+
+
+def demo_line_user(db=None):
+    """In demo mode, every companion without a LINE account is played by one real LINE account (the presenter's):
+    SAFEZONE_DEMO_LINE_USER_ID, or else the LINE account that most recently messaged or tapped SafeZone."""
+    if not clock.enabled:
+        return None
+    user = configured_demo_line_user()
+    if user or db is None:
+        return user
+    row = db.execute('SELECT user_id FROM line_users ORDER BY seen_at DESC LIMIT 1').fetchone() or db.execute(
+        "SELECT companion_line_user_id FROM outings WHERE companion_line_user_id IS NOT NULL "
+        "AND companion_line_user_id != '' ORDER BY rowid DESC LIMIT 1").fetchone()
+    return row[0] if row else None
+
+
+def family_line_users(db, patient_id, skip_name=''):
+    """{LINE user ID: [names]} for the caregivers (the ladder's recipients) who get LINE, except the companion who tapped.
+    In demo mode a caregiver with no LINE account is played by the presenter's account, so names can share one ID."""
+    demo_user = demo_line_user(db)
+    users = {}
+    for r in ladder_store.recipients(db, patient_id):
+        if 'line' not in r.channels or (skip_name and r.name.casefold() == skip_name.casefold()):
+            continue
+        user = r.line_user_id if r.line_user_id and LINE_USER_ID.match(r.line_user_id) else demo_user
+        if user:
+            users.setdefault(user, []).append(r.name)
+    return users
+
+
+def notify_family(db, row, action, now):
+    """Push a short LINE notice to the caregivers. Best effort: a failed push never stops the tap being recorded."""
+    try:
+        tz = ZoneInfo(row['tz'] or 'UTC')
+    except Exception:
+        tz = timezone.utc
+    message = line_notify.family_message(row, action, now.astimezone(tz).strftime('%H:%M'), iso(now))   # iso(now) is what add_event stored
+    if not message:
+        return False
+    sent = False
+    for user, names in family_line_users(db, row['patient_id'], row['companion_name']).items():
+        text = message['text']
+        if clock.enabled and user == demo_line_user(db):        # say who the presenter is standing in for
+            text = f"[Demo: {' and '.join(n + chr(39) + 's' for n in names)} LINE]\n{text}"[:5000]
+        sent = line_notify.push(user, [line_notify.text(text)]) or sent
+    return sent
+
+
+def line_recipient(db, row):
+    """Who gets this outing's prompts. Resolved when sending, so outings planned before the demo account was known still work."""
+    return row['companion_line_user_id'] or demo_line_user(db)
+
+
+def outing_values(patient_id, body, outing_id, token, db=None):
     body.check()
     return (outing_id, patient_id, body.title, body.place_name, body.latitude, body.longitude, body.radius_m,
             iso(body.start), iso(body.end), body.repeat, body.tz, body.companion_name,
-            body.companion_line_user_id, token, body.checkin_interval_min, body.travel_min)
+            body.companion_line_user_id or demo_line_user(db), token, body.checkin_interval_min, body.travel_min)
 
 
 def snapshot(db, patient_id, outing_id, at=None):
@@ -492,7 +562,7 @@ def create_outing(patient_id: str, body: OutingIn):
             raise HTTPException(status_code=422, detail='Too many outings for this patient')
         outing_id = uuid4().hex
         db.execute('INSERT INTO outings VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)',
-                   outing_values(patient_id, body, outing_id, uuid4().hex))
+                   outing_values(patient_id, body, outing_id, uuid4().hex, db))
         db.commit()
         return snapshot(db, patient_id, outing_id)
 
@@ -504,7 +574,7 @@ def update_outing(patient_id: str, outing_id: str, body: OutingIn):
         old = db.execute('SELECT companion_token FROM outings WHERE id=? AND patient_id=?', (outing_id, patient_id)).fetchone()
         if not old:
             raise HTTPException(status_code=404, detail='Outing not found for this patient')
-        values = outing_values(patient_id, body, outing_id, old['companion_token'])
+        values = outing_values(patient_id, body, outing_id, old['companion_token'], db)
         db.execute('''UPDATE outings SET title=?, place_name=?, latitude=?, longitude=?, radius_m=?, start_utc=?, end_utc=?,
             repeat=?, tz=?, companion_name=?, companion_line_user_id=?, checkin_interval_min=?, travel_min=?
             WHERE id=? AND patient_id=?''', values[2:13] + values[14:] + (outing_id, patient_id))
@@ -539,9 +609,24 @@ def outing_event(patient_id: str, outing_id: str, body: OutingEventIn):
 
 
 def send_prompt(db, row, events, kind, now, key):
-    sent = line_notify.push(row['companion_line_user_id'], [line_notify.build_message(row, kind)])
+    message = line_notify.build_message(row, kind)
+    user = line_recipient(db, row)
+    if user and user == demo_line_user(db) and row['companion_name']:
+        template = message['template']        # say who the presenter is standing in for
+        template['text'] = f"[Demo: {row['companion_name']}'s LINE]\n{template['text']}"[:160]
+    sent = line_notify.push(user, [message])
     st = outing_status(row, events, now)
     add_event(db, row['id'], st['occurrence_start'], 'prompted', now, key if sent else 'unsent:' + key)
+    return sent
+
+
+def run_dispatch(db, patient_id, now):
+    sent = []
+    for row, events in load_outings(db, patient_id):
+        for prompt in due_prompts(row, events, now):
+            if line_recipient(db, row):
+                delivered = send_prompt(db, row, events, prompt['kind'], now, prompt['key'])
+                sent.append({'outing_id': row['id'], 'kind': prompt['kind'], 'delivered': delivered})
     return sent
 
 
@@ -550,15 +635,43 @@ def dispatch_prompts(patient_id: str, at: Optional[datetime] = None):
     """Send any prompts that are due. Meant to be called every minute or so by a scheduler."""
     require_patient_id(patient_id)
     now = (at or clock.now()).astimezone(timezone.utc)
-    sent = []
     with LOCK, database() as db:
-        for row, events in load_outings(db, patient_id):
-            for prompt in due_prompts(row, events, now):
-                if row['companion_line_user_id']:
-                    delivered = send_prompt(db, row, events, prompt['kind'], now, prompt['key'])
-                    sent.append({'outing_id': row['id'], 'kind': prompt['kind'], 'delivered': delivered})
+        sent = run_dispatch(db, patient_id, now)
         db.commit()
     return {'sent': sent}
+
+
+def dispatch_everyone():
+    with LOCK, database() as db:
+        sent = []
+        for (patient_id,) in db.execute('SELECT DISTINCT patient_id FROM outings').fetchall():
+            sent += run_dispatch(db, patient_id, clock.now())
+        db.commit()
+    return sent
+
+
+STOP_DISPATCH = Event()
+
+
+def dispatch_loop(every_s):
+    while not STOP_DISPATCH.wait(every_s):
+        try:
+            dispatch_everyone()
+        except Exception as error:                       # keep the scheduler alive whatever one pass hits
+            line_notify.log.warning('Prompt dispatch failed: %s', error)
+
+
+@app.on_event('startup')
+def start_dispatcher():
+    """Send due prompts by themselves: always in demo mode, and in normal mode when SAFEZONE_AUTO_DISPATCH=1."""
+    if clock.enabled or os.environ.get('SAFEZONE_AUTO_DISPATCH') == '1':
+        STOP_DISPATCH.clear()
+        Thread(target=dispatch_loop, args=(float(os.environ.get('SAFEZONE_DISPATCH_EVERY_S', '3')),), daemon=True).start()
+
+
+@app.on_event('shutdown')
+def stop_dispatcher():
+    STOP_DISPATCH.set()
 
 
 @app.post('/patients/{patient_id}/outings/{outing_id}/ask')
@@ -570,9 +683,14 @@ def ask_companion(patient_id: str, outing_id: str, at: Optional[datetime] = None
         for row, events in load_outings(db, patient_id, outing_id):
             st = outing_status(row, events, now)
             kind = 'depart' if st['phase'] in ('upcoming', 'starting') else 'arrive' if st['phase'] == 'travelling' else 'checkin'
-            delivered = bool(row['companion_line_user_id']) and send_prompt(db, row, events, kind, now, f'ask:{iso(now)}')
+            connected = bool(line_recipient(db, row))
+            delivered = connected and send_prompt(db, row, events, kind, now, f'ask:{iso(now)}')
             db.commit()
-            return {'kind': kind, 'delivered': delivered, 'companion_connected': bool(row['companion_line_user_id'])}
+            missing = ('No LINE account is linked to this companion. In the demo, set SAFEZONE_DEMO_LINE_USER_ID '
+                       'or send "join CODE" to the Official Account from your LINE.' if clock.enabled else
+                       'No LINE account is linked to this companion')
+            reason = '' if delivered else (line_notify.last_error if connected else missing)
+            return {'kind': kind, 'delivered': delivered, 'companion_connected': connected, 'reason': reason}
     raise HTTPException(status_code=404, detail='Outing not found for this patient')
 
 
@@ -609,17 +727,107 @@ class CompanionAction(BaseModel):
     at: Optional[datetime] = None
 
 
+def record_companion_action(db, token, action, now):
+    kind, note = COMPANION_ACTIONS[action]
+    row, events, st = companion_view(db, token, now)
+    if st['phase'] in ('cancelled', 'ended', 'closed'):
+        raise HTTPException(status_code=409, detail='This outing is no longer active')
+    add_event(db, row['id'], st['occurrence_start'], kind, now, note)
+    notify_family(db, row, action, now)
+    return row
+
+
 @app.post('/checkin/{token}')
 def companion_post(token: str, body: CompanionAction):
     now = (body.at or clock.now()).astimezone(timezone.utc)
-    kind, note = COMPANION_ACTIONS[body.action]
     with LOCK, database() as db:
-        row, events, st = companion_view(db, token, now)
-        if st['phase'] in ('cancelled', 'ended', 'closed'):
-            raise HTTPException(status_code=409, detail='This outing is no longer active')
-        add_event(db, row['id'], st['occurrence_start'], kind, now, note)
+        record_companion_action(db, token, body.action, now)
         db.commit()
     return {'status': 'recorded', 'action': body.action}
+
+
+# ---- LINE webhook ---------------------------------------------------------------------------
+
+JOIN = re.compile(r'^\s*join\s+([A-Za-z0-9_-]{8,})\s*$', re.IGNORECASE)
+CONFIRM = {'depart': 'Thank you. Have a safe journey. The left-safe-zone alert is paused while you travel.',
+           'arrived': 'Thank you, arrival noted.', 'ok': 'Thank you, noted that Mum is fine.',
+           'need_help': 'Thank you. The family has been told you need a hand.',
+           'cannot_see': "Thank you. The family has been told you can't see her.",
+           'home': 'Thank you, outing finished.', 'not_yet': 'No problem, we will ask again later.'}
+HELP_TEXT = ('Hello. This is SafeZone. To get check-in prompts for an outing, send the message "join CODE" using the link '
+             'the family shared with you.')
+
+
+def line_join(db, user_id, token):
+    row = db.execute('SELECT id, patient_id, companion_name FROM outings WHERE companion_token=?', (token,)).fetchone()
+    if not row:
+        return "That code isn't valid. Please ask the family to send the link again."
+    db.execute('UPDATE outings SET companion_line_user_id=? WHERE id=?', (user_id, row['id']))
+    if row['companion_name']:
+        db.execute("UPDATE outings SET companion_line_user_id=? WHERE patient_id=? AND companion_name=? "
+                   "AND (companion_line_user_id IS NULL OR companion_line_user_id='')", (user_id, row['patient_id'], row['companion_name']))
+    return f"Thank you{', ' + row['companion_name'] if row['companion_name'] else ''}. You are connected and will get check-in prompts here."
+
+
+def line_postback(db, user_id, data, now):
+    fields = {k: v[0] for k, v in parse_qs(data).items()}
+    action, token = fields.get('a'), fields.get('t')
+    if action not in COMPANION_ACTIONS or not token:
+        return None
+    row = db.execute('SELECT companion_line_user_id FROM outings WHERE companion_token=?', (token,)).fetchone()
+    if not row or (row['companion_line_user_id'] and row['companion_line_user_id'] != user_id):
+        return "That button isn't valid for your account."
+    try:
+        record_companion_action(db, token, action, now)
+    except HTTPException:
+        return 'This outing has already finished, so nothing was recorded.'
+    return CONFIRM[action]
+
+
+def process_line_events(payload):
+    now = clock.now()
+    replies = []
+    with LOCK, database() as db:
+        for event in payload.get('events', []):
+            event_id = event.get('webhookEventId')
+            if event_id:
+                if db.execute('SELECT 1 FROM line_events WHERE id=?', (event_id,)).fetchone():
+                    continue
+                db.execute('INSERT INTO line_events VALUES (?, ?)', (event_id, iso(now)))
+            user_id = (event.get('source') or {}).get('userId')
+            if user_id and LINE_USER_ID.match(user_id):
+                db.execute('INSERT OR REPLACE INTO line_users VALUES (?, ?)', (user_id, iso(now)))
+            kind, answer = event.get('type'), None
+            if kind == 'follow':
+                answer = HELP_TEXT
+            elif kind == 'message' and (event.get('message') or {}).get('type') == 'text':
+                joined = JOIN.match(event['message'].get('text', ''))
+                answer = line_join(db, user_id, joined.group(1)) if joined and user_id else HELP_TEXT
+            elif kind == 'postback' and user_id:
+                answer = line_postback(db, user_id, (event.get('postback') or {}).get('data', ''), now)
+            if answer:
+                replies.append((event.get('replyToken'), answer))
+        db.commit()
+    for reply_token, answer in replies:
+        line_notify.reply(reply_token, [line_notify.text(answer)])
+    return len(replies)
+
+
+@app.post('/line/webhook')
+async def line_webhook(request: Request):
+    """Receives LINE events. The signature, not a login, proves the request came from LINE."""
+    secret = os.environ.get('LINE_CHANNEL_SECRET')
+    if not secret:
+        raise HTTPException(status_code=503, detail='LINE_CHANNEL_SECRET is not set')
+    raw = await request.body()
+    if not line_notify.verify_signature(raw, request.headers.get('x-line-signature', ''), secret):
+        raise HTTPException(status_code=401, detail='Bad LINE signature')
+    try:
+        payload = json.loads(raw or b'{}')
+    except ValueError:
+        raise HTTPException(status_code=400, detail='Body is not JSON')
+    await run_in_threadpool(process_line_events, payload)
+    return {}
 
 
 # ---- Demo console (only when SAFEZONE_DEMO=1) -----------------------------------------------
@@ -627,6 +835,18 @@ def companion_post(token: str, body: CompanionAction):
 def require_demo():
     if not clock.enabled:
         raise HTTPException(status_code=404, detail='Demo mode is off. Start the API with SAFEZONE_DEMO=1.')
+
+
+@app.get('/demo/line')
+def demo_line_status(patient_id: str = 'patient_001'):
+    """Which LINE settings the API has, so the demo console can say what is missing. Never returns the values."""
+    require_demo()
+    with database() as db:
+        demo_user = bool(demo_line_user(db))
+        family = bool(family_line_users(db, patient_id))
+    configured = os.environ.get('SAFEZONE_DEMO_LINE_USER_ID', '').strip()
+    return {'token': bool(os.environ.get('LINE_CHANNEL_ACCESS_TOKEN')), 'secret': bool(os.environ.get('LINE_CHANNEL_SECRET')),
+            'demo_user': demo_user, 'family': family, 'demo_user_invalid': bool(configured) and not configured_demo_line_user()}
 
 
 @app.get('/demo/clock')

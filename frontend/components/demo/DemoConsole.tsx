@@ -11,10 +11,9 @@ import type { Zone, Risk, Location } from '../../lib/caregiver/data';
 import { awayHeading, demoSecondsToHhmmss, idle, metres, offset, startRoute, startWander, step, tickPlan, type Coord, type Mode, type Walker } from '../../lib/demo/engine';
 import { fetchRoute } from '../../lib/demo/routing';
 import { nextStamp } from '../../lib/demo/stamp';
-import { SCENARIOS, dueSteps, type CompanionAction, type Scenario } from '../../lib/demo/scenarios';
+import { SCENARIOS, dueSteps, type CompanionAction, type Scenario, type Step } from '../../lib/demo/scenarios';
 import { HOME_AT, PEOPLE, PLACES, person, place as placeById, type PersonId } from '../../lib/caregiver/patient';
 import { zonedIso, zonedParts } from '../../lib/caregiver/outings';
-import BrandLogo from '../brand/BrandLogo';
 
 const HOME: Coord = HOME_AT;
 const DESTINATIONS = PLACES.filter((p) => p.id !== 'home');
@@ -23,6 +22,19 @@ const TAPS: { action: CompanionAction; label: string }[] = [
   { action: 'depart', label: 'Leaving now' }, { action: 'arrived', label: 'Arrived' }, { action: 'ok', label: 'All fine' },
   { action: 'need_help', label: 'Need help' }, { action: 'cannot_see', label: "Can't see her" }, { action: 'home', label: 'Taking her home' },
 ];
+
+const EVERYDAY = ['temple', 'friend', 'hospital', 'nok-out'];
+const PROBLEMS = ['slips-out', 'wrong-turn', 'signal', 'help'];
+const STEP_TEXT: Record<string, string> = {
+  move: 'Mum sets off', stop: 'Mum stops', wander: 'Mum turns away from the destination', resume: 'Mum heads back on route',
+  'signal-off': 'Her phone loses signal', 'signal-on': 'Signal comes back', leave: 'Setting off is tapped in the app',
+};
+/** One scenario step in words, for the progress card. */
+function stepText(s: Step, def: Scenario): string {
+  if (s.do !== 'tap') return STEP_TEXT[s.do];
+  const who = def.companion ? person(def.companion).en : 'The companion';
+  return `${who} taps “${TAPS.find((t) => t.action === s.action)?.label ?? s.action}”`;
+}
 
 type Dest = { name: string; at: Coord; radius?: number };
 type Remote = { zones: Zone[]; outings: Outing[]; risk: Risk | null; latest: Location | null; alerts: number };
@@ -56,7 +68,10 @@ export default function DemoConsole() {
   const walker = useRef<Walker>(idle(HOME));
   const trail = useRef<Coord[]>([]);
   const lastStamp = useRef(0);
+  const ownStamps = useRef<number[]>([]);
+  const foreign = useRef(0);
   const signalOff = useRef(false);
+  const phoneTaps = useRef(false);
   const modeRef = useRef<Mode>('walk');
   const destRef = useRef<Dest | null>(null);
   const routeRef = useRef<Coord[] | null>(null);
@@ -79,13 +94,18 @@ export default function DemoConsole() {
   const [busy, setBusy] = useState('');
   const [startsIn, setStartsIn] = useState(10);
   const [who, setWho] = useState<PersonId>('nam');
+  const [phone, setPhone] = useState(false);
+  const [lineInfo, setLineInfo] = useState<{ token: boolean; secret: boolean; demo_user: boolean; family?: boolean; demo_user_invalid?: boolean } | null>(null);
   const [lasts, setLasts] = useState(90);
   const [running, setRunning] = useState<string | null>(null);
+  const [tab, setTab] = useState<'cases' | 'manual'>('cases');
+  const [planTo, setPlanTo] = useState(DESTINATIONS[0].id);
   const [error, setError] = useState('');
+  const [otherConsole, setOtherConsole] = useState(false);
 
   const addLog = useCallback((text: string, tone: Entry['tone'] = 'info') => {
-    logId.current += 1;
-    setLog((l) => [{ id: logId.current, at: clockNow(), text, tone }, ...l].slice(0, 80));
+    const id = ++logId.current;
+    setLog((l) => [{ id, at: clockNow(), text, tone }, ...l].slice(0, 80));
   }, []);
   const fail = useCallback((e: unknown) => { const m = e instanceof Error ? e.message : 'Something went wrong'; setError(m); addLog(m, 'bad'); }, [addLog]);
 
@@ -94,6 +114,7 @@ export default function DemoConsole() {
 
   const post = useCallback(async (at: Coord, accuracy = 8) => {
     lastStamp.current = nextStamp(clockNow(), lastStamp.current);
+    ownStamps.current = [...ownStamps.current, lastStamp.current].slice(-50);
     await call('/locations', 'POST', { patient_id: PATIENT_ID, latitude: at[1], longitude: at[0], timestamp: new Date(lastStamp.current).toISOString(), accuracy_m: accuracy, scenario: 'normal' });
   }, []);
 
@@ -141,6 +162,20 @@ export default function DemoConsole() {
     try { await call(`/patients/${PATIENT_ID}/outings/${o.id}/events`, 'POST', { kind: 'departed' }); addLog('Marked as setting off in the app', 'info'); }
     catch (e) { fail(e); }
   }, [addLog, fail]);
+
+  /** Sends the card the companion would get now (the same as the app's "Ask now") and says what happened. */
+  const sendLine = useCallback(async () => {
+    const o = outingRef.current;
+    if (!o) { setError('Plan an outing first.'); return; }
+    try {
+      const r = await call<{ kind: string; delivered: boolean; reason: string }>(`/patients/${PATIENT_ID}/outings/${o.id}/ask`, 'POST');
+      const card = ({ depart: 'Ready to set off?', arrive: 'Have you arrived?', checkin: 'Is Mum okay?' } as Record<string, string>)[r.kind] ?? r.kind;
+      if (r.delivered) addLog(`LINE card sent to ${o.companion_name || 'the companion'}: "${card}". Check your phone.`, 'good');
+      else addLog(`LINE card not sent: ${r.reason || 'unknown reason'}`, 'warn');
+    } catch (e) { fail(e); }
+  }, [addLog, fail]);
+
+  useEffect(() => { call<{ token: boolean; secret: boolean; demo_user: boolean; family?: boolean; demo_user_invalid?: boolean }>(`/demo/line?patient_id=${PATIENT_ID}`).then(setLineInfo).catch(() => setLineInfo(null)); }, []);
 
   const ensureHomeZone = useCallback(async () => {
     const home = placeById('home');
@@ -285,6 +320,11 @@ export default function DemoConsole() {
         if (!active) return;
         syncClock(info, (sentAt + Date.now()) / 2); setSpeed(info.speed); setDemo(info.enabled);
         const latest = history.at(-1) ?? null; const lastRisk = risk.at(-1) ?? null;
+        // Another open console posts its own Mum, so readings flip between two places and every flip raises an alert.
+        if (latest && ownStamps.current.length) {
+          foreign.current = ownStamps.current.includes(Date.parse(latest.timestamp)) ? 0 : foreign.current + 1;
+          setOtherConsole(foreign.current >= 3);
+        }
         const open = alerts.filter((a) => !a.acknowledged_at).length;
         setRemote({ zones: zones.zones, outings: outings.outings, risk: lastRisk, latest, alerts: open });
         const live = outings.outings.find((o) => ['starting', 'at_destination', 'travelling', 'not_arrived', 'overdue'].includes(o.phase)) ?? outings.outings.find((o) => o.phase === 'upcoming') ?? null;
@@ -343,7 +383,7 @@ export default function DemoConsole() {
             const elapsed = (clockNow() - run.t0) / 60_000;
             for (const s of dueSteps(run.def, elapsed, run.done)) {
               run.done += 1;
-              if (s.do === 'tap') await tap(s.action);
+              if (s.do === 'tap') { if (phoneTaps.current) addLog(`Waiting for the companion to tap on LINE (${TAPS.find((t) => t.action === s.action)?.label ?? s.action})`, 'info'); else await tap(s.action); }
               else if (s.do === 'leave') await leave();
               else if (s.do === 'move') { const path = routeRef.current; if (path) { walker.current = startRoute(walker.current.position, path); setMoving(true); addLog('Mum sets off', 'info'); } }
               else if (s.do === 'stop') { walker.current = idle(walker.current.position); setMoving(false); addLog('Mum stops walking', 'warn'); }
@@ -367,97 +407,124 @@ export default function DemoConsole() {
   const outing = remote.outings.find((o) => ['starting', 'at_destination', 'travelling', 'not_arrived', 'overdue'].includes(o.phase)) ?? remote.outings.find((o) => o.phase === 'upcoming') ?? null;
   const distanceLeft = walker.current.kind === 'route' ? Math.max(0, Math.round(walker.current.track.total - walker.current.along)) : dest ? Math.round(metres(position, dest.at)) : null;
   const disabled = demo === false;
+  const run = scenario.current;
+  const runSteps = run ? [...run.def.steps].sort((a, b) => a.atMin - b.atMin) : [];
+  const nextStep = run ? runSteps[run.done] : undefined;
+  const lineOk = !!lineInfo && lineInfo.token && lineInfo.secret && lineInfo.demo_user;
+  const goTo = (p: { name: string; at: Coord; radius?: number }) => { setDest(p); void go(); };
+  const status = `${moving ? 'Moving' : 'Standing still'} · ${signal ? 'signal good' : 'signal lost'}${distanceLeft !== null && dest ? ` · ${distanceLeft} m to ${dest.name}` : ''}`;
+
+  const caseList = (title: string, ids: string[]) => (
+    <div className="dm-group">
+      <h3>{title}</h3>
+      <ul className="dm-scenarios">
+        {SCENARIOS.filter((s) => ids.includes(s.id)).map((s) => (
+          <li key={s.id} className={running === s.id ? 'on' : ''}>
+            <div><strong>{s.title}</strong><span>{s.blurb}</span></div>
+            <button className={running === s.id ? '' : 'primary'} disabled={disabled || busy !== ''} onClick={() => void runScenario(s)}>{running === s.id ? 'Restart' : 'Run'}</button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
 
   return (
     <div className="dm">
       <aside className="dm-side">
-        <header>
-          <BrandLogo className="brand-demo"/>
-          <p className="dm-eyebrow">DEMO CONSOLE</p>
-          <h1>Steer the patient</h1>
-          <a href="/" className="dm-link">Caregiver app</a>
+        <header className="dm-bar">
+          <div className="dm-bar-top">
+            <p className="dm-clock" suppressHydrationWarning>{demo === null ? '--:--:--' : demoSecondsToHhmmss(now, PATIENT_TZ)}</p>
+            <div className="dm-seg" role="group" aria-label="Time speed">
+              {SPEEDS.map((s) => <button key={s} disabled={disabled} className={speed === s ? 'on' : ''} onClick={() => void setClock(s)}>{s}×</button>)}
+              <button disabled={disabled} className={speed === 0 ? 'on' : ''} onClick={() => void setClock(0)} aria-label="Pause">❚❚</button>
+            </div>
+          </div>
+          <div className="dm-bar-bottom">
+            <button className="dm-small" disabled={disabled || busy !== ''} onClick={() => void resetDemo()}>{busy === 'reset' ? 'Resetting…' : 'Reset'}</button>
+            <details className="dm-line">
+              <summary className={lineOk ? 'ok' : 'warn'}>LINE {lineOk ? 'ready' : 'needs setup'}</summary>
+              {lineInfo ? <p>Token {lineInfo.token ? 'set' : 'MISSING'} · secret {lineInfo.secret ? 'set' : 'MISSING'} · your LINE {lineInfo.demo_user ? 'linked' : 'MISSING (send “join CODE” from your phone)'} · family notices {lineInfo.family ? 'on' : 'off'}{lineInfo.demo_user_invalid ? '. SAFEZONE_DEMO_LINE_USER_ID is not a LINE user ID (U + 32 characters), so it is ignored.' : ''}</p> : <p>Can’t read the API’s LINE settings.</p>}
+              <label className="dm-check"><input type="checkbox" checked={phone} onChange={(e) => { setPhone(e.target.checked); phoneTaps.current = e.target.checked; }} /> I’ll tap on my phone (scenarios skip their taps)</label>
+            </details>
+            <a href="/caregiver?preview=1" target="_blank" rel="noreferrer" className="dm-link">Caregiver app ↗</a>
+          </div>
+          {demo === false && <p className="dm-warn" role="alert">Demo mode is off. Start it with <code>./scripts/demo.sh</code>.</p>}
+          {otherConsole && <p className="dm-warn" role="alert">Another demo console is also moving Mum (another tab or browser). Close it, or readings jump between two places and raise an alert each time.</p>}
+          {error && <p className="dm-warn" role="alert">{error} <button className="dm-x" onClick={() => setError('')} aria-label="Dismiss">×</button></p>}
+          <div className="dm-tabs" role="tablist">
+            <button role="tab" aria-selected={tab === 'cases'} className={tab === 'cases' ? 'on' : ''} onClick={() => setTab('cases')}>Test cases</button>
+            <button role="tab" aria-selected={tab === 'manual'} className={tab === 'manual' ? 'on' : ''} onClick={() => setTab('manual')}>Manual</button>
+          </div>
         </header>
-        {demo === false && <p className="dm-warn" role="alert">Demo mode is off. Start the API with <code>SAFEZONE_DEMO=1</code> to use these controls.</p>}
-        {error && <p className="dm-warn" role="alert">{error}</p>}
 
-        <section>
-          <h2>Time</h2>
-          <p className="dm-clock" suppressHydrationWarning>{demo === null ? '--:--:--' : demoSecondsToHhmmss(now, PATIENT_TZ)} <span>{PATIENT_TZ}</span></p>
-          <div className="dm-row" role="group" aria-label="Time speed">
-            {SPEEDS.map((s) => <button key={s} disabled={disabled} className={speed === s ? 'on' : ''} onClick={() => void setClock(s)}>{s}x</button>)}
-            <button disabled={disabled} className={speed === 0 ? 'on' : ''} onClick={() => void setClock(0)}>Pause</button>
-          </div>
-        </section>
+        <div className="dm-body">
+          {tab === 'cases' && <>
+            {run && (
+              <div className="dm-running" aria-live="polite">
+                <div className="dm-running-head"><strong>{run.def.title}</strong><button className="dm-small" onClick={stopScenario}>Stop</button></div>
+                <div className="dm-progress"><i style={{ width: `${runSteps.length ? (run.done / runSteps.length) * 100 : 100}%` }} /></div>
+                <p className="dm-meta">{nextStep ? <>Next at {demoSecondsToHhmmss(run.t0 + nextStep.atMin * 60_000, PATIENT_TZ).slice(0, 5)}: {stepText(nextStep, run.def)}</> : 'All steps done. Watch the caregiver app.'}</p>
+                <p className="dm-meta">{run.def.companion && outing ? `${outing.title}: ${outing.phase.replace('_', ' ')}${outing.checkin ? ` · check-in ${outing.checkin.status}` : ''} · ${status}` : status}</p>
+              </div>
+            )}
+            {caseList('Everyday outings', EVERYDAY)}
+            {caseList('When things go wrong', PROBLEMS)}
+          </>}
 
-        <section>
-          <h2>Mum</h2>
-          <div className="dm-row" role="group" aria-label="How she travels">
-            <button className={mode === 'walk' ? 'on' : ''} onClick={() => setMode('walk')}>Walking</button>
-            <button className={mode === 'car' ? 'on' : ''} onClick={() => setMode('car')}>In a car</button>
-          </div>
-          <p className="dm-hint">Drag the M marker to place her anywhere. Click the map to pin a destination.</p>
-          <p className="dm-meta">{moving ? 'Moving' : 'Standing still'} · {signal ? 'signal good' : 'signal lost'}{distanceLeft !== null && dest ? ` · ${distanceLeft} m to ${dest.name}` : ''}</p>
-          <div className="dm-row">
-            <button className="primary" disabled={disabled || !dest} onClick={() => void go()}>{moving ? 'Re-route' : 'Go to destination'}</button>
-            <button disabled={disabled || !moving} onClick={() => { walker.current = idle(walker.current.position); setMoving(false); addLog('Mum stops walking', 'warn'); }}>Stop</button>
-          </div>
-          <div className="dm-row">
-            <button disabled={disabled} onClick={() => { const d = destRef.current; walker.current = startWander(walker.current.position, d ? awayHeading(walker.current.position, d.at) : 90); setMoving(true); addLog('Mum turns away from the destination', 'warn'); }}>Wander off</button>
-            <button disabled={disabled} className={!signal ? 'on' : ''} onClick={() => { signalOff.current = !signalOff.current; setSignal(!signalOff.current); addLog(signalOff.current ? 'Signal lost' : 'Signal back', signalOff.current ? 'warn' : 'good'); }}>{signal ? 'Lose signal' : 'Restore signal'}</button>
-          </div>
-          <p className="dm-label">Place her at</p>
-          <div className="dm-row wrap">
-            <button disabled={disabled} onClick={() => { void place(HOME); addLog('Mum is back home', 'info'); }}>Home</button>
-            {DESTINATIONS.map((p) => <button key={p.id} disabled={disabled} onClick={() => { void place(p.at); addLog(`Mum placed at ${p.name.en}`, 'info'); }}>{p.name.en}</button>)}
-          </div>
-          <p className="dm-label">Destination</p>
-          <div className="dm-row wrap">
-            {DESTINATIONS.map((p) => <button key={p.id} className={dest?.name === p.name.en ? 'on' : ''} onClick={() => setDest({ name: p.name.en, at: p.at, radius: p.radius })}>{p.name.en}</button>)}
-          </div>
-          <p className="dm-meta">{dest ? `${dest.name}${route ? ` · route by ${route.source === 'road' ? 'road' : 'straight line'}` : ''}` : 'No destination pinned'}</p>
-        </section>
+          {tab === 'manual' && <>
+            <section>
+              <div className="dm-head"><h2>Mum</h2>
+                <div className="dm-seg" role="group" aria-label="How she travels">
+                  <button className={mode === 'walk' ? 'on' : ''} onClick={() => setMode('walk')}>Walking</button>
+                  <button className={mode === 'car' ? 'on' : ''} onClick={() => setMode('car')}>Car</button>
+                </div>
+              </div>
+              <p className="dm-meta">{status}</p>
+              <ul className="dm-places">
+                {[{ id: 'home', name: { en: 'Home' }, at: HOME, radius: undefined as number | undefined }, ...DESTINATIONS].map((p) => (
+                  <li key={p.id} className={dest?.name === p.name.en ? 'on' : ''}>
+                    <span>{p.name.en}</span>
+                    <button className="dm-small" disabled={disabled} onClick={() => { void place(p.at); addLog(`Mum placed at ${p.name.en}`, 'info'); }}>Put her here</button>
+                    <button className="dm-small" disabled={disabled} onClick={() => goTo({ name: p.name.en, at: p.at, radius: p.radius })}>{mode === 'car' ? 'Drive here' : 'Walk here'}</button>
+                  </li>
+                ))}
+              </ul>
+              <div className="dm-row">
+                <button disabled={disabled || !moving} onClick={() => { walker.current = idle(walker.current.position); setMoving(false); addLog('Mum stops', 'warn'); }}>Stop</button>
+                <button disabled={disabled} onClick={() => { const d = destRef.current; walker.current = startWander(walker.current.position, d ? awayHeading(walker.current.position, d.at) : 90); setMoving(true); addLog('Mum turns away from the destination', 'warn'); }}>Wander off</button>
+                <button disabled={disabled} className={!signal ? 'on' : ''} onClick={() => { signalOff.current = !signalOff.current; setSignal(!signalOff.current); addLog(signalOff.current ? 'Signal lost' : 'Signal back', signalOff.current ? 'warn' : 'good'); }}>{signal ? 'Lose signal' : 'Restore signal'}</button>
+              </div>
+              <p className="dm-hint">Or drag the M marker, and click the map to pin any destination.</p>
+            </section>
 
-        <section>
-          <h2>Outing</h2>
-          <div className="dm-fields">
-            <label>Starts in (min)<input type="number" min={0} max={600} value={startsIn} onChange={(e) => setStartsIn(Math.max(0, Number(e.target.value) || 0))} /></label>
-            <label>Lasts (min)<input type="number" min={15} max={1440} value={lasts} onChange={(e) => setLasts(Math.max(15, Number(e.target.value) || 15))} /></label>
-          </div>
-          <label className="dm-select">With
-            <select value={who} onChange={(e) => setWho(e.target.value as PersonId)}>
-              {PEOPLE.map((p) => <option key={p.id} value={p.id}>{p.name.en}{p.id === 'nok' ? ' (Nok herself)' : p.id === 'nam' ? ' (app)' : ' (LINE)'}</option>)}
-            </select>
-          </label>
-          <button className="primary full" disabled={disabled || !dest || busy !== ''} onClick={() => { if (dest) createOuting(dest, startsIn, lasts, who).catch(fail); }}>Plan outing to destination</button>
-          <p className="dm-meta">{outing ? `${outing.title}: ${outing.phase.replace('_', ' ')}${outing.checkin ? ` · check-in ${outing.checkin.status}` : ''}` : 'No outing planned'}</p>
-          <p className="dm-label">{outing ? `${outing.companion_name || 'Companion'} on LINE` : 'Companion on LINE'}</p>
-          <div className="dm-row wrap">
-            <button disabled={disabled || !outing} onClick={() => void leave()} title="Starts the travel pause from the app">Setting off (in app)</button>
-            {TAPS.map((t) => <button key={t.action} disabled={disabled || !outing} onClick={() => void tap(t.action)}>{t.label}</button>)}
-          </div>
-        </section>
+            <section>
+              <h2>Outing</h2>
+              <div className="dm-fields">
+                <label>To<select value={planTo} onChange={(e) => setPlanTo(e.target.value)}>{DESTINATIONS.map((p) => <option key={p.id} value={p.id}>{p.name.en}</option>)}</select></label>
+                <label>With<select value={who} onChange={(e) => setWho(e.target.value as PersonId)}>{PEOPLE.map((p) => <option key={p.id} value={p.id}>{p.name.en}{p.id === 'nok' ? ' (Nok)' : p.id === 'nam' ? ' (app)' : ' (LINE)'}</option>)}</select></label>
+                <label>Starts in (min)<input type="number" min={0} max={600} value={startsIn} onChange={(e) => setStartsIn(Math.max(0, Number(e.target.value) || 0))} /></label>
+                <label>Lasts (min)<input type="number" min={15} max={1440} value={lasts} onChange={(e) => setLasts(Math.max(15, Number(e.target.value) || 15))} /></label>
+              </div>
+              <button className="primary full" disabled={disabled || busy !== ''} onClick={() => { const p = placeById(planTo); const d = { name: p.name.en, at: p.at, radius: p.radius }; setDest(d); createOuting(d, startsIn, lasts, who).catch(fail); }}>Plan outing</button>
+              <p className="dm-meta">{outing ? `${outing.title} with ${outing.companion_name}: ${outing.phase.replace('_', ' ')}${outing.checkin ? ` · check-in ${outing.checkin.status}` : ''}` : 'No outing planned'}</p>
+            </section>
 
-        <section>
-          <h2>Scenarios</h2>
-          <ul className="dm-scenarios">
-            {SCENARIOS.map((s) => (
-              <li key={s.id} className={running === s.id ? 'on' : ''}>
-                <div><strong>{s.title}</strong><span>{s.blurb}</span></div>
-                <button disabled={disabled || busy !== ''} onClick={() => void runScenario(s)}>{running === s.id ? 'Restart' : `Run at ${s.speed}x`}</button>
-              </li>
-            ))}
-          </ul>
-          <div className="dm-row">
-            {running && <button onClick={stopScenario}>Stop scenario</button>}
-            <button disabled={disabled || busy !== ''} onClick={() => void resetDemo()}>Reset demo</button>
-          </div>
-        </section>
+            <section>
+              <h2>{outing ? `${outing.companion_name || 'Companion'} taps` : 'Companion taps'}</h2>
+              <button className="primary full" disabled={disabled || !outing} onClick={() => void sendLine()}>Send LINE prompt to my phone</button>
+              <div className="dm-row wrap">
+                <button disabled={disabled || !outing} onClick={() => void leave()} title="Starts the travel pause from the app">Setting off (app)</button>
+                {TAPS.map((t) => <button key={t.action} disabled={disabled || !outing} className={t.action === 'need_help' || t.action === 'cannot_see' ? 'danger' : ''} onClick={() => void tap(t.action)}>{t.label}</button>)}
+              </div>
+            </section>
+          </>}
+        </div>
 
-        <section>
-          <h2>What the system did</h2>
-          {log.length === 0 ? <p className="dm-hint">Events appear here as they happen.</p> : (
+        <section className="dm-logbox">
+          <div className="dm-head"><h2>What happened</h2>{log.length > 0 && <button className="dm-small" onClick={() => setLog([])}>Clear</button>}</div>
+          {log.length === 0 ? <p className="dm-hint">Run a test case and events appear here.</p> : (
             <ol className="dm-log" aria-live="polite">
-              {log.map((e) => <li key={e.id} className={e.tone}><time>{demoSecondsToHhmmss(e.at, PATIENT_TZ)}</time>{e.text}</li>)}
+              {log.map((e) => <li key={e.id} className={e.tone}><time>{demoSecondsToHhmmss(e.at, PATIENT_TZ).slice(0, 5)}</time>{e.text}</li>)}
             </ol>
           )}
         </section>

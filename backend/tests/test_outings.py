@@ -185,8 +185,8 @@ def test_dispatch_sends_each_prompt_once(client, monkeypatch):
     assert [s['kind'] for s in first] == ['depart'] and first[0]['delivered'] is True
     assert client.post('/patients/p/outings/dispatch', params={'at': f'{DAY}T11:36:00Z'}).json()['sent'] == []
     assert sent[0][0] == 'Uabc'
-    uris = [a['uri'] for a in sent[0][1][0]['template']['actions']]
-    assert uris[0].endswith(f"/checkin/{outing['companion_token']}?action=depart")
+    datas = [a['data'] for a in sent[0][1][0]['template']['actions']]
+    assert datas[0] == f"a=depart&t={outing['companion_token']}"
     due = client.post('/patients/p/outings/dispatch', params={'at': f'{DAY}T12:45:00Z'}).json()['sent']
     assert [s['kind'] for s in due] == ['checkin', 'reminder']
 
@@ -195,7 +195,7 @@ def test_ask_now_and_disconnected_companion(client, monkeypatch):
     monkeypatch.setattr(line_notify, 'push', lambda user, messages: True)
     linked, bare = make(client, companion_line_user_id='Uabc'), make(client, title='Other')
     ok = client.post(f"/patients/p/outings/{linked['id']}/ask", params={'at': f'{DAY}T12:30:00Z'}).json()
-    assert ok == {'kind': 'checkin', 'delivered': True, 'companion_connected': True}
+    assert ok == {'kind': 'checkin', 'delivered': True, 'companion_connected': True, 'reason': ''}
     nope = client.post(f"/patients/p/outings/{bare['id']}/ask", params={'at': f'{DAY}T12:30:00Z'}).json()
     assert nope['delivered'] is False and nope['companion_connected'] is False
 
