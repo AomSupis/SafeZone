@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field, field_validator
 if __package__:
     from .clock import MAX_SPEED, clock
     from .origins import allowed_origins
-    from . import companion_help
+    from . import companion_help, fall_alert
     from .geofencing import assess
     from . import line_notify, health_alert, health_live, health_providers, health_sample, voice_checkin_contract
     from .ladder import service as incidents, store as ladder_store
@@ -29,6 +29,7 @@ else:
     from clock import MAX_SPEED, clock
     from origins import allowed_origins
     import companion_help
+    import fall_alert
     from geofencing import assess
     import line_notify
     from ladder import service as incidents, store as ladder_store
@@ -671,6 +672,8 @@ def demo_reset(body: DemoReset = DemoReset()):
         db.execute('DELETE FROM health_alert_state WHERE patient_id=?', (pid,))
         companion_help.create_tables(db)
         db.execute('DELETE FROM care_help_state WHERE patient_id=?', (pid,))
+        fall_alert.create_tables(db)
+        db.execute('DELETE FROM fall_alert_state WHERE patient_id=?', (pid,))
         db.execute('DELETE FROM incidents WHERE patient_id=?', (pid,))
         db.execute('DELETE FROM alerts WHERE patient_id=?', (pid,))
         db.execute('DELETE FROM risk_assessments WHERE patient_id=?', (pid,))
@@ -684,6 +687,21 @@ def demo_reset(body: DemoReset = DemoReset()):
     if body.reset_clock:
         clock.reset()
     return clock.snapshot()
+
+
+@app.post('/patients/{patient_id}/health/fall', tags=['Health'])
+def simulate_fall(patient_id: str):
+    """Demo only: a simulated 'fall_detected' event on the alert ladder (fall_alert.py). Fall detection is a possible
+    tracker-hardware capability, not confirmed. 409 when her newest reading is missing or already carries an alert."""
+    require_demo()
+    require_patient_id(patient_id)
+    with LOCK, database() as db:
+        result = fall_alert.request(db, patient_id, clock.now())
+        db.commit()
+    if result == 'no_reading':
+        raise HTTPException(status_code=409, detail='No fresh location reading to attach the fall to. Post a reading first.')
+    dispatcher.kick()
+    return {'result': result}
 
 
 class IncidentActor(BaseModel):

@@ -122,6 +122,12 @@ export default function HealthCards({
       {note && <p className="hz-portal-note" role="status">{note}</p>}
       <p className="cg-small cg-muted">{h.portalsNote}</p>
     </section>
+
+    <section className="cg-card hz-card hz-fall" aria-labelledby="hz-fall">
+      <h2 id="hz-fall" className="hz-card-title"><span className="hz-ico"><Warn size={20} /></span>{h.fallTitle}</h2>
+      <p className="hz-sample"><span className="hz-sample-badge">{h.fallBadge}</span></p>
+      <p className="cg-small cg-muted">{h.fallBody}</p>
+    </section>
     <p className="cg-tiny">{h.thresholdsNote}</p>
   </>;
 }

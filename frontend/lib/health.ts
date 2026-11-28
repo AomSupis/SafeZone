@@ -65,6 +65,10 @@ const en = {
   patientIntro: 'Your heart rate, steps and sleep. This is sample data, not from your watch yet.',
   patientIntroConnected: (names: string) => `${names} connected for the demo. Your readings below are sample data, not from your watch.`,
   patientBack: 'Back',
+  // Fall detection framework (item 6): honest about what is and is not real.
+  fallTitle: 'Fall detection',
+  fallBadge: 'Possible · not confirmed',
+  fallBody: 'Some trackers may be able to detect a fall. This is not confirmed for any device SafeZone uses. In the demo, a fall can be simulated from the demo console; it alerts the care circle the same way as a heart-rate alert.',
 };
 
 export type HealthDict = typeof en;
@@ -120,6 +124,9 @@ const th: HealthDict = {
   patientIntro: 'อัตราการเต้นของหัวใจ ก้าวเดิน และการนอนของคุณ นี่เป็นข้อมูลตัวอย่าง ยังไม่ได้มาจากนาฬิกาของคุณ',
   patientIntroConnected: (names) => `เชื่อมต่อ ${names} สำหรับเดโมแล้ว ค่าของคุณด้านล่างเป็นข้อมูลตัวอย่าง ยังไม่ได้มาจากนาฬิกาของคุณ`,
   patientBack: 'กลับ',
+  fallTitle: 'การตรวจจับการหกล้ม',
+  fallBadge: 'อาจรองรับ · ยังไม่ยืนยัน',
+  fallBody: 'อุปกรณ์ติดตามบางรุ่นอาจตรวจจับการหกล้มได้ แต่ยังไม่ได้ยืนยันสำหรับอุปกรณ์ที่ SafeZone ใช้ ในเดโมสามารถจำลองการหกล้มได้จากหน้าคอนโซลเดโม ระบบจะแจ้งคนในวงดูแลแบบเดียวกับการแจ้งเตือนอัตราการเต้นของหัวใจ',
 };
 
 export const HEALTH_DICTS: Record<HealthLang, HealthDict> = { en, th };

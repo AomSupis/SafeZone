@@ -7,7 +7,7 @@ Included (all from the API's own SQLite file; the companion tables live there to
   the state of its zone alert: open, handled (acknowledged) or found (closed by Found).
 * signal_gap: two consecutive gps_locations further apart than the app's lost-signal limit (health_live, same rule
   as the frontend's staleLimitS, at the last running speed while paused) and at least 2 minutes of demo time.
-* alert: heart-rate and care-help alerts (zone alerts are shown on their zone_exit), with the same open/handled/found state.
+* alert: heart-rate, care-help and (simulated) fall alerts (zone alerts are shown on their zone_exit), with the same open/handled/found state.
 * incident: ladder steps after the first LINE wave: the (mock) call, replies, Found, and heart-rate or care-help
   waves that joined an incident that was already open (those have no alert row of their own).
 * checkin: outing companion taps (set off, arrived, all OK, needs help, can't see her, home) and the missed check-in,
@@ -147,8 +147,11 @@ def alert_events(alerts, states, incident_by_alert):
             out.append(item(f"alert-{a['id']}", a['timestamp'], 'alert', 'Off her usual route', a['message'], states[a['id']],
                             alert_id=a['id'], alert_kind='detour', incident_id=incident_by_alert.get(a['id'])))
             continue
-        title = 'Heart-rate alert (sample)' if kind == 'heart_rate' else 'Asked for help in the care companion'
-        detail = a['message'] if kind == 'heart_rate' else 'Her words are not shared unless she shares the conversation.'
+        if kind == 'fall_detected':
+            title, detail = 'Possible fall (simulated)', a['message']
+        else:
+            title = 'Heart-rate alert (sample)' if kind == 'heart_rate' else 'Asked for help in the care companion'
+            detail = a['message'] if kind == 'heart_rate' else 'Her words are not shared unless she shares the conversation.'
         out.append(item(f"alert-{a['id']}", a['timestamp'], 'alert', title, detail, states[a['id']],
                         alert_id=a['id'], alert_kind=kind, incident_id=incident_by_alert.get(a['id'])))
     return out
@@ -158,9 +161,9 @@ def incident_events(db, patient_id):
     out = []
     rows = db.execute('''SELECT s.id, s.incident_id, s.kind, s.at, s.delivery, s."by", i.status
         FROM incident_steps s JOIN incidents i ON i.id=s.incident_id
-        WHERE i.patient_id=? AND s.kind IN ('call', 'reply', 'found', 'health', 'care_help')''', (patient_id,))
+        WHERE i.patient_id=? AND s.kind IN ('call', 'reply', 'found', 'health', 'care_help', 'fall')''', (patient_id,))
     titles = {'call': 'Automated phone call', 'health': 'Heart-rate alert added (sample)',
-              'care_help': 'Asked for help in the care companion'}
+              'care_help': 'Asked for help in the care companion', 'fall': 'Possible fall added (simulated)'}
     for s in rows:
         mock = s['delivery'] == 'mock'
         if s['kind'] == 'reply':
@@ -174,7 +177,7 @@ def incident_events(db, patient_id):
         state = None
         if s['kind'] == 'found':
             state = 'found'
-        elif s['kind'] in ('health', 'care_help'):
+        elif s['kind'] in ('health', 'care_help', 'fall'):
             state = 'found' if s['status'] == 'found' else 'open'
         out.append(item(f"incident-{s['incident_id']}-{s['id']}", s['at'], 'incident', title, detail, state,
                         incident_id=s['incident_id'], step=s['kind'], by=s['by'], mock=mock))

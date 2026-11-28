@@ -29,7 +29,7 @@ export type Risk = {
   reasons: string[]; crossing: 'exit' | 'entry' | null; zones: ZoneDetail[]; configuration_revision: string; out_of_order: boolean;
   paused?: boolean; outing_ids?: string[];
 };
-export type ApiAlert = { id: number; patient_id: string; location_id: number; timestamp: string; message: string; acknowledged_at: string | null; kind?: 'zone' | 'heart_rate' | 'care_help' };
+export type ApiAlert = { id: number; patient_id: string; location_id: number; timestamp: string; message: string; acknowledged_at: string | null; kind?: 'zone' | 'heart_rate' | 'care_help' | 'fall_detected' };
 
 export type Snapshot = {
   history: Location[];
@@ -212,7 +212,7 @@ export function routeSteps(history: Location[]): RouteStep[] {
   });
 }
 
-export type AlertKind = 'zone' | 'health' | 'carehelp' | 'route' | 'signal' | OutingAlertKind;
+export type AlertKind = 'zone' | 'health' | 'carehelp' | 'fall' | 'route' | 'signal' | OutingAlertKind;
 export type UiAlert = { kind: AlertKind; key: string; since: string; apiAlert?: ApiAlert; distanceM?: number; outing?: Outing };
 
 /**

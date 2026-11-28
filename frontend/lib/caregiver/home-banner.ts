@@ -10,6 +10,7 @@ export function alertTitle(t: Dict, a: UiAlert): string {
     case 'zone': return t.zoneTitle;
     case 'health': return t.healthTitle;
     case 'carehelp': return t.careHelpTitle;
+    case 'fall': return t.fallTitle;
     case 'route': return t.routeTitle;
     case 'signal': return t.signalTitle;
     case 'help': return a.outing?.help === 'cannot_see' ? t.lostTitle(name) : t.helpTitle(name);

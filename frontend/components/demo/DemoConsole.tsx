@@ -196,6 +196,18 @@ export default function DemoConsole() {
     } catch (e) { addLog(`Could not seed chats and Story: ${errorMessage(e)}`, 'warn'); }
   }, [addLog]);
 
+  /** A simulated 'fall_detected' event (possible tracker capability, not confirmed) on the existing alert ladder. */
+  const simulateFall = useCallback(async () => {
+    setError('');
+    try {
+      if (!signalOff.current) await post(walker.current.position);  // a fresh reading for the alert to sit on
+      const r = await call<{ result: string }>(`/patients/${PATIENT_ID}/health/fall`, 'POST');
+      const text: Record<string, string> = { opened: 'Simulated fall: alert opened (LINE mock, then the call)', attached: 'Simulated fall added to the open alert',
+        exists: 'Simulated fall: already part of the open alert', debounced: 'Simulated fall ignored: one was raised in the last 10 minutes' };
+      addLog(text[r.result] ?? `Simulated fall: ${r.result}`, r.result === 'opened' || r.result === 'attached' ? 'bad' : 'info');
+    } catch (e) { fail(e); }
+  }, [post, addLog, fail]);
+
   const resetDemo = useCallback(async () => {
     // B2: the API clock goes back to wall time on reset, so forget the last (sped-up) stamp too.
     lastStamp.current = 0;
@@ -426,6 +438,7 @@ export default function DemoConsole() {
           <div className="dm-row">
             <button disabled={disabled} onClick={() => { const d = destRef.current; walker.current = startWander(walker.current.position, d ? awayHeading(walker.current.position, d.at) : 90); setMoving(true); addLog('Mum turns away from the destination', 'warn'); }}>Wander off</button>
             <button disabled={disabled} className={!signal ? 'on' : ''} onClick={() => { signalOff.current = !signalOff.current; setSignal(!signalOff.current); addLog(signalOff.current ? 'Signal lost' : 'Signal back', signalOff.current ? 'warn' : 'good'); }}>{signal ? 'Lose signal' : 'Restore signal'}</button>
+            <button disabled={disabled} title="Fall detection is a possible tracker capability, not confirmed" onClick={() => void simulateFall()}>Simulate fall</button>
           </div>
           <p className="dm-label">Place her at</p>
           <div className="dm-row wrap">
