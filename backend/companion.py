@@ -1,7 +1,8 @@
 """Demo care companion, opt-in report sharing, and evidence-linked summaries.
 
-No diagnosis, health score, automatic contact, or authenticated identity is provided.
+No diagnosis, health score, or authenticated identity is provided.
 The local engine is scripted. Optional OpenAI replies require per-session consent.
+If she asks for help, a labelled alert can go to her care circle through the existing ladder.
 """
 import json
 import logging
@@ -69,13 +70,17 @@ def local_reply(messages, lang):
     users = [m for m in messages if m['role'] == 'user']
     latest = users[-1]['text'] if users else ''
     said = topics(latest)
-    # Conservative scripted responses. Never claim a clinical assessment or contact.
+    # Conservative scripted responses. Never claim a clinical assessment.
     if re.search(r"\b(can'?t breathe|chest pain|immediate danger)\b|หายใจไม่ออก|เจ็บหน้าอก", latest, re.I):
-        return ('If you may be in immediate danger, contact local emergency services or someone nearby now. I cannot call for you. Would you like to prepare a message for your caregiver?' if lang == 'en' else
-                'หากอาจมีอันตรายเร่งด่วน กรุณาติดต่อบริการฉุกเฉินในพื้นที่หรือคนที่อยู่ใกล้ทันทีนะคะ ฉันโทรให้ไม่ได้ ต้องการเตรียมข้อความถึงผู้ดูแลไหมคะ?')
+        return ('If you may be in immediate danger, contact local emergency services or someone nearby now. I have also let your care circle know you asked for help. Would you like to prepare a message for your caregiver?' if lang == 'en' else
+                'หากอาจมีอันตรายเร่งด่วน กรุณาติดต่อบริการฉุกเฉินในพื้นที่หรือคนที่อยู่ใกล้ทันทีนะคะ ฉันได้แจ้งผู้ดูแลของคุณแล้วว่าคุณขอความช่วยเหลือ ต้องการเตรียมข้อความถึงผู้ดูแลไหมคะ?')
     if 'support' in said:
-        return ('Thank you for telling me. I cannot contact anyone automatically. What would you like your caregiver to know? We can review a note together before you share it.' if lang == 'en' else
-                'ขอบคุณที่บอกนะคะ ฉันติดต่อใครให้อัตโนมัติไม่ได้ อยากให้ผู้ดูแลทราบเรื่องอะไรคะ เรามาทบทวนข้อความก่อนเลือกแบ่งปันกันได้ค่ะ')
+        # Only claim we already alerted when this turn actually raised a help phrase.
+        if needs_help(latest):
+            return ('Thank you for telling me. I have let your care circle know you asked for help. What would you like your caregiver to know? We can review a note together before you share it.' if lang == 'en' else
+                    'ขอบคุณที่บอกนะคะ ฉันได้แจ้งผู้ดูแลของคุณแล้วว่าคุณขอความช่วยเหลือ อยากให้ผู้ดูแลทราบเรื่องอะไรคะ เรามาทบทวนข้อความก่อนเลือกแบ่งปันกันได้ค่ะ')
+        return ('Thank you for telling me. If you need help, I can let your care circle know. What would you like your caregiver to know? We can review a note together before you share it.' if lang == 'en' else
+                'ขอบคุณที่บอกนะคะ ถ้าคุณต้องการความช่วยเหลือ ฉันสามารถแจ้งผู้ดูแลของคุณได้ค่ะ อยากให้ผู้ดูแลทราบเรื่องอะไรคะ เรามาทบทวนข้อความก่อนเลือกแบ่งปันกันได้ค่ะ')
     if re.search(r'^(no thanks|not now|stop|skip)\b|\b(talk later|rather talk later)\b|ไว้ทีหลัง|คุยทีหลัง|ยังไม่อยากคุย|หยุดคุย|ข้ามคำถาม', latest, re.I):
         return ('Of course. We can go at your pace. Would you like to talk about something you enjoy, or finish for now?' if lang == 'en' else
                 'ได้เลยค่ะ ค่อย ๆ คุยตามที่คุณสะดวกนะคะ อยากเล่าเรื่องที่ชอบ หรือพักการคุยไว้ก่อนดีคะ?')
