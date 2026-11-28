@@ -138,7 +138,7 @@ timeout is 300 s, so the heart-rate step lands about two minutes before the call
 Demo speed and reading rate: in the `/demo` console press **Reset demo**, pick a speed, then place Mum outside the zone (for example the
 **Chukdon Market** button). The console posts a reading about once per real second, so a reading arrives every 5, 20 or 60 demo seconds at
 5x, 20x or 60x. That is always inside the signal-lost window (8 demo seconds times the speed), so the heart rate keeps ramping.
-Measured through the real console (`stage-console-check.py`, mock notifiers; real seconds after she is placed outside):
+Measured through the real console (a headless run of the console on a throwaway database, mock notifiers; real seconds after she is placed outside):
 
 | Console speed | zone LINE | heart-rate LINE | call |
 |---|---|---|---|

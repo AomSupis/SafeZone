@@ -671,6 +671,13 @@ backend authorization. The role and display name live in sessionStorage for the
 current tab. Refresh preserves the profile; Log out clears it and returns to role
 selection. These profiles do not change or bind the shared synthetic patient data.
 
+Both apps share one bottom tab bar (`frontend/components/nav/TabBar.tsx`, state in `frontend/lib/tabs.ts`): **Home, Health, Updates, Settings**
+(Thai: หน้าหลัก, สุขภาพ, อัปเดต, ตั้งค่า). Caregiver: Home is the map and alerts, Health is Mum's health, Updates is the shared photo feed, Settings holds
+zones, places, outings, contacts, the language toggle and Log out. Patient: Home is the companion, Health is My health, Updates is the same feed,
+Settings holds the language switch and Log out. The same four tabs fit both apps, so nothing was adapted. The patient's voice conversation is a
+focused full-screen task, so the bar steps aside there and Back returns to Home. The bar is a sticky block (never fixed), so it cannot cover the map
+sheet, an alert or a form, and it pads for the phone's bottom safe area. The Home tab shows the number of open alerts.
+
 The caregiver map's bottom controls can be dragged down from the grip to reveal
 the map, or dragged up to restore. Clicking the grip also toggles the panel;
 Arrow Up/Down and Home/End work when the grip has keyboard focus. The panel body

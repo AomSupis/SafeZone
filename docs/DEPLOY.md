@@ -51,6 +51,13 @@ GPS_DB_PATH=/tmp/safezone-stage.db SAFEZONE_DEMO=1 uvicorn main:app --host 127.0
 cd frontend && cp .env.example .env.local && npm ci && npm run build && npm run start   # http://localhost:3000
 ```
 
+### Stage demo order: zone LINE, then heart-rate LINE, then the call
+
+Defaults are already set for it (`SAFEZONE_CALL_AFTER_S=300`, `SAFEZONE_HR_DEBOUNCE_S=30`). In the `/demo` console: **Reset demo**, press **5x** (or 20x for a quick
+run), then press **Chukdon Market** (Mum is placed outside her zone). Watch "What the system did" and the caregiver Alerts screen: the zone-exit LINE
+step appears at once, the heart-rate LINE step about 33 s later at 5x (9 s at 20x), and the mock call about 60 s after the start at 5x (15 s at 20x).
+Everything is mock: nothing is sent or dialled. Details and the measured table are in `docs/ALERT_LADDER.md`.
+
 `SAFEZONE_DEMO=1` is fine here because the API is only reachable from this laptop.
 
 Keep it to **one uvicorn worker** (no `--workers`): the DB lock and the alert sender thread are per
