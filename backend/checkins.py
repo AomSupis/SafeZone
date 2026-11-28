@@ -3,7 +3,6 @@ import os
 import re
 import sqlite3
 from contextlib import contextmanager
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Literal
 from uuid import uuid4
@@ -11,6 +10,11 @@ from uuid import uuid4
 from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, field_validator
+
+if __package__:
+    from .clock import clock
+else:
+    from clock import clock
 
 MAX_FILES = 4
 MAX_FILE_BYTES = 25 * 1024 * 1024
@@ -149,7 +153,7 @@ def register_checkins(app, db_path):
                     existing = db.execute('SELECT * FROM checkin_posts WHERE patient_id=? AND client_id=?', (pid, client_id)).fetchone()
                     if existing: return post_data(db, [existing])[0]
                     cur = db.execute('INSERT INTO checkin_posts(patient_id,author_name,author_role,text,created_at,client_id) VALUES(?,?,?,?,?,?)',
-                                     (pid, author_name.strip(), author_role, text.strip(), datetime.now(timezone.utc).isoformat(), client_id))
+                                     (pid, author_name.strip(), author_role, text.strip(), clock.now().isoformat(), client_id))
                     for media in saved:
                         db.execute('INSERT INTO checkin_media(id,post_id,mime,size,filename) VALUES(?,?,?,?,?)',
                                    (media['id'], cur.lastrowid, media['mime'], media['size'], media['filename']))
@@ -172,7 +176,7 @@ def register_checkins(app, db_path):
             if not db.execute('SELECT 1 FROM checkin_posts WHERE id=? AND patient_id=?', (post_id, patient(patient_id))).fetchone():
                 raise HTTPException(404, 'post_not_found')
             db.execute('INSERT OR IGNORE INTO checkin_comments(post_id,author_name,author_role,text,created_at,client_id) VALUES(?,?,?,?,?,?)',
-                       (post_id, body.author_name, body.author_role, body.text, datetime.now(timezone.utc).isoformat(), body.client_id))
+                       (post_id, body.author_name, body.author_role, body.text, clock.now().isoformat(), body.client_id))
             result = dict(db.execute('SELECT id,author_name,author_role,text,created_at FROM checkin_comments WHERE post_id=? AND client_id=?', (post_id, body.client_id)).fetchone())
             db.commit()
             return result

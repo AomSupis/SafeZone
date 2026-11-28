@@ -22,12 +22,22 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 load_dotenv(Path(__file__).with_name('.env'), override=False)
 if __package__:
+    from .clock import clock
+    from .origins import allowed_origins
     from .realtime_voice import create_call, hang_up
 else:
+    from clock import clock
+    from origins import allowed_origins
     from realtime_voice import create_call, hang_up
 
 
 def now_utc():
+    """Timestamps, report days and prompt slots follow the shared demo clock (wall clock outside demo mode)."""
+    return clock.now()
+
+
+def wall_utc():
+    """Real time, for the paid realtime-voice rate limit: a sped-up demo clock must not loosen it."""
     return datetime.now(timezone.utc)
 
 
@@ -308,8 +318,8 @@ def register_companion(app, db_path):
     @router.post('/sessions/{session_id}/realtime/connect')
     def connect_voice(patient_id: str, session_id: str, body: RealtimeConnectIn, request: Request):
         # This prototype has no account authentication. Restrict paid call creation to
-        # our local browser origins instead of exposing a general-purpose key proxy.
-        if request.headers.get('origin') not in ('http://localhost:3000', 'http://127.0.0.1:3000'):
+        # the configured browser origins (SAFEZONE_CORS_ORIGINS) instead of exposing a general-purpose key proxy.
+        if request.headers.get('origin') not in allowed_origins():
             raise HTTPException(403, 'voice_origin_rejected')
         with lock, database() as db:
             session = get_session(db, patient_id, session_id)
@@ -317,12 +327,12 @@ def register_companion(app, db_path):
             if len(messages(db, session_id)) >= 100: raise HTTPException(409, 'session_limit')
             if db.execute("SELECT 1 FROM companion_realtime_calls WHERE session_id=? AND status='connected'", (session_id,)).fetchone():
                 raise HTTPException(409, 'voice_already_connected')
-            since = (now_utc() - timedelta(minutes=1)).isoformat()
+            since = (wall_utc() - timedelta(minutes=1)).isoformat()
             if db.execute('SELECT COUNT(*) FROM companion_realtime_calls WHERE created_at>=?', (since,)).fetchone()[0] >= 6:
                 raise HTTPException(429, 'voice_rate_limit')
             cid = uuid4().hex
             anchor = db.execute('SELECT COALESCE(MAX(id),0)+1 FROM companion_messages').fetchone()[0]
-            db.execute('INSERT INTO companion_realtime_calls VALUES(?,?,?,?,?,?)', (cid, session_id, now_utc().isoformat(), 'connecting', None, anchor))
+            db.execute('INSERT INTO companion_realtime_calls VALUES(?,?,?,?,?,?)', (cid, session_id, wall_utc().isoformat(), 'connecting', None, anchor))
             db.commit()
             try:
                 answer, upstream_id = create_call(body.offer, body.language, patient_id)

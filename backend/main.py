@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field, field_validator
 
 if __package__:
     from .clock import MAX_SPEED, clock
+    from .origins import allowed_origins
     from .geofencing import assess
     from . import line_notify, health_alert, health_live, health_providers, health_sample, voice_checkin_contract
     from .ladder import service as incidents, store as ladder_store
@@ -25,6 +26,7 @@ if __package__:
     from .outings import due_prompts, iso, outing_zone, parse, status as outing_status
 else:
     from clock import MAX_SPEED, clock
+    from origins import allowed_origins
     from geofencing import assess
     import line_notify
     from ladder import service as incidents, store as ladder_store
@@ -43,11 +45,7 @@ LOCK = Lock()
 CALL_AFTER = int(os.environ.get("SAFEZONE_CALL_AFTER_S", "120"))
 # Sends ladder deliveries on its own thread (one per process: run a single uvicorn worker).
 dispatcher = Dispatcher(lambda: incidents.dispatch_pending(database, LOCK, incidents.notifiers, clock.now))
-def cors_origins():
-    origins = [entry.strip().removesuffix('/') for entry in os.environ.get('SAFEZONE_CORS_ORIGINS', '').split(',') if entry.strip()]
-    if any('*' in origin for origin in origins):
-        raise RuntimeError('Wildcard origins are not allowed')
-    return origins or ['http://localhost:3000', 'http://127.0.0.1:3000']
+cors_origins = allowed_origins  # SAFEZONE_CORS_ORIGINS, shared with the companion's realtime origin check
 
 
 app = FastAPI(title='Dementia Safety GPS Demo API', version='0.1.0')
