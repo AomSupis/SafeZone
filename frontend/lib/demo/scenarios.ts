@@ -6,7 +6,7 @@ export type CompanionAction = 'depart' | 'arrived' | 'ok' | 'need_help' | 'canno
 export type PersonKey = 'nok' | 'nam' | 'friend' | 'nurse' | 'grandkids';
 
 export type Step =
-  | { atMin: number; do: 'move' | 'stop' | 'wander' | 'resume' | 'signal-off' | 'signal-on' | 'leave' }
+  | { atMin: number; do: 'move' | 'stop' | 'wander' | 'resume' | 'signal-off' | 'signal-on' | 'leave' | 'fall' }
   | { atMin: number; do: 'tap'; action: CompanionAction };
 
 export type Scenario = {
@@ -78,6 +78,12 @@ export const SCENARIOS: Scenario[] = [
     startsInMin: 10, lastsMin: 120, speed: 20,
     blurb: 'She arrives at her friend’s house, then Yai Boon taps Need help. The caregiver app shows a help alert with a call button.',
     steps: [{ atMin: 5, do: 'leave' }, { atMin: 5, do: 'move' }, { atMin: 32, do: 'tap', action: 'need_help' }],
+  },
+  {
+    id: 'fall', title: 'A fall on the way to the temple', placeId: 'temple', mode: 'walk', companion: 'nam', outingTitle: 'Saturday merit-making',
+    startsInMin: 10, lastsMin: 120, speed: 20,
+    blurb: 'Halfway there she stops and her tracker reports a fall (simulated: a possible tracker capability, not confirmed). The caregiver app raises an act-now alert, the care circle gets a LINE alert, then the call.',
+    steps: [...set(5), { atMin: 14, do: 'stop' }, { atMin: 14, do: 'fall' }],
   },
 ];
 

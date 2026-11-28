@@ -49,3 +49,16 @@ test('the alert screen renders a fall with the shared ladder layout', () => {
   assert.match(src, /alert\.kind === 'fall' && <HealthAlert alert=\{alert\} fall \/>/);
   assert.match(src, /s\.kind === 'fall' \? t\.ladderFall/);
 });
+
+test('Test cases has a fall scenario: she sets off, stops halfway, then the console simulates the fall', async () => {
+  const {SCENARIOS, dueSteps} = await import('../lib/demo/scenarios.ts');
+  const s = SCENARIOS.find((x) => x.id === 'fall');
+  assert.ok(s, 'a fall scenario exists');
+  assert.match(s.blurb, /simulated/);
+  const steps = dueSteps(s, 1000, 0).map((x) => x.do);
+  assert.ok(steps.indexOf('move') < steps.indexOf('fall'), 'she is out walking before the fall');
+  assert.ok(steps.indexOf('stop') <= steps.indexOf('fall'), 'she stops where she fell');
+  const console_ = read('../components/demo/DemoConsole.tsx');
+  assert.match(console_, /const PROBLEMS = \[[^\]]*'fall'/);
+  assert.match(console_, /s\.do === 'fall'\) await simulateFall\(\)/);
+});

@@ -25,10 +25,11 @@ const TAPS: { action: CompanionAction; label: string }[] = [
 ];
 
 const EVERYDAY = ['temple', 'friend', 'hospital', 'nok-out'];
-const PROBLEMS = ['slips-out', 'wrong-turn', 'signal', 'help'];
+const PROBLEMS = ['slips-out', 'wrong-turn', 'signal', 'help', 'fall'];
 const STEP_TEXT: Record<string, string> = {
   move: 'Mum sets off', stop: 'Mum stops', wander: 'Mum turns away from the destination', resume: 'Mum heads back on route',
   'signal-off': 'Her phone loses signal', 'signal-on': 'Signal comes back', leave: 'Setting off is tapped in the app',
+  fall: 'Her tracker reports a fall (simulated)',
 };
 /** One scenario step in words, for the progress card. */
 function stepText(s: Step, def: Scenario): string {
@@ -425,6 +426,7 @@ export default function DemoConsole() {
               else if (s.do === 'resume') await go();
               else if (s.do === 'signal-off') { signalOff.current = true; setSignal(false); addLog('Signal lost', 'warn'); }
               else if (s.do === 'signal-on') { signalOff.current = false; setSignal(true); addLog('Signal back', 'good'); }
+              else if (s.do === 'fall') await simulateFall();
             }
           }
         }
@@ -433,7 +435,7 @@ export default function DemoConsole() {
     }
     timer = setTimeout(loop, 500);
     return () => { stop = true; clearTimeout(timer); };
-  }, [post, tap, leave, go, addLog, fail]);
+  }, [post, tap, leave, go, simulateFall, addLog, fail]);
 
   useEffect(() => { const i = setInterval(() => setNow(clockNow()), 250); return () => clearInterval(i); }, []);
 
