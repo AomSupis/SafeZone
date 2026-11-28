@@ -116,7 +116,7 @@ export default function DemoConsole() {
   const [running, setRunning] = useState<string | null>(null);
   const [tab, setTab] = useState<'cases' | 'manual'>('cases');
   const [phoneLoads, setPhoneLoads] = useState(0);
-  const { log: lineLog, clear: clearLine } = useLineLog(demo === true);
+  const { log: lineLog, loaded: lineLoaded, clear: clearLine } = useLineLog(demo === true);
   const [planTo, setPlanTo] = useState(DESTINATIONS[0].id);
   const [error, setError] = useState('');
   const [otherConsole, setOtherConsole] = useState(false);
@@ -584,13 +584,16 @@ export default function DemoConsole() {
       <div className="dm-map">
         <div ref={host} className="dm-canvas" />
         {mapError && <p className="dm-maperr">{mapError}</p>}
-        <CompanionPhone log={lineLog} onTap={lineTap} />
         <p className="dm-legend"><i className="z" />Safe zone <i className="o" />Outing zone <i className="r" />Planned route <i className="t" />Where she has been</p>
       </div>
 
       {/* Nok's phone: a home screen that gets the notifications; SafeZone opens on the caregiver app. */}
       <section className="dm-phone" aria-label="The caregiver's phone">
-        <CaregiverPhone key={phoneLoads} log={lineLog} />
+        {/* The companion's LINE phone waits behind Nok's phone and slides out to the left, over the map. */}
+        <div className="ph-stack">
+          <CompanionPhone log={lineLog} loaded={lineLoaded} onTap={lineTap} />
+          <CaregiverPhone key={phoneLoads} log={lineLog} />
+        </div>
         <button className="dm-small dm-phone-reload" onClick={() => setPhoneLoads((n) => n + 1)} title="Restart the phone">↻ Restart phone</button>
       </section>
     </div>

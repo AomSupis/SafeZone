@@ -106,12 +106,15 @@ span.ph-icon{cursor:default;opacity:.75}
 .ln-foot{background:#fff;border-top:1px solid #e5e5e5;padding:8px 12px;flex-shrink:0}
 .ln-foot span{display:block;background:#f2f2f2;border-radius:16px;padding:6px 12px;color:#999}
 
-/* The companion's phone: slides out from the map's right edge, over the map. */
-.cp{position:absolute;top:12px;right:0;bottom:56px;z-index:4;display:flex;align-items:flex-start;transform:translateX(calc(100% - 44px));transition:transform .3s ease;pointer-events:none}
-.cp.open{transform:none}
-.cp-tab{pointer-events:auto;margin-top:60px;writing-mode:vertical-rl;background:#06c755;color:#fff;border:0;border-radius:12px 0 0 12px;padding:14px 10px;font:inherit;font-weight:700;font-size:13px;cursor:pointer;box-shadow:-2px 2px 10px #0002;position:relative;display:flex;gap:6px;align-items:center}
+/* The companion's phone: waits behind Nok's phone (only its tab shows) and slides out to the left, over the map. */
+.dm-phone{position:relative;z-index:5}
+.ph-stack{position:relative;width:390px;max-width:100%}
+.ph-stack .ph{position:relative;z-index:2}
+.cp{position:absolute;top:60px;right:0;height:min(700px,calc(100% - 120px));width:370px;z-index:1;display:flex;align-items:flex-start;transform:translateX(-60px);transition:transform .35s ease}
+.cp.open{transform:translateX(-402px)}
+.cp-tab{flex:0 0 40px;margin-top:40px;writing-mode:vertical-rl;background:#06c755;color:#fff;border:0;border-radius:12px 0 0 12px;padding:14px 10px;font:inherit;font-weight:700;font-size:13px;cursor:pointer;box-shadow:2px 2px 10px #0002;position:relative;display:flex;gap:6px;align-items:center}
 .cp-dot{position:absolute;top:6px;left:6px;width:9px;height:9px;border-radius:50%;background:#ff3b30}
-.cp-phone{pointer-events:auto;width:330px;height:100%;max-height:700px;border:9px solid #2a2320;border-radius:34px;overflow:hidden;background:#fff;display:flex;flex-direction:column;margin-right:12px;box-shadow:0 10px 30px #0004}
+.cp-phone{width:330px;height:100%;border:9px solid #2a2320;border-radius:34px;overflow:hidden;background:#fff;display:flex;flex-direction:column;box-shadow:0 10px 30px #0004}
 .cp-who{display:flex;gap:4px;padding:6px;background:#fff;border-bottom:1px solid #eee;flex-shrink:0}
 .cp-who button{flex:1;border:1px solid #ddd;background:#fff;border-radius:8px;padding:4px;font:inherit;font-size:12px;cursor:pointer}
 .cp-who button.on{background:#06c755;border-color:#06c755;color:#fff}

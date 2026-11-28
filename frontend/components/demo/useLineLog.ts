@@ -7,6 +7,7 @@ import type { LogEntry } from '../../lib/demo/line-chat';
 /** Every LINE message SafeZone sent or received in the demo, polled from the API. clear() after a demo reset. */
 export function useLineLog(enabled: boolean) {
   const [log, setLog] = useState<LogEntry[]>([]);
+  const [loaded, setLoaded] = useState(false);   // the first answer is in: what came before is not news
   const last = useRef(0);
   const generation = useRef(0);
 
@@ -21,6 +22,7 @@ export function useLineLog(enabled: boolean) {
           last.current = fresh[fresh.length - 1].id;
           setLog((l) => [...l, ...fresh].slice(-300));
         }
+        if (active) setLoaded(true);
       } catch { /* the console already says when the API is down */ }
       if (active) timer = setTimeout(poll, 1200);
     }
@@ -30,5 +32,5 @@ export function useLineLog(enabled: boolean) {
 
   /** Forget what was shown (the API's log was just cleared); ids keep counting up, so the next poll carries on. */
   const clear = useCallback(() => { generation.current++; setLog([]); }, []);
-  return { log, clear };
+  return { log, loaded, clear };
 }

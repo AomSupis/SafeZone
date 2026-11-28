@@ -3,9 +3,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { companions, type LogEntry } from '../../lib/demo/line-chat';
 import LineChat from './LineChat';
 
-/** The companion's phone (Nam, Yai Boon, ...): their LINE chat with SafeZone, sliding out over the map. Its card
+/** The companion's phone (Nam, Yai Boon, ...): their LINE chat with SafeZone, waiting behind Nok's phone and sliding out over the map. Its card
  *  buttons are recorded exactly like taps on real LINE, so the caregiver app's check-in status updates. */
-export default function CompanionPhone({ log, onTap }: { log: readonly LogEntry[]; onTap: (token: string, action: string) => Promise<void> }) {
+export default function CompanionPhone({ log, loaded, onTap }: { log: readonly LogEntry[]; loaded: boolean; onTap: (token: string, action: string) => Promise<void> }) {
   const people = useMemo(() => companions(log), [log]);
   const [picked, setPicked] = useState<string | null>(null);
   const who = picked && people.includes(picked) ? picked : people[0] ?? null;
@@ -15,11 +15,11 @@ export default function CompanionPhone({ log, onTap }: { log: readonly LogEntry[
   // Slide out by itself when SafeZone sends a companion a new card, so the presenter sees the prompt arrive.
   const lastCard = useRef<number | null>(null);
   useEffect(() => {
+    if (!loaded) return;                                   // cards already there when the page opened are not news
     const newest = [...log].reverse().find((e) => e.side === 'companion' && e.direction === 'bot' && e.message.type === 'template');
-    if (!newest) { lastCard.current = 0; return; }
-    if (lastCard.current !== null && newest.id > lastCard.current) { setOpen(true); setPicked(newest.who); }
-    lastCard.current = newest.id;
-  }, [log]);
+    if (lastCard.current !== null && newest && newest.id > lastCard.current) { setOpen(true); setPicked(newest.who); }
+    lastCard.current = newest?.id ?? 0;
+  }, [log, loaded]);
 
   return <aside className={`cp ${open ? 'open' : ''}`} aria-label="Companion's phone">
     <button className="cp-tab" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
