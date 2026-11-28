@@ -10,6 +10,7 @@ import json
 import logging
 import os
 import urllib.error
+import urllib.parse
 import urllib.request
 
 PUSH_URL = 'https://api.line.me/v2/bot/message/push'
@@ -29,6 +30,33 @@ TEXT = {
                      [('All fine', 'ok'), ('I need a hand', 'need_help'), ("I can't see her", 'cannot_see')]),
     },
 }
+
+
+# What the family is told when the companion taps a button. Urgent ones say so first.
+FAMILY_TEXT = {
+    'depart': "{time} {companion}: on the way to {place} with Mum.",
+    'arrived': "{time} {companion}: arrived at {place} with Mum.",
+    'ok': "{time} {companion}: Mum is fine ({title}).",
+    'need_help': "URGENT {time} {companion} needs a hand with Mum ({title}). Open SafeZone: {url}",
+    'cannot_see': "URGENT {time} {companion} can't see Mum ({title}). Open SafeZone now: {url}",
+    'home': "{time} {companion}: taking Mum home. {title} is finished.",
+}
+
+
+def alert_url(key=None):
+    """The caregiver app's alert screen: /alerts/<key> opens that alert, /alerts the top one."""
+    return f"{public_url()}/alerts" + (f"/{urllib.parse.quote(key, safe='')}" if key else '')
+
+
+def family_message(outing, action, time_text, recorded_at=''):
+    """A text message telling the family what the companion just tapped, or None for taps that need no notice.
+    recorded_at is the tap's stored timestamp: the app names a help alert help-<outing id>-<timestamp>."""
+    template = FAMILY_TEXT.get(action)
+    if not template:
+        return None
+    url = alert_url(f"help-{outing['id']}-{recorded_at}" if recorded_at else None)
+    return text(template.format(time=time_text, companion=outing['companion_name'] or 'The companion',
+                                place=outing['place_name'], title=outing['title'], url=url))
 
 
 def public_url():

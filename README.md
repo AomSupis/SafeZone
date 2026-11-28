@@ -215,6 +215,7 @@ and `NGROK_DOMAIN`. Add your own LINE as a friend of the Official Account first.
   so Yai Boon's, Nurse Mali's and the grandchildren's prompts all arrive on your phone, labelled `[Demo: Yai Boon's LINE]`.
 - Prompts go out by themselves. A background loop in the API (every 3 real seconds, on the demo clock) sends whatever
   is due, so speeding the clock up brings the prompts forward. Outside demo mode set `SAFEZONE_AUTO_DISPATCH=1`.
+- **The family hears about every tap.** When the companion taps a button (on LINE or the check-in page), every caregiver in the patient's recipients (`/patients/{id}/recipients`, Nok and Nam by default) who gets LINE and has a `line_user_id` gets a short notice, except the companion who tapped: set off, arrived, all fine, taking her home, and `URGENT` for "I need a hand" and "I can't see her". "Not yet" tells nobody. In the demo, caregivers with no LINE account are played by your own LINE: one notice, labelled `[Demo: Nok's and Nam's LINE]`. Each notice counts against the channel's monthly push quota.
 - **Send LINE prompt now** in the console sends the card the companion would get at that moment and logs whether it arrived, with LINE's reason if it did not. A line beneath it shows which LINE settings the API has (token, secret, your user ID).
 - Tapping a button on your phone records the same event as the in-app buttons. Tick **Tap on my phone** in the demo
   console to stop scenarios tapping for the companion, so the audience sees you do it.
