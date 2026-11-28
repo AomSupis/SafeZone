@@ -210,6 +210,7 @@ and `NGROK_DOMAIN`. Add your own LINE as a friend of the Official Account first.
   so Yai Boon's, Nurse Mali's and the grandchildren's prompts all arrive on your phone, labelled `[Demo: Yai Boon's LINE]`.
 - Prompts go out by themselves. A background loop in the API (every 3 real seconds, on the demo clock) sends whatever
   is due, so speeding the clock up brings the prompts forward. Outside demo mode set `SAFEZONE_AUTO_DISPATCH=1`.
+- **Send LINE prompt now** in the console sends the card the companion would get at that moment and logs whether it arrived, with LINE's reason if it did not. A line beneath it shows which LINE settings the API has (token, secret, your user ID).
 - Tapping a button on your phone records the same event as the in-app buttons. Tick **Tap on my phone** in the demo
   console to stop scenarios tapping for the companion, so the audience sees you do it.
 - The free ngrok plan includes one static domain (ngrok dashboard > Domains), so the webhook URL never changes.

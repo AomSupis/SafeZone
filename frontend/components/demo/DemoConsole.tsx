@@ -83,6 +83,7 @@ export default function DemoConsole() {
   const [startsIn, setStartsIn] = useState(10);
   const [who, setWho] = useState<PersonId>('nam');
   const [phone, setPhone] = useState(false);
+  const [lineInfo, setLineInfo] = useState<{ token: boolean; secret: boolean; demo_user: boolean } | null>(null);
   const [lasts, setLasts] = useState(90);
   const [running, setRunning] = useState<string | null>(null);
   const [error, setError] = useState('');
@@ -145,6 +146,20 @@ export default function DemoConsole() {
     try { await call(`/patients/${PATIENT_ID}/outings/${o.id}/events`, 'POST', { kind: 'departed' }); addLog('Marked as setting off in the app', 'info'); }
     catch (e) { fail(e); }
   }, [addLog, fail]);
+
+  /** Sends the card the companion would get now (the same as the app's "Ask now") and says what happened. */
+  const sendLine = useCallback(async () => {
+    const o = outingRef.current;
+    if (!o) { setError('Plan an outing first.'); return; }
+    try {
+      const r = await call<{ kind: string; delivered: boolean; reason: string }>(`/patients/${PATIENT_ID}/outings/${o.id}/ask`, 'POST');
+      const card = ({ depart: 'Ready to set off?', arrive: 'Have you arrived?', checkin: 'Is Mum okay?' } as Record<string, string>)[r.kind] ?? r.kind;
+      if (r.delivered) addLog(`LINE card sent to ${o.companion_name || 'the companion'}: "${card}". Check your phone.`, 'good');
+      else addLog(`LINE card not sent: ${r.reason || 'unknown reason'}`, 'warn');
+    } catch (e) { fail(e); }
+  }, [addLog, fail]);
+
+  useEffect(() => { call<{ token: boolean; secret: boolean; demo_user: boolean }>('/demo/line').then(setLineInfo).catch(() => setLineInfo(null)); }, []);
 
   const ensureHomeZone = useCallback(async () => {
     const home = placeById('home');
@@ -433,6 +448,8 @@ export default function DemoConsole() {
           <p className="dm-meta">{outing ? `${outing.title}: ${outing.phase.replace('_', ' ')}${outing.checkin ? ` · check-in ${outing.checkin.status}` : ''}` : 'No outing planned'}</p>
           <label className="dm-check"><input type="checkbox" checked={phone} onChange={(e) => { setPhone(e.target.checked); phoneTaps.current = e.target.checked; }} /> Tap on my phone (skip scripted taps)</label>
           <p className="dm-label">{outing ? `${outing.companion_name || 'Companion'} on LINE` : 'Companion on LINE'}</p>
+          <button className="primary full" disabled={disabled || !outing} onClick={() => void sendLine()}>Send LINE prompt now</button>
+          {lineInfo && <p className="dm-meta">LINE settings: token {lineInfo.token ? 'set' : 'MISSING'} · secret {lineInfo.secret ? 'set' : 'MISSING'} · your user ID {lineInfo.demo_user ? 'set' : 'MISSING'}</p>}
           <div className="dm-row wrap">
             <button disabled={disabled || !outing} onClick={() => void leave()} title="Starts the travel pause from the app">Setting off (in app)</button>
             {TAPS.map((t) => <button key={t.action} disabled={disabled || !outing} onClick={() => void tap(t.action)}>{t.label}</button>)}

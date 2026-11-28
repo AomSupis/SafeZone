@@ -551,7 +551,8 @@ def ask_companion(patient_id: str, outing_id: str, at: Optional[datetime] = None
             kind = 'depart' if st['phase'] in ('upcoming', 'starting') else 'arrive' if st['phase'] == 'travelling' else 'checkin'
             delivered = bool(row['companion_line_user_id']) and send_prompt(db, row, events, kind, now, f'ask:{iso(now)}')
             db.commit()
-            return {'kind': kind, 'delivered': delivered, 'companion_connected': bool(row['companion_line_user_id'])}
+            reason = '' if delivered else (line_notify.last_error if row['companion_line_user_id'] else 'No LINE account is linked to this companion')
+            return {'kind': kind, 'delivered': delivered, 'companion_connected': bool(row['companion_line_user_id']), 'reason': reason}
     raise HTTPException(status_code=404, detail='Outing not found for this patient')
 
 
@@ -693,6 +694,14 @@ async def line_webhook(request: Request):
 def require_demo():
     if not clock.enabled:
         raise HTTPException(status_code=404, detail='Demo mode is off. Start the API with SAFEZONE_DEMO=1.')
+
+
+@app.get('/demo/line')
+def demo_line_status():
+    """Which LINE settings the API has, so the demo console can say what is missing. Never returns the values."""
+    require_demo()
+    return {'token': bool(os.environ.get('LINE_CHANNEL_ACCESS_TOKEN')), 'secret': bool(os.environ.get('LINE_CHANNEL_SECRET')),
+            'demo_user': bool(os.environ.get('SAFEZONE_DEMO_LINE_USER_ID'))}
 
 
 @app.get('/demo/clock')

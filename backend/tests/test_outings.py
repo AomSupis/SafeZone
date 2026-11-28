@@ -195,7 +195,7 @@ def test_ask_now_and_disconnected_companion(client, monkeypatch):
     monkeypatch.setattr(line_notify, 'push', lambda user, messages: True)
     linked, bare = make(client, companion_line_user_id='Uabc'), make(client, title='Other')
     ok = client.post(f"/patients/p/outings/{linked['id']}/ask", params={'at': f'{DAY}T12:30:00Z'}).json()
-    assert ok == {'kind': 'checkin', 'delivered': True, 'companion_connected': True}
+    assert ok == {'kind': 'checkin', 'delivered': True, 'companion_connected': True, 'reason': ''}
     nope = client.post(f"/patients/p/outings/{bare['id']}/ask", params={'at': f'{DAY}T12:30:00Z'}).json()
     assert nope['delivered'] is False and nope['companion_connected'] is False
 

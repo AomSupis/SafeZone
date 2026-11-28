@@ -14,6 +14,7 @@ import urllib.request
 
 PUSH_URL = 'https://api.line.me/v2/bot/message/push'
 log = logging.getLogger('uvicorn.error')
+last_error = ''          # why the latest send failed, for the demo console
 REPLY_URL = 'https://api.line.me/v2/bot/message/reply'
 
 TEXT = {
@@ -71,13 +72,18 @@ def _post(url, payload):
 
 
 def _send(request):
+    global last_error
     try:
         with urllib.request.urlopen(request, timeout=10):
+            last_error = ''
             return True
     except urllib.error.HTTPError as error:
-        log.warning('LINE rejected %s: %s %s', request.full_url, error.code, error.read().decode(errors='replace')[:500])
+        detail = error.read().decode(errors='replace')[:500]
+        last_error = f'LINE refused it ({error.code}): {detail}'
+        log.warning('LINE rejected %s: %s %s', request.full_url, error.code, detail)
         return False
     except (urllib.error.URLError, TimeoutError) as error:
+        last_error = f'Could not reach LINE: {error}'
         log.warning('LINE request to %s failed: %s', request.full_url, error)
         return False
 
@@ -92,8 +98,13 @@ def text(content):
 
 
 def push(user_id, messages):
+    global last_error
     token = os.environ.get('LINE_CHANNEL_ACCESS_TOKEN')
-    if not token or not user_id:
+    if not token:
+        last_error = 'LINE_CHANNEL_ACCESS_TOKEN is not set in the API'
+        return False
+    if not user_id:
+        last_error = 'No LINE account is linked to this companion'
         return False
     request = urllib.request.Request(PUSH_URL, data=json.dumps({'to': user_id, 'messages': messages}).encode(),
                                      headers={'Content-Type': 'application/json', 'Authorization': f'Bearer {token}'})
