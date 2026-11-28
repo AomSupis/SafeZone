@@ -146,6 +146,15 @@ export const paths = {
   checkinMedia: (id: string, mediaId: string) => `${p(id)}/checkins/media/${encodeURIComponent(mediaId)}`,
   /** Care companion routes. `sub` is the rest of the path, e.g. '/sessions' or '/reports/overview?tz=...'. */
   companion: (id: string, sub = '') => `${p(id)}/companion${sub}`,
+  /** POST: the caregiver has read a shared conversation summary (idempotent; only shared reports). */
+  companionReview: (id: string, reportId: string) => `${p(id)}/companion/reports/${encodeURIComponent(reportId)}/review`,
+  /** Caregiver Timeline, grouped by day in `tz` (the patient's timezone). Pass the last reply's `next_before` to page back. */
+  timeline: (id: string, q: { filter?: 'all' | 'alerts' | 'chats'; tz?: string; before?: string | null; limit?: number } = {}) => {
+    const query = new URLSearchParams({ filter: q.filter ?? 'all', tz: q.tz ?? 'Asia/Bangkok' });
+    if (q.before) query.set('before', q.before);
+    if (q.limit !== undefined) query.set('limit', String(q.limit));
+    return `${p(id)}/timeline?${query}`;
+  },
   demoClock: () => '/demo/clock',
   demoReset: () => '/demo/reset',
 } as const;

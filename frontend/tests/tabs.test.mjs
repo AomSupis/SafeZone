@@ -32,14 +32,15 @@ test('every tab is labelled in English and Thai', () => {
 test('every caregiver screen belongs to a tab, and the roots round-trip', () => {
   const context = read('../components/caregiver/context.ts');
   const names = [...context.slice(context.indexOf('export type Screen'), context.indexOf('export type Ctx')).matchAll(/name: '([a-z-]+)'/g)].map((m) => m[1]);
-  assert.ok(names.length >= 16, names.join());
+  assert.ok(names.length >= 14, names.join());
   for (const tab of CAREGIVER_TAB_IDS) assert.ok(names.includes(caregiverRoot(tab)), tab);
   assert.ok(!names.includes('checkins'), 'the Story screen is called story');
   for (const name of names) assert.ok(CAREGIVER_TAB_IDS.includes(caregiverTab(name)), name);
   assert.equal(caregiverTab('home'), 'home');
   for (const name of ['call', 'alert']) assert.equal(caregiverTab(name), 'home', name);
   assert.equal(caregiverTab('share'), 'settings');
-  for (const name of ['timeline', 'history', 'care-reports']) assert.equal(caregiverTab(name), 'timeline', name);
+  assert.equal(caregiverTab('timeline'), 'timeline');
+  assert.ok(!names.includes('history') && !names.includes('care-reports'), 'Timeline absorbed the walk history and conversation history screens');
   assert.equal(caregiverTab('story'), 'story');
   assert.equal(caregiverTab('checkins'), 'story', 'the legacy screen name still highlights Story');
   assert.equal(caregiverTab('health'), 'health');
@@ -56,7 +57,7 @@ test('tapping a caregiver tab shows that tab alone; tapping the current root doe
   assert.deepEqual(caregiverSelect(deep, 'home', root), [{name: 'home'}]);
   assert.deepEqual(caregiverSelect(deep, 'story', root), [{name: 'story'}]);
   assert.deepEqual(caregiverSelect(deep, 'timeline', root), [{name: 'timeline'}]);
-  assert.deepEqual(caregiverSelect([{name: 'timeline'}, {name: 'history'}], 'timeline', root), [{name: 'timeline'}]);
+  assert.deepEqual(caregiverSelect([{name: 'timeline'}, {name: 'alert'}], 'timeline', root), [{name: 'timeline'}]);
   const atRoot = [{name: 'health'}];
   assert.equal(caregiverSelect(atRoot, 'health', root), atRoot);
   const atTimeline = [{name: 'timeline'}];

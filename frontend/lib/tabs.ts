@@ -32,7 +32,7 @@ export const isPatientTabId = (value: unknown): value is PatientTabId => typeof 
 /** The tab a caregiver screen belongs to (which tab is highlighted while it is open). */
 export function caregiverTab(screen: string): CaregiverTabId {
   switch (screen) {
-    case 'timeline': case 'history': case 'care-reports': return 'timeline';
+    case 'timeline': return 'timeline'; // place events, alerts and shared conversations all live inside it
     case 'story': case 'checkins': return 'story'; // `checkins` is the old name of the Story screen
     case 'health': return 'health';
     case 'settings': case 'share': case 'who': case 'zones': case 'place': case 'contacts': case 'outings': case 'outing': return 'settings';

@@ -45,7 +45,11 @@ export function excerpt(text: string, limit = 170) {
   return characters.length > limit ? characters.slice(0, limit).join('').trimEnd() + '…' : characters.join('');
 }
 export function conversationTitle(report: CareReport, lang: 'en' | 'th') {
-  const topics = new Set(report.evidence.flatMap(item => item.topics)); const t = REPORT_WORDS[lang];
+  return topicsTitle(report.evidence.flatMap(item => item.topics), lang);
+}
+/** The same title from the topics alone (the Timeline's chat rows carry topics, not the evidence). */
+export function topicsTitle(list: readonly Topic[], lang: 'en' | 'th') {
+  const topics = new Set(list); const t = REPORT_WORDS[lang];
   if (topics.has('sleep') && topics.has('mood')) return t.restCompany;
   if (topics.has('mood') && topics.has('support')) return t.feelingsSupport;
   const first = [...topics][0]; return first ? t.shortTopic[first] : t.littleCheckin;

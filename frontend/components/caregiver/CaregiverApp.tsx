@@ -6,7 +6,6 @@ import { activeAlerts, localiseData, useSafeZone } from '../../lib/caregiver/dat
 import { bellAlerts } from '../../lib/caregiver/bell';
 import { AppContext, type Screen, type Session } from './context';
 import Home from './Home';
-import History from './History';
 import Timeline from './Timeline';
 import { AlertScreen } from './Alerts';
 import { CallScreen, ShareScreen } from './Help';
@@ -16,7 +15,6 @@ import LabelPlace from './LabelPlace';
 import Contacts from './Contacts';
 import { OutingForm, OutingsScreen } from './Outings';
 import CheckInFeed from '../checkins/CheckInFeed';
-import CaregiverReports from '../companion/CaregiverReports';
 import BrandLogo from '../brand/BrandLogo';
 import Health from './Health';
 import TabBar from '../nav/TabBar';
@@ -46,12 +44,10 @@ export default function CaregiverApp({ session = null }: { session?: Session | n
   return <AppContext.Provider value={ctx}>
     <div className="cg-shell" lang={lang === 'th' ? 'th' : 'en-GB'}>
       <div className="cg-phone">
-        {screen.name !== 'story' && screen.name !== 'care-reports' && <div className="cg-logo-header"><BrandLogo size="compact"/></div>}
+        {screen.name !== 'story' && <div className="cg-logo-header"><BrandLogo size="compact"/></div>}
         {screen.name === 'home' && <Home />}
         {screen.name === 'timeline' && <Timeline />}
         {screen.name === 'story' && <CheckInFeed/>}
-        {screen.name === 'care-reports' && <CaregiverReports onBack={back}/>}
-        {screen.name === 'history' && <History />}
         {screen.name === 'call' && <CallScreen at={screen.at} />}
         {screen.name === 'share' && <ShareScreen />}
         {screen.name === 'alert' && <AlertScreen alertKey={screen.key} />}

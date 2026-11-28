@@ -4,9 +4,9 @@ import type { Dict, Lang } from '../../lib/caregiver/i18n';
 import type { EmergencyContact, Outing, OutingInput, Place, Snapshot, UiAlert, Zone } from '../../lib/caregiver/data';
 
 export type Screen =
-  | { name: 'home' } | { name: 'history' } | { name: 'call'; at: string } | { name: 'share' }
+  | { name: 'home' } | { name: 'call'; at: string } | { name: 'share' }
   | { name: 'alert'; key: string | null } | { name: 'settings' } | { name: 'who' }
-  | { name: 'zones' } | { name: 'place' } | { name: 'contacts' } | { name: 'story' } | { name: 'care-reports' }
+  | { name: 'zones' } | { name: 'place' } | { name: 'contacts' } | { name: 'story' }
   | { name: 'outings' } | { name: 'outing'; id: string | null } | { name: 'health' } | { name: 'timeline' };
 
 /** The signed-in demo profile, when the app runs inside the login flow (absent in the /demo console preview). */

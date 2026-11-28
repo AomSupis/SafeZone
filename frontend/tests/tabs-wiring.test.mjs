@@ -14,7 +14,7 @@ test('no stray controls are left behind: the tabs own Health, Story and the lang
   const demo = read('../components/entry/DemoHome.tsx');
   assert.doesNotMatch(demo, /sz-patient-action/);
   assert.doesNotMatch(demo, /<LanguageSwitch/);
-  for (const file of ['../components/checkins/CheckInFeed.tsx', '../components/entry/PatientHealth.tsx', '../components/companion/CompanionChat.tsx', '../components/companion/CaregiverReports.tsx', '../components/companion/ConversationDetail.tsx']) {
+  for (const file of ['../components/checkins/CheckInFeed.tsx', '../components/entry/PatientHealth.tsx', '../components/companion/CompanionChat.tsx', '../components/caregiver/Timeline.tsx']) {
     assert.doesNotMatch(read(file), /<LanguageSwitch/, file);
   }
   assert.match(read('../components/caregiver/Settings.tsx'), /<LangToggle/);
@@ -60,11 +60,10 @@ test('the patient conversation hides the bar and its Back returns to Home', () =
   assert.match(demo, /<CompanionChat person=\{session\} onBack=\{\(\) => setState\(patientLeaveConversation\)\}\/>/);
 });
 
-test('the interim Timeline root only links to the existing history and shared-summary screens', () => {
+test('the Timeline root reads the timeline API itself; the old History and Conversation history screens are gone', () => {
   const timeline = read('../components/caregiver/Timeline.tsx');
-  assert.match(timeline, /go\(\{ name: 'history' \}\)/);
-  assert.match(timeline, /go\(\{ name: 'care-reports' \}\)/);
-  assert.match(timeline, /title: 'Timeline'/);
-  assert.match(timeline, /title: 'ไทม์ไลน์'/);
-  assert.doesNotMatch(timeline, /apiFetch|fetch\(/, 'no new data path in slice 1');
+  assert.match(timeline, /paths\.timeline\(PATIENT_ID, \{ filter, tz: PATIENT_TZ \}\)/);
+  assert.doesNotMatch(timeline, /name: 'history'|care-reports/);
+  const app = read('../components/caregiver/CaregiverApp.tsx');
+  assert.doesNotMatch(app, /'history'|care-reports|CaregiverReports|import History/);
 });
