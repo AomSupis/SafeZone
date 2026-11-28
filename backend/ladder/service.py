@@ -110,6 +110,8 @@ def open_for_exit(db: sqlite3.Connection, patient_id: str, alert_id: int, now: d
     return open_incident(db, patient_id, alert_id, now, LINE_NOTE)
 
 
+ZONE_EXIT_NOTE = 'LINE alert to the care circle: she left her safe zone'
+ZONE_EXIT_STEP_KIND = 'zone_exit'
 HEALTH_NOTE = 'LINE alert to the care circle: sample heart-rate alert, not from a real device'
 HEALTH_STEP_KIND = 'health'
 CARE_HELP_NOTE = 'LINE alert to the care circle: she asked for help in the care companion (her words are not shared)'
@@ -137,6 +139,19 @@ def attach_step(db: sqlite3.Connection, incident_id: int, kind: str, now: dateti
 def attach_health(db: sqlite3.Connection, incident_id: int, now: datetime, note: str) -> bool:
     """One-time sample heart-rate step on an open incident. See attach_step."""
     return attach_step(db, incident_id, HEALTH_STEP_KIND, now, note)
+
+
+def attach_zone_exit(db: sqlite3.Connection, patient_id: str, now: datetime) -> bool:
+    """A zone exit while another incident (heart rate or care-companion help) is already open: tell the care circle about the exit too.
+
+    Attaches one `zone_exit` step with one LINE wave to the open incident: no second incident, and no second wave if the exit
+    opened that incident itself or this incident already carries a zone-exit step. Returns True when a wave was queued.
+    """
+    row = db.execute("SELECT i.id, a.kind FROM incidents i LEFT JOIN alerts a ON a.id=i.alert_id WHERE i.patient_id=? AND i.status='open'",
+                     (patient_id,)).fetchone()
+    if row is None or (row['kind'] or 'zone') == 'zone':
+        return False
+    return attach_step(db, row['id'], ZONE_EXIT_STEP_KIND, now, ZONE_EXIT_NOTE)
 
 
 def escalate_due(db: sqlite3.Connection, patient_id: str, now: datetime, call_after_s: int) -> list[int]:

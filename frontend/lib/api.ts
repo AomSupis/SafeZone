@@ -170,7 +170,7 @@ export type CheckinRecorded = { status: 'recorded'; action: string };
 export type ClockSnapshot = { enabled: boolean; now: string; speed: number };
 
 // ---- Alert ladder (backend/incidents.py). Every step is a mock: nothing is sent or dialled. ----
-export type IncidentStepKind = 'line' | 'reply' | 'call' | 'found' | 'health' | 'care_help';
+export type IncidentStepKind = 'line' | 'reply' | 'call' | 'found' | 'health' | 'care_help' | 'zone_exit';
 export type Channel = 'line' | 'call';
 export type DeliveryStatus = 'pending' | 'mock_recorded' | 'sent' | 'failed' | 'skipped';
 /** One message to one relative for one ladder step. Mock notifiers record 'mock_recorded'. */

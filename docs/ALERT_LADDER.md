@@ -117,6 +117,9 @@ A sustained sample heart-rate spike uses the **same incident ladder** (LINE → 
 - **Patient wording (confirmed with Junyi, 00:58):** the patient's "My health" screen and the caregiver Health tab are the same component
   (`HealthCards`), so the patient sees the heart-rate warning with the same wording as the caregiver ("Heart rate above N bpm",
   "Sample data, not from a real device.", and the same "Family alerted on LINE" line once a LINE step exists, in EN and TH). Deliberately not softened for the patient.
+- **Zone exit while another incident is open (N3):** if the heart rate or the care companion opened the incident first, a later zone exit stores
+  its alert and attaches one `zone_exit` LINE step (one wave) to that incident. No second incident, and no second wave if the exit itself
+  opened the incident or the incident already has a `zone_exit` step. Covered in both orders by `backend/tests/test_zone_exit_attach.py`.
 
 ## Stage order (zone LINE, then heart-rate LINE, then the call)
 

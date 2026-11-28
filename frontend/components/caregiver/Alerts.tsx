@@ -14,7 +14,7 @@ import type { Incident, IncidentStep } from '../../lib/api';
 function Ladder({ incident }: { incident: Incident }) {
   const { t, lang, markFound } = useApp();
   const [state, setState] = useState<'idle' | 'saving' | 'failed'>('idle');
-  const label = (s: IncidentStep) => (s.kind === 'line' ? t.ladderLine : s.kind === 'call' ? t.ladderCall : s.kind === 'reply' ? t.ladderReply(s.by ?? '') : s.kind === 'health' ? (s.note || t.ladderHealth) : s.kind === 'care_help' ? (s.note || t.ladderCareHelp) : t.ladderFound(s.by ?? ''));
+  const label = (s: IncidentStep) => (s.kind === 'line' ? t.ladderLine : s.kind === 'call' ? t.ladderCall : s.kind === 'reply' ? t.ladderReply(s.by ?? '') : s.kind === 'health' ? (s.note || t.ladderHealth) : s.kind === 'care_help' ? (s.note || t.ladderCareHelp) : s.kind === 'zone_exit' ? (s.note || t.ladderZoneExit) : t.ladderFound(s.by ?? ''));
   async function found() {
     setState('saving');
     try { await markFound(incident.id, CAREGIVER_NAME[lang]); setState('idle'); } catch { setState('failed'); }

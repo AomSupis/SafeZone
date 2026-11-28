@@ -209,7 +209,9 @@ def post_location(location: LocationIn):
             alert = db.execute('''INSERT INTO alerts (patient_id, location_id, timestamp, message, kind)
                 VALUES (?, ?, ?, ?, 'zone')''', (location.patient_id, location_id, timestamp,
                                         result['reasons'][0]))
-            incidents.open_for_exit(db, location.patient_id, alert.lastrowid, clock.now())
+            if incidents.open_for_exit(db, location.patient_id, alert.lastrowid, clock.now()) is None:
+                # Another incident (heart rate or companion help) is open: the family still hears about the exit, once.
+                incidents.attach_zone_exit(db, location.patient_id, clock.now())
         health_alert.evaluate(db, location.patient_id, clock.now(),
                               demo=clock.enabled, speed=clock.speed if clock.enabled else 1.0)
         companion_help.retry_pending(db, location.patient_id, clock.now())

@@ -37,3 +37,8 @@ test('a care-companion help alert is its own kind with its own EN/TH copy, never
   assert.match(src, /alert\.kind === 'carehelp' && <HealthAlert alert=\{alert\} careHelp/);
   assert.match(src, /s\.kind === 'care_help'/);
 });
+
+test('a zone-exit step attached to another incident has EN/TH ladder copy and a label branch', () => {
+  for (const lang of ['en', 'th']) assert.ok(DICTS[lang].ladderZoneExit.length > 0);
+  assert.match(readFileSync(new URL('../components/caregiver/Alerts.tsx', import.meta.url), 'utf8'), /s\.kind === 'zone_exit'/);
+});
