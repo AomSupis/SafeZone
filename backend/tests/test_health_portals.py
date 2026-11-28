@@ -94,6 +94,18 @@ def test_portals_are_per_patient(demo):  # noqa: F811
     assert set(states(other).values()) == {'disconnected'}
 
 
+def test_demo_reset_leaves_the_health_portals_alone(demo):  # noqa: F811
+    """Junyi's rule: /demo/reset clears readings, alerts and outings, never the connected / disconnected portals."""
+    assert demo.post(f'{PORTALS}/whoop/connect').status_code == 200
+    assert demo.post(f'{PORTALS}/apple_watch/connect').status_code == 200
+    before = demo.get(PORTALS).json()
+    for body in ({'patient_id': P}, {'patient_id': P, 'keep_outings': True, 'reset_clock': True}):
+        assert demo.post('/demo/reset', json=body).status_code == 200
+        after = demo.get(PORTALS).json()
+        assert after['portals'] == before['portals']
+        assert states(after) == {'garmin': 'disconnected', 'whoop': 'connected', 'apple_watch': 'connected'}
+
+
 def test_unknown_provider_is_404_and_bad_patient_is_422(demo):  # noqa: F811
     for provider in ('fitbit', 'line', 'GARMIN'):
         assert demo.post(f'{PORTALS}/{provider}/connect').status_code == 404
