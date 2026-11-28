@@ -14,6 +14,7 @@ import './timeline.css';
 import './story.css';
 import './caregiver-home.css';
 import './companion-type.css';
+import './outings-fab.css';
 
 export const metadata: Metadata = { title: 'SafeZone', description: 'Family caregiver app for SafeZone (demo with simulated GPS)',
   icons: { icon: { url: '/brand/safezone-symbol-light.svg', type: 'image/svg+xml' } } };

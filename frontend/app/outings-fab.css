@@ -1,0 +1,4 @@
+/* Item 4: "Plan outing" floats above the five-tab bar on Settings > Outings (sticky, so it stays inside the phone frame). */
+.cg-has-fab{padding-bottom:12px}
+.cg-fab-wrap{position:sticky;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:25;display:flex;justify-content:flex-end;margin-top:auto;padding-top:16px;pointer-events:none}
+.cg-shell .cg-fab{pointer-events:auto;display:inline-flex;align-items:center;gap:8px;min-height:56px;padding:0 22px;border-radius:999px;box-shadow:var(--sh-3);font-size:17px;max-width:100%}
