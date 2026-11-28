@@ -89,7 +89,8 @@ def _state(db: sqlite3.Connection, incident_id: int) -> State:
     return State(db.execute('SELECT state FROM incidents WHERE id=?', (incident_id,)).fetchone()['state'])
 
 
-def open_for_exit(db: sqlite3.Connection, patient_id: str, alert_id: int, now: datetime) -> int | None:
+def open_incident(db: sqlite3.Connection, patient_id: str, alert_id: int, now: datetime,
+                 note: str = LINE_NOTE) -> int | None:
     """Open an incident in LINE_SENT with one pending LINE delivery per recipient. None if one is already open."""
     if db.execute("SELECT 1 FROM incidents WHERE patient_id=? AND status='open'", (patient_id,)).fetchone():
         return None
@@ -97,11 +98,37 @@ def open_for_exit(db: sqlite3.Connection, patient_id: str, alert_id: int, now: d
     incident_id = _insert(db, "INSERT INTO incidents (patient_id, alert_id, opened_at, status, state) VALUES (?, ?, ?, 'open', ?)",
                           (patient_id, alert_id, at, State.LINE_SENT.value))
     mock = isinstance(notifiers.line, MockLineNotifier)
-    step_id = _step(db, incident_id, 'line', at, 'mock' if mock else None, LINE_NOTE + (MOCK_LINE if mock else ''))
+    step_id = _step(db, incident_id, 'line', at, 'mock' if mock else None, note + (MOCK_LINE if mock else ''))
     for recipient in store.recipients(db, patient_id):
         if 'line' in recipient.channels:
             _delivery(db, incident_id, step_id, recipient, 'line', at)
     return incident_id
+
+
+def open_for_exit(db: sqlite3.Connection, patient_id: str, alert_id: int, now: datetime) -> int | None:
+    """Open a zone-exit incident. None if one is already open (later exits add alerts, not incidents)."""
+    return open_incident(db, patient_id, alert_id, now, LINE_NOTE)
+
+
+HEALTH_NOTE = 'LINE alert to the care circle: sample heart-rate alert, not from a real device'
+HEALTH_STEP_KIND = 'health'
+
+
+def attach_health(db: sqlite3.Connection, incident_id: int, now: datetime, note: str) -> bool:
+    """Add a one-time sample heart-rate step, and queue LINE deliveries so the family is notified once.
+
+    Returns False if this incident already has a health step (idempotent). Does not change ladder state.
+    """
+    if db.execute("SELECT 1 FROM incident_steps WHERE incident_id=? AND kind=?", (incident_id, HEALTH_STEP_KIND)).fetchone():
+        return False
+    at = now.isoformat()
+    mock = isinstance(notifiers.line, MockLineNotifier)
+    step_id = _step(db, incident_id, HEALTH_STEP_KIND, at, 'mock' if mock else None, note)
+    row = db.execute('SELECT patient_id FROM incidents WHERE id=?', (incident_id,)).fetchone()
+    for recipient in store.recipients(db, row['patient_id']):
+        if 'line' in recipient.channels:
+            _delivery(db, incident_id, step_id, recipient, 'line', at)
+    return True
 
 
 def escalate_due(db: sqlite3.Connection, patient_id: str, now: datetime, call_after_s: int) -> list[int]:
