@@ -15,7 +15,7 @@ writable by anyone who finds it.
 | `SAFEZONE_DEMO` | off | `1` turns on demo mode: `POST /demo/clock`, `POST /demo/reset`, `GET/PUT /patients/{id}/contacts` and `GET/PUT /patients/{id}/recipients`. Off, those answer 404. |
 | `SAFEZONE_PUBLIC_URL` | `http://localhost:3000` | Base of the companion check-in links sent on LINE. |
 | `LINE_CHANNEL_ACCESS_TOKEN` | unset | Optional, used only by the existing outing check-in prompts (`line_notify.py`). Without it no LINE message is sent. Never commit it. |
-| `SAFEZONE_CALL_AFTER_S` | `120` | Alert ladder: seconds (on the API clock, so sped up in demo mode) without a reply before the mock phone-call step. |
+| `SAFEZONE_CALL_AFTER_S` | `300` | Alert ladder: seconds (on the API clock, so sped up in demo mode) without a reply before the mock phone-call step. |
 | `SAFEZONE_HR_MARGIN_BPM` | `40` | Sample HR threshold = clamp(resting + margin, floor, ceiling). |
 | `SAFEZONE_HR_THRESHOLD_FLOOR_BPM` | `100` | Lower bound of the sample HR threshold. |
 | `SAFEZONE_HR_THRESHOLD_CEILING_BPM` | `150` | Upper bound of the sample HR threshold. |

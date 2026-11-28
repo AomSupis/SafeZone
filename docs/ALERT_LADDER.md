@@ -31,7 +31,7 @@ replies), replied→found, calling→replied, calling→found. Everything else i
 JSON and writes nothing.
 
 - One incident per patient at a time. More exits while it is open add alerts, not incidents.
-- Timeout: `SAFEZONE_CALL_AFTER_S` (default 120 s) on the API clock, so the demo clock speeds it up. The call
+- Timeout: `SAFEZONE_CALL_AFTER_S` (default 300 s: long enough for the heart-rate LINE step to land first, see "Stage order") on the API clock, so the demo clock speeds it up. The call
   step is stamped at exactly `line.at + timeout`. Escalation runs whenever incidents are read (the dashboard
   polls every 2 s) or on `POST /patients/{id}/incidents/escalate` (for a scheduler).
 - Reply: `POST .../incidents/{iid}/reply {"by"}`. Acknowledging the alert on the dashboard also counts as a reply (`by: "dashboard"`).
@@ -77,7 +77,7 @@ are per process, so several workers would each pick up and send the same pending
 
 ```json
 {"id": 1, "patient_id": "patient_001", "alert_id": 7, "status": "open", "state": "calling", "stage": "calling",
- "opened_at": "...", "found_at": null, "found_by": null, "call_due_at": null, "call_after_s": 120, "mock": true,
+ "opened_at": "...", "found_at": null, "found_by": null, "call_due_at": null, "call_after_s": 300, "mock": true,
  "allowed_actions": ["reply", "found"],
  "steps": [{"kind": "line", "at": "...", "delivery": "mock", "note": "LINE alert to the care circle (mock, nothing was sent)", "by": null,
             "deliveries": [{"recipient_id": "nok", "recipient_name": "Nok", "channel": "line", "status": "mock_recorded",
@@ -114,3 +114,22 @@ A sustained sample heart-rate spike uses the **same incident ladder** (LINE → 
 - **Labelling:** a new incident uses alert `kind=heart_rate` and a message that starts with "Sample heart-rate
   alert" and "Not from a real device." The LINE step note says the same. The Health tab warning names who was
   alerted from the incident (`Family alerted on LINE`, plus the usual mock wording when notifiers are mocks).
+
+## Stage order (zone LINE, then heart-rate LINE, then the call)
+
+Junyi's stage order is: the zone-exit LINE alert, then the sample heart-rate LINE step, then the mock phone call.
+With the shipped defaults, measured on the demo clock (`backend/tests/test_stage_order.py`, at 1x and 10x):
+
+| Demo time after she leaves the zone | What happens |
+|---|---|
+| 0 s | zone-exit incident opens, LINE step (mock) to the care circle |
+| about 165-170 s | the sample heart rate has ramped past the threshold (about 125 s of wandering) and stayed there for the 30 s debounce: heart-rate LINE step attaches to the same incident |
+| 300 s | no reply within `SAFEZONE_CALL_AFTER_S` (default 300): mock phone-call step |
+
+Why it holds: the heart rate ramps over `RAMP_S` = 180 s (`health_live.py`), `SAFEZONE_HR_DEBOUNCE_S` is 30 s, and the call
+timeout is 300 s, so the heart-rate step lands about two minutes before the call. If `SAFEZONE_CALL_AFTER_S` is set to 120 (the old default) the call comes first.
+
+Demo speed and reading rate: use **10x** and a GPS reading about once per real second (so every ~10 demo seconds).
+A reading must arrive at least every 8 demo seconds times the speed, otherwise the signal counts as lost and the heart rate freezes
+(1x: 8 s; 10x: 80 demo s). At 10x the story takes about 17 s (heart-rate step) and 30 s (call) of real time.
+At 30x the same order still holds in demo time, but each step lasts only a second or two on screen.

@@ -42,7 +42,7 @@ else:
 DB_PATH = Path(os.environ.get('GPS_DB_PATH', str(Path(__file__).parent / 'gps.db')))
 DB_PATH.parent.mkdir(parents=True, exist_ok=True)
 LOCK = Lock()
-CALL_AFTER = int(os.environ.get("SAFEZONE_CALL_AFTER_S", "120"))
+CALL_AFTER = int(os.environ.get("SAFEZONE_CALL_AFTER_S", "300"))
 # Sends ladder deliveries on its own thread (one per process: run a single uvicorn worker).
 dispatcher = Dispatcher(lambda: incidents.dispatch_pending(database, LOCK, incidents.notifiers, clock.now))
 cors_origins = allowed_origins  # SAFEZONE_CORS_ORIGINS, shared with the companion's realtime origin check
