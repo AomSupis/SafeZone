@@ -1,53 +1,21 @@
 'use client';
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { PATIENT_ID } from '../../lib/caregiver/config';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { PATIENT_ID, PATIENT_TZ } from '../../lib/caregiver/config';
+import { clockNow } from '../../lib/caregiver/clock';
 import { apiFetch, apiFetchForm, apiUrl, ApiError, paths } from '../../lib/api';
 import { readDemoSession, type DemoSession } from '../../lib/demo-session';
 import { useEntryLanguage } from '../../lib/entry-i18n';
+import {
+  ACCEPT, MAX_FILES, STORY_WORDS, authorLine, fileProblem, groupByDay, jumpTarget, localDay, replyLabel, storyDayLabel, storyTime,
+  type FileProblem, type StoryComment as Comment, type StoryPost as Post, type StoryWords as Words,
+} from '../../lib/story';
 import BrandLogo from '../brand/BrandLogo';
 
-type Comment = { id: number; author_name: string; author_role: 'patient' | 'caregiver'; text: string; created_at: string };
-type Media = { id: string; mime: string; size: number };
-type Post = Comment & { media: Media[]; comments: Comment[] };
-const MAX_BYTES = 25 * 1024 * 1024;
-const ACCEPT = 'image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime';
-const TEXT = {
-  en: {
-    title: 'Story', back: 'Back', eyebrow: 'LITTLE MOMENTS, SHARED', intro: 'A photo, a few words, a moment together.',
-    shared: 'Shared with your care circle', patient: 'Receiving care', caregiver: 'Caregiver',
-    compose: 'Share a moment', placeholder: 'How is your day going?', add: 'Add photos or video',
-    limits: 'Up to 4 files · 25 MB each · JPG, PNG, WebP, GIF, MP4, WebM or MOV',
-    remove: 'Remove attachment', publish: 'Post update', posting: 'Posting…', cancel: 'Cancel upload',
-    emptyTitle: 'Your first shared moment', empty: 'Say hello, share a photo or post a short video. Both you and your caregiver can join in.',
-    loading: 'Loading updates…', refreshError: 'Could not refresh updates. Please check your connection.', retry: 'Try again',
-    uploadError: 'Could not post. Your draft is still here. Please try again.', commentError: 'Could not send the comment. Please try again.',
-    sizeError: 'Each file must be 25 MB or smaller.', typeError: 'Please choose a supported photo or video format.', countError: 'You can add up to 4 files per update.',
-    emptyError: 'Write something or add a photo or video first.', emptyFile: 'This file is empty. Please choose another.',
-    comments: 'Comments', commentLabel: 'Write a comment', commentHint: 'Leave a little reply…', send: 'Send', sending: 'Sending…',
-    more: 'Load earlier updates', moreLoading: 'Loading…', saved: 'Update posted.', commentSaved: 'Comment added.',
-    note: 'Demo · Posts and media are saved on this computer. Both roles use the same demo care circle.', media: 'Update attachment',
-  },
-  th: {
-    title: 'เรื่องราว', back: 'กลับ', eyebrow: 'แบ่งปันช่วงเวลาเล็ก ๆ ของเรา', intro: 'หนึ่งภาพ ข้อความสั้น ๆ และช่วงเวลาที่ได้ใกล้กัน',
-    shared: 'แบ่งปันกับคนที่ดูแลคุณ', patient: 'ผู้รับการดูแล', caregiver: 'ผู้ดูแล',
-    compose: 'แบ่งปันช่วงเวลาของคุณ', placeholder: 'วันนี้เป็นอย่างไรบ้าง?', add: 'เพิ่มรูปภาพหรือวิดีโอ',
-    limits: 'สูงสุด 4 ไฟล์ · ไฟล์ละไม่เกิน 25 MB · JPG, PNG, WebP, GIF, MP4, WebM หรือ MOV',
-    remove: 'นำไฟล์แนบออก', publish: 'โพสต์อัปเดต', posting: 'กำลังโพสต์…', cancel: 'ยกเลิกการอัปโหลด',
-    emptyTitle: 'เริ่มแบ่งปันช่วงเวลาแรก', empty: 'ทักทาย แบ่งปันรูปภาพ หรือโพสต์วิดีโอสั้น ๆ ทั้งคุณและผู้ดูแลร่วมพูดคุยกันได้',
-    loading: 'กำลังโหลดอัปเดต…', refreshError: 'โหลดอัปเดตไม่ได้ กรุณาตรวจสอบการเชื่อมต่อ', retry: 'ลองอีกครั้ง',
-    uploadError: 'โพสต์ไม่สำเร็จ ข้อความร่างของคุณยังอยู่ กรุณาลองอีกครั้ง', commentError: 'ส่งความคิดเห็นไม่สำเร็จ กรุณาลองอีกครั้ง',
-    sizeError: 'แต่ละไฟล์ต้องมีขนาดไม่เกิน 25 MB', typeError: 'กรุณาเลือกรูปภาพหรือวิดีโอในรูปแบบที่รองรับ', countError: 'แนบไฟล์ได้สูงสุด 4 ไฟล์ต่ออัปเดต',
-    emptyError: 'กรุณาเขียนข้อความหรือเพิ่มรูปภาพหรือวิดีโอก่อน', emptyFile: 'ไฟล์นี้ว่างเปล่า กรุณาเลือกไฟล์อื่น',
-    comments: 'ความคิดเห็น', commentLabel: 'เขียนความคิดเห็น', commentHint: 'ส่งข้อความสั้น ๆ ถึงกัน…', send: 'ส่ง', sending: 'กำลังส่ง…',
-    more: 'โหลดอัปเดตก่อนหน้า', moreLoading: 'กำลังโหลด…', saved: 'โพสต์อัปเดตแล้ว', commentSaved: 'เพิ่มความคิดเห็นแล้ว',
-    note: 'โหมดสาธิต · โพสต์และไฟล์สื่อบันทึกในคอมพิวเตอร์เครื่องนี้ ทั้งสองบทบาทใช้กลุ่มผู้ดูแลจำลองเดียวกัน', media: 'ไฟล์แนบอัปเดต',
-  },
-};
-type Words = typeof TEXT.en;
-type ErrorKey = 'uploadError' | 'commentError' | 'sizeError' | 'typeError' | 'countError' | 'emptyError' | 'emptyFile';
+type ErrorKey = FileProblem | 'uploadError' | 'commentError' | 'emptyError';
 type Page = { posts: Post[]; has_more: boolean };
 const mediaUrl = (id: string) => apiUrl(paths.checkinMedia(PATIENT_ID, id));
 const merge = (older: Post[], fresh: Post[]) => [...new Map([...older, ...fresh].map(p => [p.id, p])).values()].sort((a, b) => b.id - a.id);
+const dayId = (date: string) => `story-day-${date}`;
 
 /** Maps the backend's detail code (ApiError.detail) to a UI message key. Network failures use the fallback. */
 function uploadError(e: unknown, fallback: ErrorKey): ErrorKey {
@@ -78,9 +46,10 @@ function CommentForm({ postId, author, words: t, onAdded }: { postId: number; au
   </form>;
 }
 
+/** Story: the care circle's shared journal. Both roles read the same feed and both can share a moment. */
 export default function CheckInFeed({ author: provided, onBack }: { author?: DemoSession; /** Absent when the feed is a tab: the tab bar is the way out. */ onBack?: () => void }) {
   const { lang } = useEntryLanguage();
-  const t = TEXT[lang];
+  const t = STORY_WORDS[lang];
   const [author, setAuthor] = useState<DemoSession>(provided || { role: 'caregiver', name: 'Nok' });
   const [posts, setPosts] = useState<Post[]>([]);
   const [loaded, setLoaded] = useState(false);
@@ -93,6 +62,9 @@ export default function CheckInFeed({ author: provided, onBack }: { author?: Dem
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ErrorKey | null>(null);
   const [status, setStatus] = useState<'saved' | 'commentSaved' | null>(null);
+  const [openReplies, setOpenReplies] = useState<ReadonlySet<number>>(() => new Set());
+  const [wanted, setWanted] = useState<string | null>(null);
+  const [jumpNote, setJumpNote] = useState<'nearest' | 'none' | null>(null);
   const olderLoaded = useRef(false);
   const pollBusy = useRef(false);
   const controller = useRef<AbortController | null>(null);
@@ -120,10 +92,8 @@ export default function CheckInFeed({ author: provided, onBack }: { author?: Dem
   function choose(selected: FileList | null) {
     if (!selected) return;
     const next = [...files, ...Array.from(selected)];
-    if (next.length > 4) setError('countError');
-    else if (next.some(f => f.size > MAX_BYTES)) setError('sizeError');
-    else if (next.some(f => f.size === 0)) setError('emptyFile');
-    else if (next.some(f => !ACCEPT.split(',').includes(f.type))) setError('typeError');
+    const problem = fileProblem(next);
+    if (problem) setError(problem);
     else { setFiles(next); setError(null); requestId.current = null; setStatus(null); }
     if (input.current) input.current.value = '';
   }
@@ -146,22 +116,45 @@ export default function CheckInFeed({ author: provided, onBack }: { author?: Dem
     finally { controller.current = null; if (mounted.current) setBusy(false); }
   }
 
-  async function loadOlder() {
-    if (olderBusy || !posts.length) return;
+  const loadOlder = useCallback(async (before: number) => {
     setOlderBusy(true);
     try {
-      const data = await apiFetch<Page>(paths.checkins(PATIENT_ID, posts[posts.length - 1].id), { timeoutMs: 15000 });
+      const data = await apiFetch<Page>(paths.checkins(PATIENT_ID, before), { timeoutMs: 15000 });
+      if (!mounted.current) return;
       olderLoaded.current = true; setPosts(old => merge(old, data.posts)); setHasMore(data.has_more); setLoadError(false);
-    } catch { setLoadError(true); } finally { setOlderBusy(false); }
-  }
-  function date(value: string) { return new Date(value).toLocaleString(lang === 'th' ? 'th-TH' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' }); }
+    } catch { if (mounted.current) { setLoadError(true); setWanted(null); } } finally { if (mounted.current) setOlderBusy(false); }
+  }, []);
 
-  return <div className="ci-feed" lang={lang}>
+  const today = localDay(clockNow(), PATIENT_TZ);
+  const days = useMemo(() => groupByDay(posts, PATIENT_TZ), [posts]);
+  const dates = useMemo(() => days.map(d => d.date), [days]);
+  const oldestId = posts.length ? posts[posts.length - 1].id : null;
+
+  // Go to a day: load older pages until that day (or the closest earlier one) is on screen, then move focus to it.
+  useEffect(() => {
+    if (!wanted || olderBusy) return;
+    const jump = jumpTarget(dates, wanted, hasMore);
+    if (jump.kind === 'load' && oldestId !== null) { void loadOlder(oldestId); return; }
+    setWanted(null);
+    if (jump.kind === 'load' || jump.kind === 'none') { setJumpNote('none'); return; }
+    setJumpNote(jump.kind === 'nearest' ? 'nearest' : null);
+    const heading = document.getElementById(dayId(jump.date));
+    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    heading?.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' });
+    heading?.focus({ preventScroll: true });
+  }, [wanted, olderBusy, hasMore, dates, oldestId, loadOlder]);
+
+  /** A reply written on a later day says which day, so a bare time is never read as the post's day. */
+  const replyDay = (iso: string, postDay: string) => { const d = localDay(iso, PATIENT_TZ); return d === postDay ? '' : `${storyDayLabel(d, today, lang)} · `; };
+  function lookBack(date: string) { if (/^\d{4}-\d{2}-\d{2}$/.test(date)) { setJumpNote(null); setWanted(date); } }
+  function toggleReplies(id: number) { setOpenReplies(old => { const next = new Set(old); if (!next.delete(id)) next.add(id); return next; }); }
+
+  return <div className="ci-feed st-feed" lang={lang}>
     <div className="ci-top">{onBack && <button type="button" className="ci-back" onClick={onBack}>← {t.back}</button>}<BrandLogo size="small"/></div>
     <p className="ci-eyebrow">{t.eyebrow}</p><h1>{t.title}</h1><p className="ci-intro">{t.intro}</p>
     <p className="ci-audience"><span aria-hidden="true">♡</span> {t.shared}</p>
-    <form className="ci-compose" onSubmit={publish}>
-      <div className="ci-author"><span className="ci-avatar" aria-hidden="true">{author.name.slice(0, 1)}</span><div><strong>{author.name}</strong><small>{t[author.role]}</small></div></div>
+    <form className="ci-compose st-compose" onSubmit={publish}>
+      <div className="ci-author"><span className="ci-avatar" aria-hidden="true">{author.name.slice(0, 1)}</span><div><strong>{author.name}</strong><small>{author.role === 'caregiver' ? t.caregiverRole : t.patient}</small></div></div>
       <label className="ci-sr" htmlFor="checkin-text">{t.compose}</label>
       <textarea id="checkin-text" maxLength={4000} rows={3} placeholder={t.placeholder} value={text} disabled={busy} onChange={e => { setText(e.target.value); requestId.current = null; setError(null); setStatus(null); }}/>
       {files.length > 0 && <div className="ci-previews">{files.map((file, i) => <div className="ci-preview" key={`${file.name}-${i}`}>
@@ -169,25 +162,46 @@ export default function CheckInFeed({ author: provided, onBack }: { author?: Dem
         <span title={file.name}>{file.name}</span><button type="button" aria-label={`${t.remove}: ${file.name}`} disabled={busy} onClick={() => { setFiles(old => old.filter((_, index) => index !== i)); requestId.current = null; setError(null); }}>×</button>
       </div>)}</div>}
       <input ref={input} id="checkin-files" className="ci-file-input" type="file" accept={ACCEPT} multiple disabled={busy} onChange={e => choose(e.target.files)} aria-describedby="checkin-limits" aria-label={t.add}/>
-      <div className="ci-compose-actions"><button type="button" className="ci-attach" disabled={busy || files.length === 4} onClick={() => input.current?.click()}><span aria-hidden="true">＋</span> {t.add}</button><button className="ci-primary" type="submit" disabled={busy || (!text.trim() && !files.length)}>{busy ? t.posting : t.publish}</button></div>
+      <div className="ci-compose-actions"><button type="button" className="ci-attach" disabled={busy || files.length === MAX_FILES} onClick={() => input.current?.click()}><span aria-hidden="true">＋</span> {t.add}</button><button className="ci-primary" type="submit" disabled={busy || (!text.trim() && !files.length)}>{busy ? t.posting : t.publish}</button></div>
       <p id="checkin-limits" className="ci-limits">{t.limits}</p>
       {busy && <button type="button" className="ci-back" onClick={() => controller.current?.abort()}>{t.cancel}</button>}
       {error && <p className="ci-error" role="alert">{t[error]}</p>}
     </form>
     <div role="status" className="ci-status">{status ? t[status] : ''}</div>
     {loadError && <div className="ci-error" role="alert">{t.refreshError} <button onClick={() => void refresh()}>{t.retry}</button></div>}
-    {!loaded && <p role="status">{t.loading}</p>}
+    {!loaded && <p role="status" className="st-loading">{t.loading}</p>}
     {loaded && !loadError && !posts.length && <div className="ci-empty"><span aria-hidden="true">♡</span><h2>{t.emptyTitle}</h2><p>{t.empty}</p></div>}
-    <div className="ci-posts">{posts.map(post => <article className="ci-post" key={post.id}>
-      <div className="ci-author"><span className={`ci-avatar ${post.author_role}`} aria-hidden="true">{post.author_name.slice(0, 1)}</span><div><strong>{post.author_name}</strong><small>{t[post.author_role]} · <time dateTime={post.created_at}>{date(post.created_at)}</time></small></div></div>
-      {post.text && <p className="ci-post-text">{post.text}</p>}
-      {post.media.length > 0 && <div className="ci-media">{post.media.map((media, i) => media.mime.startsWith('image/') ? <a key={media.id} href={mediaUrl(media.id)} target="_blank" rel="noopener noreferrer"><img loading="lazy" src={mediaUrl(media.id)} alt={`${t.media} ${i + 1}`}/></a> : <video key={media.id} controls preload="metadata" playsInline src={mediaUrl(media.id)} aria-label={`${t.media} ${i + 1}`}/>)}</div>}
-      <div className="ci-comments"><h2>{t.comments} <span>{post.comments.length}</span></h2>
-        {post.comments.map(comment => <div className="ci-comment" key={comment.id}><strong>{comment.author_name} <span>{t[comment.author_role]}</span></strong><p>{comment.text}</p><time dateTime={comment.created_at}>{date(comment.created_at)}</time></div>)}
-        <CommentForm postId={post.id} author={author} words={t} onAdded={comment => { setPosts(old => old.map(p => p.id === post.id ? { ...p, comments: [...p.comments.filter(c => c.id !== comment.id), comment].sort((a, b) => a.id - b.id) } : p)); setStatus('commentSaved'); }}/>
-      </div>
-    </article>)}</div>
-    {hasMore && <button className="ci-more" disabled={olderBusy} onClick={() => void loadOlder()}>{olderBusy ? t.moreLoading : t.more}</button>}
+    {posts.length > 0 && <section className="st-lookback" aria-label={t.lookBack}>
+      <h2 className="st-lookback-title">{t.lookBack}</h2>
+      <div className="st-days">{dates.map(date => <button type="button" key={date} className="st-day-chip" onClick={() => lookBack(date)}>{storyDayLabel(date, today, lang)}</button>)}</div>
+      <label className="st-pick"><span>{t.pickDay}</span><input type="date" max={today} onChange={e => lookBack(e.target.value)}/></label>
+      <p role="status" className="st-jump-note">{wanted ? t.looking : jumpNote ? t[jumpNote] : ''}</p>
+    </section>}
+    <div className="st-days-list">{days.map(day => <section className="st-day" key={day.date} aria-labelledby={dayId(day.date)}>
+      <h2 className="st-day-head" id={dayId(day.date)} tabIndex={-1}>{storyDayLabel(day.date, today, lang)}</h2>
+      {day.posts.map(post => {
+        const open = openReplies.has(post.id);
+        const textOnly = !post.media.length;
+        return <article className={`st-post${textOnly ? ' st-post-words' : ''}`} key={post.id}>
+          <p className="st-by"><span className={`st-dot ${post.author_role}`} aria-hidden="true"/>{authorLine(post, lang)} · <time dateTime={post.created_at}>{storyTime(post.created_at, lang, PATIENT_TZ)}</time></p>
+          {post.media.length > 0 && <div className="st-media">{post.media.map((media, i) => {
+            const label = `${media.mime.startsWith('image/') ? t.photo : t.video}${post.media.length > 1 ? ` ${i + 1}` : ''}`;
+            return media.mime.startsWith('image/')
+              ? <a key={media.id} href={mediaUrl(media.id)} target="_blank" rel="noopener noreferrer"><img loading="lazy" src={mediaUrl(media.id)} alt={label}/></a>
+              : <video key={media.id} controls preload="metadata" playsInline src={mediaUrl(media.id)} aria-label={label}/>;
+          })}</div>}
+          {post.text && <p className="st-caption">{post.text}</p>}
+          <div className="st-replies">
+            <button type="button" className="st-reply-toggle" aria-expanded={open} aria-controls={`replies-${post.id}`} onClick={() => toggleReplies(post.id)}>{replyLabel(post.comments.length, open, lang)}</button>
+            {open && <div id={`replies-${post.id}`}>
+              {post.comments.map(comment => <div className="st-reply" key={comment.id}><p className="st-by">{authorLine(comment, lang)} · <time dateTime={comment.created_at}>{replyDay(comment.created_at, day.date)}{storyTime(comment.created_at, lang, PATIENT_TZ)}</time></p><p>{comment.text}</p></div>)}
+              <CommentForm postId={post.id} author={author} words={t} onAdded={comment => { setPosts(old => old.map(p => p.id === post.id ? { ...p, comments: [...p.comments.filter(c => c.id !== comment.id), comment].sort((a, b) => a.id - b.id) } : p)); setStatus('commentSaved'); }}/>
+            </div>}
+          </div>
+        </article>;
+      })}
+    </section>)}</div>
+    {hasMore && <button className="ci-more" disabled={olderBusy} onClick={() => { if (oldestId !== null) void loadOlder(oldestId); }}>{olderBusy ? t.moreLoading : t.more}</button>}
     <p className="ci-note">{t.note}</p>
   </div>;
 }

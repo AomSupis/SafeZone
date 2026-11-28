@@ -11,6 +11,7 @@ import './reports.css';
 import './map-sheet.css';
 import './tabbar.css';
 import './timeline.css';
+import './story.css';
 import './caregiver-home.css';
 
 export const metadata: Metadata = { title: 'SafeZone', description: 'Family caregiver app for SafeZone (demo with simulated GPS)',
