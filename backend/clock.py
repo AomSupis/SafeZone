@@ -22,6 +22,7 @@ class DemoClock:
             self._real = time.time()
             self._virtual = self._real
             self.speed = 1.0
+            self.last_speed = 1.0  # last speed above 0: a pause keeps the lost-signal yardstick it had while running
 
     def _virtual_now(self):
         return self._virtual + (time.time() - self._real) * self.speed
@@ -40,11 +41,19 @@ class DemoClock:
             self._virtual = to.timestamp() if to is not None else current
             if speed is not None:
                 self.speed = float(speed)
+                if self.speed > 0:
+                    self.last_speed = self.speed
+
+    def gap_speed(self):
+        """Speed for lost-signal limits: 1 outside demo mode, the last running speed while paused."""
+        if not self.enabled:
+            return 1.0
+        return self.speed if self.speed > 0 else self.last_speed
 
     def snapshot(self):
         moment = self.now()
         return {'enabled': self.enabled, 'now': moment.isoformat(timespec='milliseconds'),
-                'speed': self.speed if self.enabled else 1.0}
+                'speed': self.speed if self.enabled else 1.0, 'last_speed': self.gap_speed()}
 
 
 clock = DemoClock()

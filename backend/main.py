@@ -223,7 +223,7 @@ def post_location(location: LocationIn):
                 # Another incident (heart rate or companion help) is open: the family still hears about the exit, once.
                 incidents.attach_zone_exit(db, location.patient_id, clock.now())
         health_alert.evaluate(db, location.patient_id, clock.now(),
-                              demo=clock.enabled, speed=clock.speed if clock.enabled else 1.0)
+                              demo=clock.enabled, speed=clock.gap_speed())
         companion_help.retry_pending(db, location.patient_id, clock.now())
         db.commit()
     dispatcher.kick()  # deliveries are sent by the background thread; this reading never waits on a notifier
@@ -714,7 +714,7 @@ def get_health_live(patient_id: str):
         resting = week['days'][-1]['resting_hr']
         payload = health_live.live_sample(
             patient_id, now, readings, resting,
-            stale_after_s=health_live.signal_stale_after_s(clock.enabled, clock.speed if clock.enabled else 1.0))
+            stale_after_s=health_live.signal_stale_after_s(clock.enabled, clock.gap_speed()))
         open_row = db.execute("SELECT * FROM incidents WHERE patient_id=? AND status='open'", (patient_id,)).fetchone()
         payload['alert'] = None
         if open_row:
@@ -791,7 +791,7 @@ def list_incidents(patient_id: str, status: Literal['open', 'found', 'all'] = 'a
     require_patient_id(patient_id)
     with LOCK, database() as db:
         health_alert.evaluate(db, patient_id, clock.now(),
-                              demo=clock.enabled, speed=clock.speed if clock.enabled else 1.0)
+                              demo=clock.enabled, speed=clock.gap_speed())
         companion_help.retry_pending(db, patient_id, clock.now())
         incidents.escalate_due(db, patient_id, clock.now(), CALL_AFTER)
         db.commit()
@@ -805,7 +805,7 @@ def escalate_incidents(patient_id: str):
     require_patient_id(patient_id)
     with LOCK, database() as db:
         health_alert.evaluate(db, patient_id, clock.now(),
-                              demo=clock.enabled, speed=clock.speed if clock.enabled else 1.0)
+                              demo=clock.enabled, speed=clock.gap_speed())
         companion_help.retry_pending(db, patient_id, clock.now())
         ids = incidents.escalate_due(db, patient_id, clock.now(), CALL_AFTER)
         db.commit()

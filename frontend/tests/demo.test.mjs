@@ -2,7 +2,8 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {metres, makeTrack, pointAt, tickPlan, startRoute, startWander, step, idle, offset, awayHeading, MAX_STEP_M} from '../lib/demo/engine.ts';
 import {SCENARIOS, dueSteps} from '../lib/demo/scenarios.ts';
-import {clockNow, clockSpeed, syncClock} from '../lib/caregiver/clock.ts';
+import {readFileSync} from 'node:fs';
+import {clockNow, clockSpeed, gapSpeed, syncClock} from '../lib/caregiver/clock.ts';
 import {HOME_AT, PLACES, USUAL_ROUTE, PEOPLE, localise, place} from '../lib/caregiver/patient.ts';
 import {assessRoutePoint} from '../lib/simulator.ts';
 
@@ -82,6 +83,24 @@ test('clock follows the demo speed and falls back to wall time', () => {
   assert.equal(clockSpeed(), 60);
   syncClock({enabled: false, now: '2026-11-29T12:00:00.000Z', speed: 60}, 10_000);
   assert.equal(clockNow(12_000), 12_000);
+});
+
+test('a paused clock keeps the last running speed for the lost-signal limit and does not age the last fix', () => {
+  syncClock(null, 1000);
+  assert.equal(gapSpeed(), 1);
+  syncClock({enabled: true, now: '2026-11-29T12:00:00.000Z', speed: 20, last_speed: 20}, 10_000);
+  assert.equal(gapSpeed(), 20);
+  syncClock({enabled: true, now: '2026-11-29T12:00:00.000Z', speed: 0, last_speed: 20}, 10_000);
+  assert.equal(clockSpeed(), 0);
+  assert.equal(gapSpeed(), 20);                        // staleLimitS stays 8 s x 20, not 8 s
+  assert.equal(clockNow(70_000), Date.parse('2026-11-29T12:00:00.000Z'));  // frozen: the last fix does not get older
+  syncClock({enabled: true, now: '2026-11-29T12:00:00.000Z', speed: 0}, 10_000);  // older API without last_speed
+  assert.equal(gapSpeed(), 20);
+  syncClock({enabled: true, now: '2026-11-29T12:00:00.000Z', speed: 1, last_speed: 1}, 10_000);
+  assert.equal(gapSpeed(), 1);
+  syncClock(null, 1000);
+  const data = readFileSync(new URL('../lib/caregiver/data.ts', import.meta.url), 'utf8');
+  assert.match(data, /staleLimitS = \(\) => .*Math\.max\(1, gapSpeed\(\)\)/);
 });
 
 test('the household is laid out as agreed', () => {
