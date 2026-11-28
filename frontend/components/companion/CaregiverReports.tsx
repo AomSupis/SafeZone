@@ -3,7 +3,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { companionCall, CARE_WORDS, type CareReport } from '../../lib/companion';
 import { useEntryLanguage } from '../../lib/entry-i18n';
 import { PATIENT_TZ } from '../../lib/caregiver/config';
-import LanguageSwitch from '../entry/LanguageSwitch';
 import { REPORT_WORDS, type Overview } from '../../lib/care-overview';
 import OverallSummary from './OverallSummary';
 import ConversationHistoryItem from './ConversationHistoryItem';
@@ -11,7 +10,7 @@ import ConversationDetail from './ConversationDetail';
 import BrandLogo from '../brand/BrandLogo';
 
 export default function CaregiverReports({ onBack }: { onBack: () => void }) {
-  const { lang, setLang } = useEntryLanguage(); const t = CARE_WORDS[lang];
+  const { lang } = useEntryLanguage(); const t = CARE_WORDS[lang];
   const [reports, setReports] = useState<CareReport[]>([]);
   const [overview, setOverview] = useState<Overview | null>(null);
   const [overviewError, setOverviewError] = useState(false);
@@ -47,9 +46,9 @@ export default function CaregiverReports({ onBack }: { onBack: () => void }) {
   shown.forEach(report => { const key = day(report.created_at); grouped.set(key, [...(grouped.get(key) || []), report]); });
   function openConversation(id: string) { listScroll.current = window.scrollY; setSelectedId(id); window.scrollTo(0, 0); }
   function backToList() { setSelectedId(null); requestAnimationFrame(() => window.scrollTo(0, listScroll.current)); }
-  if (selected) return <ConversationDetail key={selected.id} report={selected} lang={lang} onLang={setLang} onBack={backToList} reviewing={!!reviewing} onReview={() => void review(selected.id)}/>;
+  if (selected) return <ConversationDetail key={selected.id} report={selected} lang={lang} onBack={backToList} reviewing={!!reviewing} onReview={() => void review(selected.id)}/>;
   return <div className="ai-page" lang={lang}>
-    <div className="ai-top"><button className="ai-link" onClick={onBack}>← {t.back}</button><BrandLogo size="small"/><LanguageSwitch lang={lang} onChange={setLang}/></div>
+    <div className="ai-top"><button className="ai-link" onClick={onBack}>← {t.back}</button><BrandLogo size="small"/></div>
     <h1>{t.reports}</h1><p className="ai-intro">{t.reportsIntro}</p>
     {overview ? <OverallSummary overview={overview} lang={lang} daily/> : overviewError ? <p className="ai-error" role="alert">{t.loadedError}</p> : <p role="status">{t.starting}</p>}
     <div className="ai-history-toolbar"><h2>{REPORT_WORDS[lang].history}</h2>

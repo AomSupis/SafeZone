@@ -4,7 +4,6 @@ import { PATIENT_ID } from '../../lib/caregiver/config';
 import { apiFetch, apiFetchForm, apiUrl, ApiError, paths } from '../../lib/api';
 import { readDemoSession, type DemoSession } from '../../lib/demo-session';
 import { useEntryLanguage } from '../../lib/entry-i18n';
-import LanguageSwitch from '../entry/LanguageSwitch';
 import BrandLogo from '../brand/BrandLogo';
 
 type Comment = { id: number; author_name: string; author_role: 'patient' | 'caregiver'; text: string; created_at: string };
@@ -79,8 +78,8 @@ function CommentForm({ postId, author, words: t, onAdded }: { postId: number; au
   </form>;
 }
 
-export default function CheckInFeed({ author: provided, onBack }: { author?: DemoSession; onBack: () => void }) {
-  const { lang, setLang } = useEntryLanguage();
+export default function CheckInFeed({ author: provided, onBack }: { author?: DemoSession; /** Absent when the feed is a tab: the tab bar is the way out. */ onBack?: () => void }) {
+  const { lang } = useEntryLanguage();
   const t = TEXT[lang];
   const [author, setAuthor] = useState<DemoSession>(provided || { role: 'caregiver', name: 'Nok' });
   const [posts, setPosts] = useState<Post[]>([]);
@@ -158,7 +157,7 @@ export default function CheckInFeed({ author: provided, onBack }: { author?: Dem
   function date(value: string) { return new Date(value).toLocaleString(lang === 'th' ? 'th-TH' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' }); }
 
   return <div className="ci-feed" lang={lang}>
-    <div className="ci-top"><button type="button" className="ci-back" onClick={onBack}>← {t.back}</button><BrandLogo size="small"/><LanguageSwitch lang={lang} onChange={setLang}/></div>
+    <div className="ci-top">{onBack && <button type="button" className="ci-back" onClick={onBack}>← {t.back}</button>}<BrandLogo size="small"/></div>
     <p className="ci-eyebrow">{t.eyebrow}</p><h1>{t.title}</h1><p className="ci-intro">{t.intro}</p>
     <p className="ci-audience"><span aria-hidden="true">♡</span> {t.shared}</p>
     <form className="ci-compose" onSubmit={publish}>

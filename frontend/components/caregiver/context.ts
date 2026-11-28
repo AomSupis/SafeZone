@@ -9,6 +9,9 @@ export type Screen =
   | { name: 'zones' } | { name: 'place' } | { name: 'contacts' } | { name: 'checkins' } | { name: 'care-reports' }
   | { name: 'outings' } | { name: 'outing'; id: string | null } | { name: 'health' };
 
+/** The signed-in demo profile, when the app runs inside the login flow (absent in the /demo console preview). */
+export type Session = { name: string; logout: () => void };
+
 export type Ctx = {
   t: Dict;
   lang: Lang;
@@ -27,6 +30,7 @@ export type Ctx = {
   saveOuting: (id: string | null, input: OutingInput) => Promise<Outing>;
   outingEvent: (id: string, kind: 'ended' | 'extended' | 'cancelled' | 'departed', minutes?: number) => Promise<void>;
   askCompanion: (id: string) => Promise<{ delivered: boolean; companion_connected: boolean }>;
+  session: Session | null;
   go: (s: Screen) => void;
   back: () => void;
 };

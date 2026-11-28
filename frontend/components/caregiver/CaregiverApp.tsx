@@ -3,7 +3,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { DICTS } from '../../lib/caregiver/i18n';
 import { useEntryLanguage } from '../../lib/entry-i18n';
 import { activeAlerts, localiseData, useSafeZone } from '../../lib/caregiver/data';
-import { AppContext, type Screen } from './context';
+import { AppContext, type Screen, type Session } from './context';
 import Home from './Home';
 import History from './History';
 import { AlertScreen } from './Alerts';
@@ -17,21 +17,27 @@ import CheckInFeed from '../checkins/CheckInFeed';
 import CaregiverReports from '../companion/CaregiverReports';
 import BrandLogo from '../brand/BrandLogo';
 import Health from './Health';
+import TabBar from '../nav/TabBar';
+import { caregiverSelect, caregiverTab } from '../../lib/tabs';
 
 
-export default function CaregiverApp() {
+export default function CaregiverApp({ session = null }: { session?: Session | null }) {
   const { data: raw, error, loaded, now, markFound, acknowledge, saveZones, savePlaces, saveContacts, saveOuting, outingEvent, askCompanion } = useSafeZone();
   const { lang, setLang } = useEntryLanguage();
   const [stack, setStack] = useState<Screen[]>([{ name: 'home' }]);
   const [dismissed, setDismissed] = useState<Set<string>>(() => new Set());
 
   const go = useCallback((s: Screen) => { setStack((st) => [...st, s]); window.scrollTo(0, 0); }, []);
+  const selectTab = useCallback((tab: Parameters<typeof caregiverSelect>[1]) => {
+    setStack((st) => caregiverSelect(st, tab, (name) => ({ name }) as Screen) as Screen[]);
+    window.scrollTo(0, 0);
+  }, []);
   const back = useCallback(() => setStack((st) => (st.length > 1 ? st.slice(0, -1) : st)), []);
   const dismiss = useCallback((key: string) => setDismissed((d) => new Set(d).add(key)), []);
   const data = useMemo(() => localiseData(raw, lang), [raw, lang]);
   const alerts = useMemo(() => activeAlerts(data, now, dismissed), [data, now, dismissed]);
 
-  const ctx = { t: DICTS[lang], lang, setLang, data, error, loaded, now, alerts, dismiss, markFound, acknowledge, saveZones, savePlaces, saveContacts, saveOuting, outingEvent, askCompanion, go, back };
+  const ctx = { t: DICTS[lang], lang, setLang, data, error, loaded, now, alerts, dismiss, markFound, acknowledge, saveZones, savePlaces, saveContacts, saveOuting, outingEvent, askCompanion, session, go, back };
   const screen = stack[stack.length - 1];
 
   return <AppContext.Provider value={ctx}>
@@ -39,7 +45,7 @@ export default function CaregiverApp() {
       <div className="cg-phone">
         {screen.name !== 'checkins' && screen.name !== 'care-reports' && <div className="cg-logo-header"><BrandLogo size="compact"/></div>}
         {screen.name === 'home' && <Home />}
-        {screen.name === 'checkins' && <CheckInFeed onBack={back}/>}
+        {screen.name === 'checkins' && <CheckInFeed/>}
         {screen.name === 'care-reports' && <CaregiverReports onBack={back}/>}
         {screen.name === 'history' && <History />}
         {screen.name === 'call' && <CallScreen at={screen.at} />}
@@ -53,6 +59,7 @@ export default function CaregiverApp() {
         {screen.name === 'outings' && <OutingsScreen />}
         {screen.name === 'outing' && <OutingForm key={screen.id ?? 'new'} id={screen.id} />}
         {screen.name === 'health' && <Health />}
+        <TabBar lang={lang} active={caregiverTab(screen.name)} onSelect={selectTab} badges={{ home: alerts.length }}/>
       </div>
     </div>
   </AppContext.Provider>;

@@ -21,7 +21,7 @@
 .hz-roadmap{width:100%;min-height:60px;position:relative;filter:grayscale(1)}
 .hz-roadmap .cg-btn-stack small{color:var(--muted)}
 .hz-roadmap-badge{margin-left:auto;padding:2px 8px;border-radius:4px;background:var(--grey-tint);color:var(--grey);font-size:12px;font-weight:600}
-.hz-home-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.hz-home-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .hz-home-grid .cg-btn{padding:0 8px;gap:6px}
 .hz-stale,.hz-stale strong{opacity:.55}
 

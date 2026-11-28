@@ -6,10 +6,9 @@ import { PATIENT_TZ } from '../../lib/caregiver/config';
 import { LIVE_WORDS } from './RealtimePanel';
 import ConversationThread from './ConversationThread';
 import BrandLogo from '../brand/BrandLogo';
-import LanguageSwitch from '../entry/LanguageSwitch';
 
-export default function ConversationDetail({ report, lang, onLang, onBack, onReview, reviewing }: {
-  report: CareReport; lang: 'en' | 'th'; onLang: (lang: 'en' | 'th') => void;
+export default function ConversationDetail({ report, lang, onBack, onReview, reviewing }: {
+  report: CareReport; lang: 'en' | 'th';
   onBack: () => void; onReview: () => void; reviewing: boolean;
 }) {
   const t = CARE_WORDS[lang]; const words = REPORT_WORDS[lang];
@@ -22,7 +21,7 @@ export default function ConversationDetail({ report, lang, onLang, onBack, onRev
     return () => { active = false; };
   }, [report.id, report.transcript_shared_at, retry]);
   return <div className="ai-page ai-conversation-detail" lang={lang}>
-    <div className="ai-top"><button className="ai-link" onClick={onBack}>← {t.back}</button><BrandLogo size="small"/><LanguageSwitch lang={lang} onChange={onLang}/></div>
+    <div className="ai-top"><button className="ai-link" onClick={onBack}>← {t.back}</button><BrandLogo size="small"/></div>
     <h1>{conversationTitle(report, lang)}</h1>
     <p className="ai-detail-byline">{report.name} · <time dateTime={report.created_at}>{new Date(report.created_at).toLocaleString(lang === 'th' ? 'th-TH' : 'en-GB', { timeZone: PATIENT_TZ, dateStyle: 'medium', timeStyle: 'short' })}</time></p>
     {report.transcript_shared_at ? messages ? <ConversationThread messages={messages} name={report.name} lang={lang}/>

@@ -1,7 +1,6 @@
 'use client';
 // Caregiver host for the shared Health cards. Data fetching and navigation stay here;
 // the cards themselves (components/health/HealthCards.tsx) take only props.
-import { BackBar } from './ui';
 import { useApp } from './context';
 import { ageSeconds, isStale } from '../../lib/caregiver/data';
 import { HEALTH_DICTS, liveIsStale } from '../../lib/health';
@@ -19,7 +18,7 @@ export default function Health() {
   const garmin = sample?.provider?.garmin ?? live?.provider?.garmin;
 
   return <div className="cg-page hz-page">
-    <BackBar title={<h1 className="cg-h2 cg-inline">{h.title}</h1>} label={h.back} />
+    <div className="cg-bar"><span className="cg-bar-title"><h1 className="cg-h2 cg-inline">{h.title}</h1></span></div>
     <HealthCards
       lang={lang}
       copy={h}
