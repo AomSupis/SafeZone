@@ -135,10 +135,19 @@ With the shipped defaults, measured on the demo clock (`backend/tests/test_stage
 Why it holds: the heart rate ramps over `RAMP_S` = 180 s (`health_live.py`), `SAFEZONE_HR_DEBOUNCE_S` is 30 s, and the call
 timeout is 300 s, so the heart-rate step lands about two minutes before the call. If `SAFEZONE_CALL_AFTER_S` is set to 120 (the old default) the call comes first.
 
-Demo speed and reading rate: use **10x** and a GPS reading about once per real second (so every ~10 demo seconds).
-A reading must arrive at least every 8 demo seconds times the speed, otherwise the signal counts as lost and the heart rate freezes
-(1x: 8 s; 10x: 80 demo s). At 10x the story takes about 17 s (heart-rate step) and 30 s (call) of real time.
-At 30x the same order still holds in demo time, but each step lasts only a second or two on screen.
+Demo speed and reading rate: in the `/demo` console press **Reset demo**, pick a speed, then place Mum outside the zone (for example the
+**Chukdon Market** button). The console posts a reading about once per real second, so a reading arrives every 5, 20 or 60 demo seconds at
+5x, 20x or 60x. That is always inside the signal-lost window (8 demo seconds times the speed), so the heart rate keeps ramping.
+Measured through the real console (`stage-console-check.py`, mock notifiers; real seconds after she is placed outside):
+
+| Console speed | zone LINE | heart-rate LINE | call |
+|---|---|---|---|
+| 5x (use this to narrate) | 0 s | about 33 s | about 60 s |
+| 20x (a quick run) | 0 s | about 9 s | about 15 s |
+| 60x | 0 s | about 3 s | about 5 s |
+
+The order is the same at every speed, with one zone LINE wave, one heart-rate LINE wave and one call. At 1x it takes about 2.8 real minutes
+to the heart-rate step (`test_stage_order.py` covers 1x and 10x on the demo clock).
 
 ## Care-companion help alerts (`care_help`)
 
