@@ -1,44 +1,28 @@
 # Health tab
 
-The caregiver app shows a Health screen (HR, steps, sleep) next to Mum's map. Cards are
-shared, props-driven components so a future **patient** app can mount the same UI.
+Both apps have a Health tab: the caregiver's Health (Mum's health, next to her map) and the patient's
+**My health**. They render the same shared, props-driven cards. The order is live heart rate first,
+then the sample week (steps, sleep) under one heading, then one compact connect group.
 
-## No patient app yet
-
-Checked 28 Nov 2026 (London):
-
-- `git ls-remote https://github.com/AomSupis/SafeZone`: only `main` (`b729dd7`) and
-  `steven/api-integration` (`157c925`). No patient or mobile branch.
-- `git branch -r` on this clone: `origin/main`, `origin/steven/api-integration`.
-- GitHub API: `AomSupis/SafeZone` is private, **forks_count = 0**. `gh repo list AomSupis`
-  has SafeZone and RCGP-Experiment only. A wider `gh search repos "safezone"` did not
-  turn up a patient app for this project.
-- In the tree, `frontend/lib/caregiver/patient.ts` is demo place data for the caregiver
-  app, not a patient-facing UI. Routes are `/`, `/demo`, `/simulator`, `/checkin/[token]`.
-
-Until a patient app exists, the caregiver screen is the host.
-
-## Mounting the cards (caregiver today, patient later)
+## Two hosts, one set of cards
 
 `frontend/components/health/HealthCards.tsx` takes **data and callbacks in**. It does not
 call `useApp`, the API, or anything caregiver-only. The host owns navigation and fetching.
 
-Caregiver host: `frontend/components/caregiver/Health.tsx` (Back bar, `useSafeZone` clock,
-`GET /patients/{id}/health/sample` and `/health/live`).
+- Caregiver host: `frontend/components/caregiver/Health.tsx` (clock and language from `useApp`).
+- Patient host: `frontend/components/entry/PatientHealth.tsx` (demo clock via `useDemoNow`, patient copy).
 
-A patient app would:
-
-1. Include the existing design tokens (`frontend/app/caregiver.css`, or the same `--brand`
-   / `--muted` / `.cg-card` / `.cg-btn` classes).
-2. Fetch the same two endpoints (or a patient-scoped equivalent).
-3. Render something like:
+Both fetch with the same hooks: `useHealth` (`GET /patients/{id}/health/sample` and `/health/live`) and
+`useHealthPortals` (`GET /patients/{id}/health/portals`, and the connect / disconnect toggle). Each renders
+something like:
 
 ```tsx
-import HealthCards from '../components/health/HealthCards';
+import HealthCards from '../health/HealthCards';
 
 <HealthCards
   lang={lang}
-  intro="Your week, from the watch you connected."
+  copy={h}
+  intro={healthIntro(h, lang, portals, 'patient')}
   sample={sample}
   live={live}
   ticks={ticks}
@@ -46,12 +30,38 @@ import HealthCards from '../components/health/HealthCards';
   liveDown={liveDown}
   stale={stale}
   signalLine={signalLine}
-  garmin={sample?.provider?.garmin}
-  onConnectGarmin={onConnectGarmin}
+  portals={portals}
+  onTogglePortal={toggle}
+  portalBusy={busy}
+  portalNote={note}
 />
 ```
 
-No screen restructure is required: keep the host's chrome (back bar, tabs) and pass props.
+No screen restructure is required: keep the host's chrome (tabs) and pass props.
+
+## Connection portals (demo)
+
+Garmin, Whoop and Apple Watch each have a row with a Connect / Disconnect button
+(`backend/health_portals.py`, state in the `health_portals` table, default not connected).
+This is a demo switch over sample data, not a vendor link.
+
+- `GET /patients/{id}/health/portals`: each portal's `state`, `source` (`sample`, or `export`
+  for a real Garmin export), `demo`, `switchable` and `label`. The top level also says
+  `source: sample`, `demo: true` and whether writes are allowed (`writable`).
+- `POST /patients/{id}/health/portals/{provider}/connect` and `/disconnect`, provider
+  `garmin`, `whoop` or `apple_watch`. Idempotent. **404 without `SAFEZONE_DEMO=1`**, and
+  404 for an unknown provider. In the app, a 404 shows "Available in the demo. Nothing was changed."
+- Connecting shows the same sample week under that name. Nothing calls Garmin, Whoop, Apple
+  or LINE, and nothing reads `GARMIN_*` secrets for this.
+
+Labels stay honest (EN and TH in `frontend/lib/health.ts`):
+
+- Connected: "Connected · sample data, not from a real device".
+- Not connected: "Not connected".
+- A real Garmin export: "Connected · from a Garmin personal data export". That row has no
+  button (`switchable: false`); the demo switch does not change it.
+
+Whoop and Apple Watch never say "live" or "official". There is no LINE row on the Health tab.
 
 ## Providers
 
@@ -74,5 +84,5 @@ No screen restructure is required: keep the host's chrome (back bar, tabs) and p
     implausible `resting_hr` (outside 25-200 bpm) uses the default resting rate of 70.
 
 If Garmin is requested but the export is missing or invalid, the sample provider is used
-and the sample label is kept. The Connect Garmin button shows **Not configured** unless
-the provider is live (then it shows **Connected**). Whoop and Apple Watch stay Roadmap.
+and the sample label is kept, and the Garmin row is the demo switch like the others. The
+export path is unchanged by the portals.
