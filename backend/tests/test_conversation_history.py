@@ -85,3 +85,27 @@ def test_existing_database_is_upgraded_without_broadening_old_consent(tmp_path):
     # Reopening an upgraded database remains safe and preserves reports.
     reopened = FastAPI(); register_companion(reopened, path)
     assert TestClient(reopened).get(BASE + '/reports').json()['reports'][0]['id'] == report['id']
+
+
+def test_summary_only_share_hides_session_id_and_blocks_the_session_transcript(client):
+    started = client.post(BASE + '/sessions', json={'name': 'Sai', 'language': 'en', 'client_id': 'consent-1'}).json()
+    sid = started['id']
+    client.post(f"{BASE}/sessions/{sid}/messages", json={'text': 'My secret: I miss my husband terribly.', 'client_id': 'message'})
+    # Mid-conversation, and after a report that has not been shared, the session still returns her words
+    # (this is the patient's own chat).
+    assert any('secret' in m['text'] for m in client.get(f'{BASE}/sessions/{sid}').json()['messages'])
+    report = client.post(f'{BASE}/sessions/{sid}/report').json()
+    assert 'session_id' not in report
+    assert any('secret' in m['text'] for m in client.get(f'{BASE}/sessions/{sid}').json()['messages'])
+    client.post(f"{BASE}/reports/{report['id']}/share", json={'confirm': True, 'share_transcript': False})
+    listed = client.get(BASE + '/reports').json()['reports'][0]
+    assert 'session_id' not in listed
+    assert listed['id'] == report['id'] and listed['transcript_shared_at'] is None
+    blocked = client.get(f'{BASE}/sessions/{sid}').json()
+    assert blocked['messages'] == [] and 'secret' not in str(blocked['messages'])
+    assert blocked['report']['id'] == report['id'] and 'session_id' not in blocked['report']
+    assert client.get(f"{BASE}/reports/{report['id']}/conversation").status_code == 403
+    shared = client.post(f"{BASE}/reports/{report['id']}/share", json={'confirm': True, 'share_transcript': True}).json()
+    assert shared['transcript_shared_at'] and 'session_id' not in shared
+    assert any('secret' in m['text'] for m in client.get(f'{BASE}/sessions/{sid}').json()['messages'])
+    assert any('secret' in m['text'] for m in client.get(f"{BASE}/reports/{report['id']}/conversation").json()['messages'])

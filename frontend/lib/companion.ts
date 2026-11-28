@@ -5,7 +5,7 @@ export type Topic = 'sleep' | 'food' | 'mood' | 'plans' | 'support';
 export type Message = { id: number; role: 'assistant' | 'user'; text: string; created_at: string; engine: string };
 export type Conversation = { id: string; name?: string; mode: 'scripted' | 'openai' | 'realtime'; messages: Message[]; ended_at: string | null; report?: CareReport | null };
 export type CareReport = {
-  id: string; session_id: string; name: string; mode: string; analysis_mode: string; patient_turns: number;
+  id: string; session_id?: string; name: string; mode: string; analysis_mode: string; patient_turns: number;
   facts: { topic: Topic; evidence_ids: number[] }[]; observations: { topic: Topic; count: number; evidence_ids: number[] }[];
   unknown: Topic[]; followup: string; support_evidence_ids: number[];
   evidence: { message_id: number; quote: string; topics: Topic[]; at: string }[];

@@ -257,7 +257,8 @@ def register_companion(app, db_path, on_help=None):
             WHERE m.session_id=? ORDER BY COALESCE(c.anchor_id,m.id),COALESCE(i.position,0),m.id''', (session_id,))]
 
     def report_json(row):
-        return {**json.loads(row['body']), 'id': row['id'], 'session_id': row['session_id'], 'source_id': row['source_id'],
+        # No session_id: a summary-only share must not point at GET /sessions/{id}, which holds the transcript.
+        return {**json.loads(row['body']), 'id': row['id'], 'source_id': row['source_id'],
                 'created_at': row['created_at'], 'shared_at': row['shared_at'], 'reviewed_at': row['reviewed_at'],
                 'transcript_shared_at': row['transcript_shared_at']}
 
@@ -398,6 +399,10 @@ def register_companion(app, db_path, on_help=None):
         with database() as db:
             session = get_session(db, patient_id, session_id)
             latest = db.execute('SELECT * FROM companion_reports WHERE session_id=? ORDER BY created_at DESC LIMIT 1', (session_id,)).fetchone()
+            # A chat shared as a summary only stays behind the same consent gate as /reports/{id}/conversation:
+            # the session metadata and the report are fine to return; the transcript is not.
+            if latest and latest['shared_at'] and not latest['transcript_shared_at']:
+                return {**dict(session), 'messages': [], 'report': report_json(latest)}
             return {**dict(session), 'messages': messages(db, session_id), 'report': report_json(latest) if latest else None}
 
     @router.post('/sessions/{session_id}/messages')
