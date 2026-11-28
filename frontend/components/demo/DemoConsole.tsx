@@ -14,6 +14,7 @@ import { nextStamp } from '../../lib/demo/stamp';
 import { SCENARIOS, dueSteps, type CompanionAction, type Scenario } from '../../lib/demo/scenarios';
 import { HOME_AT, PEOPLE, PLACES, person, place as placeById, type PersonId } from '../../lib/caregiver/patient';
 import { zonedIso, zonedParts } from '../../lib/caregiver/outings';
+import BrandLogo from '../brand/BrandLogo';
 
 const HOME: Coord = HOME_AT;
 const DESTINATIONS = PLACES.filter((p) => p.id !== 'home');
@@ -371,7 +372,8 @@ export default function DemoConsole() {
     <div className="dm">
       <aside className="dm-side">
         <header>
-          <p className="dm-eyebrow">SAFEZONE · DEMO CONSOLE</p>
+          <BrandLogo className="brand-demo"/>
+          <p className="dm-eyebrow">DEMO CONSOLE</p>
           <h1>Steer the patient</h1>
           <a href="/" className="dm-link">Caregiver app</a>
         </header>
@@ -380,7 +382,7 @@ export default function DemoConsole() {
 
         <section>
           <h2>Time</h2>
-          <p className="dm-clock" suppressHydrationWarning>{demoSecondsToHhmmss(now, PATIENT_TZ)} <span>{PATIENT_TZ}</span></p>
+          <p className="dm-clock" suppressHydrationWarning>{demo === null ? '--:--:--' : demoSecondsToHhmmss(now, PATIENT_TZ)} <span>{PATIENT_TZ}</span></p>
           <div className="dm-row" role="group" aria-label="Time speed">
             {SPEEDS.map((s) => <button key={s} disabled={disabled} className={speed === s ? 'on' : ''} onClick={() => void setClock(s)}>{s}x</button>)}
             <button disabled={disabled} className={speed === 0 ? 'on' : ''} onClick={() => void setClock(0)}>Pause</button>
@@ -468,7 +470,7 @@ export default function DemoConsole() {
       </div>
 
       <section className="dm-phone" aria-label="Caregiver app">
-        <iframe src="/" title="Caregiver app" />
+        <iframe src="/caregiver?preview=1" title="Caregiver app" />
       </section>
     </div>
   );

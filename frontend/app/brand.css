@@ -1,0 +1,13 @@
+.safezone-logo{display:inline-flex;align-items:center;vertical-align:middle;width:168px;max-width:100%;min-width:0;flex:0 1 auto;line-height:0;letter-spacing:0}
+.safezone-logo-compact{width:144px}.safezone-logo-small{width:112px}
+.safezone-logo img{display:block;width:100%;height:auto;aspect-ratio:4/1;object-fit:contain;mix-blend-mode:multiply}
+.brand-section{display:flex;margin:0 0 18px}.brand-demo{display:flex;margin-bottom:14px}
+.dm-side>header{display:block}.dm-side>header>.safezone-logo{width:168px}
+.sz-entry-top .safezone-logo{margin:0}.sz-patient-top{gap:12px}.sz-patient-tools{flex-shrink:0}
+.ai-top,.ci-top{gap:8px}.ai-top>.safezone-logo,.ci-top>.safezone-logo{flex-shrink:1;min-width:88px}
+.ai-top>.ai-link,.ci-top>.ci-back{flex-shrink:0;white-space:nowrap}
+.cg-logo-header{display:flex;align-items:center;justify-content:center;height:56px;padding:9px 20px;background:#fbf6ef;border-bottom:1px solid #e8ddd2}
+.cg-logo-header .safezone-logo{width:144px;flex-shrink:0}
+.cg-phone>.cg-logo-header~.cg-home{height:calc(100dvh - 56px);min-height:684px}
+@media(min-width:600px){.cg-phone>.cg-logo-header~.cg-home{height:calc(100dvh - 104px)}}
+@media(max-width:420px){.sz-patient-top{flex-wrap:wrap;gap:14px}.sz-patient-tools{width:100%;justify-content:flex-end}.sz-patient-top>.safezone-logo{width:144px;flex-shrink:0}.sz-entry-top{gap:12px}.sz-entry-top>.safezone-logo{width:152px}}

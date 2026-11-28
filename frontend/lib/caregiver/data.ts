@@ -28,7 +28,7 @@ export type Risk = {
   reasons: string[]; crossing: 'exit' | 'entry' | null; zones: ZoneDetail[]; configuration_revision: string; out_of_order: boolean;
   paused?: boolean; outing_ids?: string[];
 };
-export type ApiAlert = { id: number; patient_id: string; location_id: number; timestamp: string; message: string; acknowledged_at: string | null };
+export type ApiAlert = { id: number; patient_id: string; location_id: number; timestamp: string; message: string; acknowledged_at: string | null; kind?: 'zone' | 'heart_rate' | 'care_help' };
 
 export type Snapshot = {
   history: Location[];
@@ -211,14 +211,18 @@ export function routeSteps(history: Location[]): RouteStep[] {
   });
 }
 
-export type AlertKind = 'zone' | 'route' | 'signal' | OutingAlertKind;
+export type AlertKind = 'zone' | 'health' | 'carehelp' | 'route' | 'signal' | OutingAlertKind;
 export type UiAlert = { kind: AlertKind; key: string; since: string; apiAlert?: ApiAlert; distanceM?: number; outing?: Outing };
 
 /** Active alerts, most serious first. Zone exits come from the API; the others are derived here. */
 export function activeAlerts(data: Snapshot, now: number, dismissed: Set<string>): UiAlert[] {
   const out: UiAlert[] = [];
   const pending = data.alerts.find((a) => !a.acknowledged_at);
-  if (pending) out.push({ kind: 'zone', key: `zone-${pending.id}`, since: pending.timestamp, apiAlert: pending });
+  if (pending) {
+    const health = pending.kind === 'heart_rate' || pending.message.startsWith('Sample heart-rate alert');
+    const kind: AlertKind = pending.kind === 'care_help' ? 'carehelp' : health ? 'health' : 'zone';
+    out.push({ kind, key: `${kind}-${pending.id}`, since: pending.timestamp, apiAlert: pending });
+  }
   if (data.latest && isStale(data.latest, now)) {
     const key = `signal-${data.latest.id}`;
     if (!dismissed.has(key)) out.push({ kind: 'signal', key, since: data.latest.timestamp });
