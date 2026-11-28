@@ -658,7 +658,7 @@ Top-three accuracy decreased from 87.4% to 87.0%. Coverage for wandering walks w
 ## Demo role selection and login
 
 The shared `BrandLogo` component uses the team's supplied light artwork on role
-selection/login, patient and caregiver screens, Check-in, conversation/reports,
+selection/login, patient and caregiver screens, Updates, conversation/reports,
 the companion response page, demo console and simulator. The logo and favicon
 assets under `frontend/public/brand` embed the provided JPEG unchanged inside SVG
 viewports selecting only the light artwork. This preserves the supplied lettering
@@ -679,7 +679,7 @@ Map padding and the locate button follow the visible panel height. The map fits
 the available screen, including the demo profile and logo bars.
 
 The receiving-care home at `/patient` opens the voice care companion and the
-shared Check-in feed. `/caregiver`
+shared Updates feed. `/caregiver`
 retains the existing caregiver features and shows explicitly shared summaries.
 The `/demo` console embeds `/caregiver?preview=1` without a login profile so the
 presentation still works. This preview is not an authentication or security feature.
@@ -687,10 +687,11 @@ presentation still works. This preview is not an authentication or security feat
 The original snapshot also shipped VS Code launch targets (`.vscode/`); they were left out of the
 repository as editor-specific setup (the zip notes they were edited for export). Use the commands in this README instead.
 
-## Shared Check-in feed (local demo)
+## Shared Updates feed (local demo)
 
-The receiving-care home now calls the former **My day** entry **Check-in** (Thai:
-**เช็กอิน**). The caregiver map has a matching Check-in button. Both open the same
+The receiving-care home now calls the former **My day** entry **Updates** (Thai:
+**อัปเดต**; it was called "Check-in" before this integration, which clashed with the LINE outing check-in and the voice check-in).
+The caregiver app has a matching Updates entry. Both open the same
 patient_001 feed: either role can post text, photos and videos, and comment on any
 post. New posts and comments refresh every five seconds. Older posts can be loaded
 with the pagination button. English/Thai switching follows the app preference.
@@ -701,13 +702,14 @@ Videos use the browser's native player; codec playback support depends on the
 browser. Comments accept up to 2,000 characters. Empty posts/comments are rejected;
 upload errors retain the draft. Client-generated request IDs prevent retry duplicates.
 
-Check-in posts/comments are stored in the existing SQLite database. Media files are
+Updates posts/comments are stored in the existing SQLite database. Media files are
 stored under backend/checkin-media by default (ignored by Git). GPS_DB_PATH also
 controls the default media parent; CHECKIN_MEDIA_PATH can override the media folder.
 Restarting the API does not erase posts/media. Reset demo resets GPS/outing data,
-not check-in posts. Nothing is uploaded to an external storage service.
+not Updates posts. Nothing is uploaded to an external storage service.
 
-API routes:
+API routes (the paths, the `checkins` backend module and the `checkins` table keep their old name: renaming them touches the API, the
+media folder and the tests for no user-visible gain, so only the words people read were changed):
 - GET /patients/{patient_id}/checkins?limit=50&before_id=123
 - POST /patients/{patient_id}/checkins (multipart: author_name, author_role, client_id,
   optional text, repeated files)
@@ -718,7 +720,7 @@ API routes:
 As with the rest of this prototype, role/name fields are demo labels, not verified
 identities or access control. Both demo roles share the synthetic care circle.
 Run `python -m pytest backend/tests -q` for the API regression suite, including
-check-in persistence, patient scoping, media validation, range reads and retries.
+Updates persistence, patient scoping, media validation, range reads and retries.
 
 ## Voice care companion (demo)
 

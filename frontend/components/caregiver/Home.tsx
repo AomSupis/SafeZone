@@ -114,7 +114,7 @@ export default function Home() {
       {outing && <OutingBlock o={outing} />}
 
       <CallMumButton sub />
-      <button type="button" className="cg-btn cg-btn-outline cg-checkin-home" onClick={() => go({ name: 'checkins' })}><Calendar size={20}/>{lang === 'th' ? 'เช็กอิน' : 'Check-in'}</button>
+      <button type="button" className="cg-btn cg-btn-outline cg-checkin-home" onClick={() => go({ name: 'checkins' })}><Calendar size={20}/>{lang === 'th' ? 'อัปเดต' : 'Updates'}</button>
       <button type="button" className="cg-btn cg-btn-outline cg-checkin-home" onClick={() => go({ name: 'care-reports' })}><Shield size={20}/>{lang === 'th' ? 'ประวัติการสนทนา' : 'Conversation history'}</button>
 
       <div className="hz-home-grid">
