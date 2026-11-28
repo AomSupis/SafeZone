@@ -1,5 +1,6 @@
 // The bell is the act-now inbox: the alerts that need the caregiver to do something.
 // No React and no runtime imports, so the node tests can load this file directly.
+import type { Incident } from '../api';
 import type { AlertKind, ApiAlert, UiAlert } from './data';
 import type { OutingAlertSpec } from './outings';
 
@@ -19,6 +20,26 @@ export const isActNow = (a: Pick<UiAlert, 'kind'>): boolean => ACT_NOW[a.kind];
 
 /** The act-now alerts, in the order given (most serious first). */
 export const bellAlerts = (alerts: readonly UiAlert[]): UiAlert[] => alerts.filter(isActNow);
+
+
+/** When help is attached to an open incident whose original alert is already acknowledged, there is no new
+ *  care_help alert row (a location can only carry one alert). Surface that attach in the bell from the step. */
+export function attachedHelpAlert(
+  alerts: readonly ApiAlert[],
+  incidents: readonly Incident[],
+  dismissed: ReadonlySet<string> = new Set(),
+): UiAlert | null {
+  const open = incidents.find((i) => i.status === 'open');
+  if (!open) return null;
+  const help = open.steps.find((s) => s.kind === 'care_help');
+  if (!help) return null;
+  if (alerts.some((a) => a.kind === 'care_help' && !a.acknowledged_at)) return null;
+  const origin = alerts.find((a) => a.id === open.alert_id);
+  if (origin && !origin.acknowledged_at) return null;
+  const key = `carehelp-incident-${open.id}`;
+  if (dismissed.has(key)) return null;
+  return { kind: 'carehelp', key, since: help.at };
+}
 
 /** The oldest unacknowledged API alert (zone exit, heart rate or care help), or nothing once it is acknowledged or Found. */
 export function pendingApiAlert(alerts: readonly ApiAlert[]): UiAlert | null {

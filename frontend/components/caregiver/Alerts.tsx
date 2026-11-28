@@ -259,29 +259,34 @@ function CheckinAlert({ alert }: { alert: UiAlert }) {
 /** The heart-rate alert, and the care-companion help alert, which has the same shape (a LINE wave, then the ladder). */
 function HealthAlert({ alert, careHelp = false }: { alert: UiAlert; careHelp?: boolean }) {
   const { t, lang, data, now, acknowledge } = useApp();
-  const api = data.alerts.find((a) => a.id === alert.apiAlert?.id) ?? alert.apiAlert!;
+  const api = data.alerts.find((a) => a.id === alert.apiAlert?.id) ?? alert.apiAlert ?? null;
   const [state, setState] = useState<'idle' | 'saving' | 'failed'>('idle');
-  const incident = data.incidents.find((i) => i.alert_id === api.id) ?? data.incidents.find((i) => i.status === 'open');
+  // An attached help row may have no alert of its own (the location already carried the zone or HR alert).
+  const at = api?.timestamp ?? alert.since;
+  const incident = (api && data.incidents.find((i) => i.alert_id === api.id))
+    ?? data.incidents.find((i) => i.status === 'open' && i.steps.some((s) => s.kind === 'care_help'))
+    ?? data.incidents.find((i) => i.status === 'open');
   async function ack() {
+    if (!api) return;
     setState('saving');
     try { await acknowledge(api.id); setState('idle'); } catch { setState('failed'); }
   }
   return <>
     <Header tone="urgent" icon={careHelp ? <Bell size={32} /> : <Heart size={32} />} badge={t.urgent} title={careHelp ? t.careHelpTitle : t.healthTitle}
-      sub={(careHelp ? t.careHelpWhen : t.healthWhen)(clockTime(api.timestamp, lang), t.ago(ageSeconds(api.timestamp, now)))} />
+      sub={(careHelp ? t.careHelpWhen : t.healthWhen)(clockTime(at, lang), t.ago(ageSeconds(at, now)))} />
     <div className="cg-body">
-      <p className="cg-p">{api.message}</p>
+      {api?.message && <p className="cg-p">{api.message}</p>}
       <p className="cg-small cg-muted">{careHelp ? t.careHelpWhy : t.healthWhy}</p>
       <div className="cg-grid-2">
         <CallMumButton variant="compact" />
       </div>
       {incident && <Ladder incident={incident} />}
       <div className="cg-bottom">
-        {api.acknowledged_at ? <div className="cg-done"><Check size={22} /><span><strong>{t.ackedHead}</strong> {t.ackedBody}</span></div> : <>
+        {api?.acknowledged_at ? <div className="cg-done"><Check size={22} /><span><strong>{t.ackedHead}</strong> {t.ackedBody}</span></div> : api ? <>
           {incident ? <p className="cg-small cg-muted">{t.ladderPlan(incident.call_after_s)}</p> : null}
           {state === 'failed' && <p role="alert" className="cg-error">{t.ackFail}</p>}
           <button type="button" className="cg-btn cg-btn-dark cg-btn-xl" disabled={state === 'saving'} onClick={() => void ack()}>{state === 'saving' ? t.acking : t.ack}</button>
-        </>}
+        </> : incident ? <p className="cg-small cg-muted">{t.ladderPlan(incident.call_after_s)}</p> : null}
       </div>
     </div>
   </>;
@@ -292,7 +297,7 @@ export function AlertScreen({ alertKey }: { alertKey: string | null }) {
   // Keep showing an acknowledged zone alert so the caregiver sees the confirmation.
   const [pinned] = useState(() => alerts.find((a) => a.key === alertKey) ?? null);
   const live = alerts.find((a) => a.key === alertKey);
-  const alert = live ?? ((pinned?.kind === 'zone' || pinned?.kind === 'health' || pinned?.kind === 'carehelp') && data.alerts.some((a) => a.id === pinned.apiAlert?.id) ? pinned : null);
+  const alert = live ?? ((pinned?.kind === 'zone' || pinned?.kind === 'health' || pinned?.kind === 'carehelp') && (!pinned.apiAlert || data.alerts.some((a) => a.id === pinned.apiAlert?.id)) ? pinned : null);
   if (!alert) return <div className="cg-page"><BackBar label={t.backToMap} /><p className="cg-p cg-empty">{t.noAlerts}</p></div>;
   return <div className="cg-page cg-page-flush">
     {alert.kind === 'zone' && <ZoneAlert alert={alert} />}

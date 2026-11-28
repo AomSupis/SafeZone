@@ -8,7 +8,7 @@ import { localise } from './patient';
 import { clockNow, clockSpeed, isDemoClock, syncClock, type ClockInfo } from './clock';
 import { apiFetch, apiFetchOptional, errorMessage, isAbort, paths, type AskResponse, type ContactsResponse, type Incident, type OutingsResponse, type PlacesResponse, type ZonesResponse } from '../api';
 import { outingAlertSpecs, type Outing, type OutingAlertKind, type OutingInput } from './outings';
-import { outingAlerts, pendingApiAlert } from './bell';
+import { attachedHelpAlert, outingAlerts, pendingApiAlert } from './bell';
 
 export type { Outing, OutingInput } from './outings';
 
@@ -223,6 +223,8 @@ export function activeAlerts(data: Snapshot, now: number, dismissed: Set<string>
   const out: UiAlert[] = [];
   const pending = pendingApiAlert(data.alerts);
   if (pending) out.push(pending);
+  const attached = attachedHelpAlert(data.alerts, data.incidents, dismissed);
+  if (attached) out.push(attached);
   if (data.latest && isStale(data.latest, now)) {
     const key = `signal-${data.latest.id}`;
     if (!dismissed.has(key)) out.push({ kind: 'signal', key, since: data.latest.timestamp });

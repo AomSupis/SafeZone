@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {DICTS} from '../lib/caregiver/i18n.ts';
-import {bellAlerts, isActNow, outingAlerts, pendingApiAlert} from '../lib/caregiver/bell.ts';
+import {attachedHelpAlert, bellAlerts, isActNow, outingAlerts, pendingApiAlert} from '../lib/caregiver/bell.ts';
 import {homeBanner} from '../lib/caregiver/home-banner.ts';
 import {outingAlertSpecs} from '../lib/caregiver/outings.ts';
 
@@ -92,4 +92,37 @@ test('the bell, the Home banner and the Home badge all read the act-now list', (
   const screen = read('../components/caregiver/Alerts.tsx');
   assert.match(screen, /const live = alerts\.find\(\(a\) => a\.key === alertKey\)/);
   assert.match(screen, /if \(!alert\) return <div className="cg-page"><BackBar label=\{t\.backToMap\} \/><p className="cg-p cg-empty">\{t\.noAlerts\}<\/p><\/div>/);
+});
+
+const incident = (over = {}) => ({
+  id: 7, patient_id: 'demo', alert_id: 1, status: 'open', stage: 'replied', state: 'replied',
+  opened_at: '2026-11-28T10:00:00Z', found_at: null, found_by: null, call_due_at: null, call_after_s: 300, mock: true,
+  allowed_actions: ['reply', 'found'],
+  steps: [
+    {kind: 'line', at: '2026-11-28T10:00:00Z', delivery: 'mock', note: 'LINE', by: null, deliveries: []},
+    {kind: 'reply', at: '2026-11-28T10:02:00Z', delivery: null, note: 'dashboard replied', by: 'dashboard', deliveries: []},
+    {kind: 'care_help', at: '2026-11-28T10:03:00Z', delivery: 'mock', note: 'she asked for help', by: null, deliveries: []},
+  ],
+  ...over,
+});
+
+test('help attached to an acknowledged incident shows a bell row; a repeat does not add another', () => {
+  const acked = apiAlert({acknowledged_at: '2026-11-28T10:02:00Z'});
+  const row = attachedHelpAlert([acked], [incident()]);
+  assert.equal(row.kind, 'carehelp');
+  assert.equal(row.key, 'carehelp-incident-7');
+  assert.equal(row.since, '2026-11-28T10:03:00Z');
+  const bell = bellAlerts([pendingApiAlert([acked]), row].filter(Boolean));
+  assert.deepEqual(bell.map((a) => a.kind), ['carehelp']);
+  assert.equal(homeBanner(t, bell).key, 'carehelp-incident-7');
+  // Idempotent: one row per open incident, gone once dismissed or the incident is Found.
+  assert.equal(attachedHelpAlert([acked], [incident(), incident({id: 7})]).key, 'carehelp-incident-7');
+  assert.equal(attachedHelpAlert([acked], [incident()], new Set(['carehelp-incident-7'])), null);
+  assert.equal(attachedHelpAlert([acked], [incident({status: 'found', state: 'found'})]), null);
+});
+
+test('attached help stays out of the bell while the original alert is still unacked, or when a care_help alert already exists', () => {
+  assert.equal(attachedHelpAlert([apiAlert()], [incident()]), null);
+  const own = apiAlert({id: 2, kind: 'care_help', acknowledged_at: null});
+  assert.equal(attachedHelpAlert([apiAlert({acknowledged_at: 'T'}), own], [incident({alert_id: 1})]), null);
 });

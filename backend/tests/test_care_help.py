@@ -227,3 +227,35 @@ def test_after_found_a_repeat_inside_the_cooldown_stays_quiet(client):
     reading(client)
     say(client, sid, 'I need help', 'm2')
     assert [i['status'] for i in incidents(client)] == ['found']
+
+
+def test_help_on_an_acknowledged_incident_attaches_and_does_not_rearm(client):
+    """N2: a help phrase on an already-acknowledged zone incident still attaches a care_help LINE wave.
+
+    Re-arming the call is skipped: the ladder has no replied→line_sent transition, and call_due_at is
+    computed from the original LINE step, so flipping the state back would fire the call immediately.
+    The bell row for this case is covered by the frontend attachedHelpAlert tests.
+    """
+    client.put(f'/patients/{P}/safe-zones', json={'zones': [{'name': 'Home', 'latitude': 0, 'longitude': 0, 'radius_m': 100}]})
+    now = datetime.now(timezone.utc)
+    reading(client, 0.0, now - timedelta(seconds=20))
+    reading(client, 0.01, now - timedelta(seconds=10))
+    zone = incidents(client)
+    assert len(zone) == 1 and zone[0]['state'] == 'line_sent'
+    alert = client.get(f'/patients/{P}/alerts').json()[0]
+    assert client.post(f"/patients/{P}/alerts/{alert['id']}/acknowledge").status_code == 200
+    assert incidents(client)[0]['state'] == 'replied'
+    sid = session(client)
+    say(client, sid, 'I need help', 'm1')
+    after = incidents(client)
+    assert [i['id'] for i in after] == [zone[0]['id']]
+    kinds, deliveries = line_waves(after[0])
+    assert kinds == ['line', 'care_help'] and deliveries == 2 * recipients(client)
+    assert after[0]['state'] == 'replied' and after[0]['call_due_at'] is None
+    assert not any(s['kind'] == 'call' for s in after[0]['steps'])
+    # A repeat is idempotent: no second care_help wave, still no call.
+    say(client, sid, 'I need help', 'm2')
+    again = incidents(client)[0]
+    assert line_waves(again) == (kinds, deliveries) and again['state'] == 'replied'
+    # There is still no unacked API alert (a location can only carry one); the bell uses the attached step.
+    assert not [a for a in client.get(f'/patients/{P}/alerts').json() if not a['acknowledged_at']]
