@@ -654,3 +654,175 @@ forecasts, 284 current-cell forecasts and 2,476 transitions with insufficient
 history. Overall top-one accuracy increased from 43.5% to 54.4% at 43.5% coverage.
 Top-three accuracy decreased from 87.4% to 87.0%. Coverage for wandering walks was
 22.9%. The experiment measures cell transitions on shared synthetic route templates.
+
+## Demo role selection and login
+
+The shared `BrandLogo` component uses the team's supplied light artwork on role
+selection/login, patient and caregiver screens, Check-in, conversation/reports,
+the companion response page, demo console and simulator. The logo and favicon
+assets under `frontend/public/brand` embed the provided JPEG unchanged inside SVG
+viewports selecting only the light artwork. This preserves the supplied lettering
+and proportions; these assets contain raster artwork rather than traced vectors.
+
+Open http://localhost:3000/ to choose **I'm receiving care** or **I'm a caregiver**.
+Continue to **Log in** or **Register**, enter a demo display name, and open the
+matching home. No real account is created; there is no password verification or
+backend authorization. The role and display name live in sessionStorage for the
+current tab. Refresh preserves the profile; Log out clears it and returns to role
+selection. These profiles do not change or bind the shared synthetic patient data.
+
+The caregiver map's bottom controls can be dragged down from the grip to reveal
+the map, or dragged up to restore. Clicking the grip also toggles the panel;
+Arrow Up/Down and Home/End work when the grip has keyboard focus. The panel body
+scrolls independently, and collapsed controls are removed from keyboard navigation.
+Map padding and the locate button follow the visible panel height. The map fits
+the available screen, including the demo profile and logo bars.
+
+The receiving-care home at `/patient` opens the voice care companion and the
+shared Check-in feed. `/caregiver`
+retains the existing caregiver features and shows explicitly shared summaries.
+The `/demo` console embeds `/caregiver?preview=1` without a login profile so the
+presentation still works. This preview is not an authentication or security feature.
+
+VS Code launch targets: **SafeZone: App login** opens the new entry; **SafeZone:
+Demo map** opens the existing console. Both use the local backend/frontend tasks.
+
+## Shared Check-in feed (local demo)
+
+The receiving-care home now calls the former **My day** entry **Check-in** (Thai:
+**เช็กอิน**). The caregiver map has a matching Check-in button. Both open the same
+patient_001 feed: either role can post text, photos and videos, and comment on any
+post. New posts and comments refresh every five seconds. Older posts can be loaded
+with the pagination button. English/Thai switching follows the app preference.
+
+A post may contain text (up to 4,000 characters), attachments, or both. Up to four
+attachments of 25 MiB each are accepted: JPEG, PNG, WebP, GIF, MP4, WebM and MOV.
+Videos use the browser's native player; codec playback support depends on the
+browser. Comments accept up to 2,000 characters. Empty posts/comments are rejected;
+upload errors retain the draft. Client-generated request IDs prevent retry duplicates.
+
+Check-in posts/comments are stored in the existing SQLite database. Media files are
+stored under backend/checkin-media by default (ignored by Git). GPS_DB_PATH also
+controls the default media parent; CHECKIN_MEDIA_PATH can override the media folder.
+Restarting the API does not erase posts/media. Reset demo resets GPS/outing data,
+not check-in posts. Nothing is uploaded to an external storage service.
+
+API routes:
+- GET /patients/{patient_id}/checkins?limit=50&before_id=123
+- POST /patients/{patient_id}/checkins (multipart: author_name, author_role, client_id,
+  optional text, repeated files)
+- POST /patients/{patient_id}/checkins/{post_id}/comments (JSON: author_name,
+  author_role, client_id, text)
+- GET /patients/{patient_id}/checkins/media/{media_id} (supports video range requests)
+
+As with the rest of this prototype, role/name fields are demo labels, not verified
+identities or access control. Both demo roles share the synthetic care circle.
+Run `python -m pytest backend/tests -q` for the API regression suite, including
+check-in persistence, patient scoping, media validation, range reads and retries.
+
+## Voice care companion (demo)
+
+The patient home has one companion card, combining the invitation and voice entry.
+The small settings button contains the optional check-in times. Invitations only
+update while the page is open, respect quiet hours 22:00–07:00 Asia/Bangkok, and can
+be delayed or dismissed. An unanswered invitation never triggers an alert.
+
+Open the companion, start a conversation, then tap **Start voice conversation**.
+Allow microphone access in the browser. The assistant reads its greeting aloud,
+listens to one turn, responds aloud and listens again. **Pause conversation** turns
+off listening; leaving the screen or hiding the tab also stops it. There is no
+typing box. The read-only transcript can be expanded, and the English/Thai language
+switch selects the recognition and speech language. If speech fails, the reply
+remains visible. Failed requests retain the recognized message for an explicit retry.
+Browser speech recognition/synthesis support, available voices and connectivity
+vary. Try Chrome if recognition is unavailable. The browser speech service may send
+audio to its own provider; the SafeZone backend receives and stores transcribed
+text, not microphone recordings.
+
+Without an API key replies are a clearly labeled **scripted demo**, with warm
+responses and optional questions about daily life. These replies do not use a model.
+For actual model replies, put `OPENAI_API_KEY` in the ignored `backend/.env`,
+optionally set `SAFEZONE_AI_MODEL`, and restart the backend. The key stays on the
+server. Each conversation requires explicit online consent; only that conversation
+text is sent to OpenAI, with `store: false`. Failed online requests report an error
+instead of silently switching engines. The online adapter is covered by a mocked
+test; a real provider request requires local credentials.
+
+Finishing a conversation creates a persistent, private summary from the person's
+own transcribed replies. Topic matching links exact quotes and repeated mentions,
+retains unmatched words, and identifies unmentioned topics as unknown. This is not
+a diagnosis, medical risk score or clinical assessment. The person reviews the
+summary and explicitly confirms sharing before it appears in caregiver reports.
+Caregivers see a daily Overall report followed by conversation history. The daily
+overview includes all shared summaries from the selected patient day (Asia/Bangkok),
+independent of the recent-history page limit. It selects up to three representative
+patient replies, retains attribution/negative wording, suggests a gentle follow-up,
+and keeps unmentioned topics unknown. This is a deterministic evidence summary,
+not a model-generated clinical interpretation. History uses a date-grouped list
+with Today/All filters and automatic refresh. Each row opens a separate detail
+view. Summary-only records use a simple text list; full conversations group
+consecutive turns by speaker. Mode and sharing notes are kept in the detail view.
+
+New sharing confirmation explicitly includes the summary and the full patient/AI
+transcript. A separate persisted transcript-sharing timestamp gates the caregiver
+conversation endpoint. Existing summary-only shares stay summary-only after upgrade;
+the patient can separately confirm sharing the full conversation from their summary.
+Patients can preview the complete transcript before sharing. Caregivers can mark
+history entries as reviewed. No call or external
+notification is sent. As elsewhere, this demo uses a shared synthetic patient and
+has no authenticated access control; private/share states demonstrate the workflow.
+
+### Live Thai / English voice API
+
+The companion also supports direct speech-to-speech through OpenAI Realtime over
+WebRTC. Unlike the scripted demo, this uses microphone media and streamed model
+audio, without browser SpeechRecognition or operating-system TTS. Thai is selected
+by the app's Thai language switch. The model uses a gentle care-companion prompt,
+semantic turn detection with low eagerness, and allows interruption.
+
+1. Create your own OpenAI project API key. If a key has been posted in a chat or
+   elsewhere, revoke it and create a new one. Never paste a key into the frontend.
+2. Fill the ignored `backend/.env` locally (a blank template is prepared):
+
+   ```dotenv
+   OPENAI_API_KEY=your_new_key_here
+   SAFEZONE_REALTIME_MODEL=gpt-realtime-2.1-mini
+   SAFEZONE_REALTIME_VOICE=marin
+   SAFEZONE_TRANSCRIBE_MODEL=gpt-live-transcribe
+   ```
+
+3. Restart the backend. Open the companion and choose **Start another conversation**
+   if an earlier scripted conversation is restored. Enable **Use live AI voice**,
+   review the audio-sharing and paid-API consent, and start the conversation.
+4. Tap **Start talking**, allow microphone access, and speak Thai. **End voice call**
+   closes the peer connection, stops microphone tracks and requests a server-side
+   hangup. A hidden tab or leaving the screen also stops the call. Each browser call
+   ends after ten minutes; this client limit is not an account billing limit.
+
+The server exchanges an SDP offer at `/v1/realtime/calls`; it never returns the
+project key to the browser. Paid call creation accepts only this demo's localhost
+frontend origins and is rate limited. API key/quota/configuration failures are
+shown as errors, without provider response bodies or a silent scripted fallback.
+A configured key is not necessarily valid or funded: a real call must confirm that.
+
+Final audio transcripts are saved with idempotent item IDs and conversation order,
+including when ASR arrives after the assistant's answer. Failed saves stop the call
+and retain a retry queue in this tab's sessionStorage. Reports wait for saved
+transcripts and a stopped connection. Transcription failures/incomplete turns are
+shown; missing speech is not invented. Transcripts may contain recognition errors,
+and reports retain their existing explicit review/share workflow. SafeZone does not
+save microphone recordings; audio is transmitted to OpenAI during the call.
+
+Reference: [WebRTC](https://developers.openai.com/api/docs/guides/voice-webrtc?api=realtime),
+[Realtime conversations](https://developers.openai.com/api/docs/guides/realtime-conversations),
+[model](https://developers.openai.com/api/docs/models/gpt-realtime-2.1-mini).
+The adapter and transport lifecycle have mocked regression coverage. Live Thai
+voice quality, microphone playback and paid provider access require a valid key and
+manual microphone testing. This remains a local demonstration with synthetic data.
+
+Regression checks from the repository root:
+
+```bash
+python -m pytest backend/tests -q
+node --experimental-strip-types --test frontend/tests/*.test.mjs
+```
