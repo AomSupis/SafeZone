@@ -90,7 +90,7 @@ test('the bell, the Home banner and the Home badge all read the act-now list', (
   assert.match(home, /go\(\{ name: 'alert', key: alerts\[0\]\?\.key \?\? null \}\)/);
   // A detour or signal key opened from an old link finds nothing and shows the empty state.
   const screen = read('../components/caregiver/Alerts.tsx');
-  assert.match(screen, /const live = alerts\.find\(\(a\) => a\.key === alertKey\)/);
+  assert.match(screen, /const pick = \(key: string \| null \| undefined\) => \(key \? alerts\.find\(\(a\) => a\.key === key\) : alerts\[0\]\)/);
   assert.match(screen, /if \(!alert\) return <div className="cg-page"><BackBar label=\{t\.backToMap\} \/><p className="cg-p cg-empty">\{t\.noAlerts\}<\/p><\/div>/);
 });
 
