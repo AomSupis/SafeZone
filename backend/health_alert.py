@@ -115,12 +115,7 @@ def evaluate(db: sqlite3.Connection, patient_id: str, now: datetime, *, demo: bo
               iso(now), opened['id'], bpm)
         return 'attached'
 
-    # B2: Found restarts the cooldown. A walk that keeps going after Found must not open a fresh incident at
-    # last_alerted_at + cooldown, which was counted from the original raise, long before Found.
-    found = [parse_ts(r['found_at']) for r in db.execute(
-        "SELECT found_at FROM incidents WHERE patient_id=? AND status='found' AND found_at IS NOT NULL", (patient_id,))]
-    stamps = ([parse_ts(last_alerted)] if last_alerted else []) + found
-    if stamps and (now - max(stamps)).total_seconds() < cooldown_s():
+    if last_alerted and (now - parse_ts(last_alerted)).total_seconds() < cooldown_s():
         return 'cooldown'
 
     if not readings or readings[0].location_id == 0:
