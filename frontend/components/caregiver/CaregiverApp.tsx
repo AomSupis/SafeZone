@@ -16,7 +16,7 @@ import { OutingForm, OutingsScreen } from './Outings';
 const LANG_KEY = 'safezone.lang';
 
 export default function CaregiverApp() {
-  const { data: raw, error, loaded, now, acknowledge, saveZones, savePlaces, saveContacts, saveOuting, outingEvent, askCompanion } = useSafeZone();
+  const { data: raw, error, loaded, now, markFound, acknowledge, saveZones, savePlaces, saveContacts, saveOuting, outingEvent, askCompanion } = useSafeZone();
   const [lang, setLangState] = useState<Lang>('en');
   const [stack, setStack] = useState<Screen[]>([{ name: 'home' }]);
   const [dismissed, setDismissed] = useState<Set<string>>(() => new Set());
@@ -41,7 +41,7 @@ export default function CaregiverApp() {
   const data = useMemo(() => localiseData(raw, lang), [raw, lang]);
   const alerts = useMemo(() => activeAlerts(data, now, dismissed), [data, now, dismissed]);
 
-  const ctx = { t: DICTS[lang], lang, setLang, data, error, loaded, now, alerts, dismiss, acknowledge, saveZones, savePlaces, saveContacts, saveOuting, outingEvent, askCompanion, go, back };
+  const ctx = { t: DICTS[lang], lang, setLang, data, error, loaded, now, alerts, dismiss, markFound, acknowledge, saveZones, savePlaces, saveContacts, saveOuting, outingEvent, askCompanion, go, back };
   const screen = stack[stack.length - 1];
 
   return <AppContext.Provider value={ctx}>

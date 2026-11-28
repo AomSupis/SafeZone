@@ -3,12 +3,14 @@
 // Needs the API started with SAFEZONE_DEMO=1 so time can be sped up.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import maplibregl from 'maplibre-gl';
-import { API, PATIENT_ID, PATIENT_TZ } from '../../lib/caregiver/config';
+import { PATIENT_ID, PATIENT_TZ } from '../../lib/caregiver/config';
+import { apiFetch, errorMessage } from '../../lib/api';
 import { clockNow, clockSpeed, isDemoClock, syncClock, type ClockInfo } from '../../lib/caregiver/clock';
 import type { Outing, OutingInput } from '../../lib/caregiver/outings';
 import type { Zone, Risk, Location } from '../../lib/caregiver/data';
 import { awayHeading, demoSecondsToHhmmss, idle, metres, offset, startRoute, startWander, step, tickPlan, type Coord, type Mode, type Walker } from '../../lib/demo/engine';
 import { fetchRoute } from '../../lib/demo/routing';
+import { nextStamp } from '../../lib/demo/stamp';
 import { SCENARIOS, dueSteps, type CompanionAction, type Scenario } from '../../lib/demo/scenarios';
 import { HOME_AT, PEOPLE, PLACES, person, place as placeById, type PersonId } from '../../lib/caregiver/patient';
 import { zonedIso, zonedParts } from '../../lib/caregiver/outings';
@@ -37,14 +39,9 @@ function zoneFeatures(zones: Zone[], outings: Outing[]): GeoJSON.FeatureCollecti
   return { type: 'FeatureCollection', features: rings.map((r) => ({ type: 'Feature', properties: { temporary: r.temporary }, geometry: { type: 'Polygon', coordinates: [r.ring] } })) };
 }
 
-async function call<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
-  const response = await fetch(`${API}${path}`, { method, cache: 'no-store', headers: body ? { 'Content-Type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined });
-  if (!response.ok) {
-    let detail = `HTTP ${response.status}`;
-    try { const j = await response.json(); if (typeof j.detail === 'string') detail = j.detail; } catch { /* keep the status */ }
-    throw new Error(detail);
-  }
-  return (await response.json()) as T;
+/** Thin wrapper over the shared API client; errors carry the API's own `detail` text. */
+function call<T>(path: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE' = 'GET', body?: unknown): Promise<T> {
+  return apiFetch<T>(path, { method, body });
 }
 
 export default function DemoConsole() {
@@ -98,7 +95,7 @@ export default function DemoConsole() {
   const setMode = (m: Mode) => { modeRef.current = m; setModeState(m); };
 
   const post = useCallback(async (at: Coord, accuracy = 8) => {
-    lastStamp.current = Math.max(clockNow(), lastStamp.current + 1);
+    lastStamp.current = nextStamp(clockNow(), lastStamp.current);
     await call('/locations', 'POST', { patient_id: PATIENT_ID, latitude: at[1], longitude: at[0], timestamp: new Date(lastStamp.current).toISOString(), accuracy_m: accuracy, scenario: 'normal' });
   }, []);
 
@@ -196,6 +193,8 @@ export default function DemoConsole() {
   }, []);
 
   const resetDemo = useCallback(async () => {
+    // B2: the API clock goes back to wall time on reset, so forget the last (sped-up) stamp too.
+    lastStamp.current = 0;
     setBusy('reset'); setError('');
     try {
       scenario.current = null; setRunning(null); outingRef.current = null; signalOff.current = false; setSignal(true);
@@ -328,7 +327,7 @@ export default function DemoConsole() {
         p.alerts = open;
         setError((e) => (e.startsWith('Cannot reach') ? '' : e));
       } catch (e) {
-        if (active) { setError(`Cannot reach the API at ${API}. ${e instanceof Error ? e.message : ''}`); }
+        if (active) { setError(errorMessage(e)); }
       } finally { if (active) timer = setTimeout(poll, 2000); }
     }
     void poll();
@@ -398,7 +397,7 @@ export default function DemoConsole() {
 
         <section>
           <h2>Time</h2>
-          <p className="dm-clock">{demoSecondsToHhmmss(now, PATIENT_TZ)} <span>{PATIENT_TZ}</span></p>
+          <p className="dm-clock" suppressHydrationWarning>{demoSecondsToHhmmss(now, PATIENT_TZ)} <span>{PATIENT_TZ}</span></p>
           <div className="dm-row" role="group" aria-label="Time speed">
             {SPEEDS.map((s) => <button key={s} disabled={disabled} className={speed === s ? 'on' : ''} onClick={() => void setClock(s)}>{s}x</button>)}
             <button disabled={disabled} className={speed === 0 ? 'on' : ''} onClick={() => void setClock(0)}>Pause</button>

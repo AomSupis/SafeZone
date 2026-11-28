@@ -5,6 +5,7 @@ import { Down, Phone, Plus, ShieldPlain } from './Icons';
 import { useApp } from './context';
 import { EMERGENCY_NUMBER, telHref } from '../../lib/caregiver/config';
 import type { EmergencyContact } from '../../lib/caregiver/data';
+import { ApiError } from '../../lib/api';
 
 const PHONE = /^\+?[0-9][0-9 ()-]{2,31}$/;
 const COLOURS = ['#5B6B8C', '#6E7F4E', '#7A6F68', '#8A5A44', '#4E6E7F'];
@@ -15,7 +16,7 @@ export default function Contacts() {
   const [note, setNote] = useState(() => data.helperNote);
   const [form, setForm] = useState({ name: '', role: '', phone: '', notes: '' });
   const [formError, setFormError] = useState<'' | 'name' | 'phone'>('');
-  const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle');
+  const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'failed' | 'off'>('idle');
   const changed = () => setStatus('idle');
 
   const move = (i: number, d: number) => {
@@ -34,7 +35,10 @@ export default function Contacts() {
   };
   async function save() {
     setStatus('saving');
-    try { await saveContacts(list, note.trim()); setStatus('saved'); } catch { setStatus('failed'); }
+    try { await saveContacts(list, note.trim()); setStatus('saved'); } catch (e) {
+      // 404 here means the API keeps contacts switched off (it only serves them with SAFEZONE_DEMO=1).
+      setStatus(e instanceof ApiError && e.status === 404 ? 'off' : 'failed');
+    }
   }
 
   const emergency = telHref(EMERGENCY_NUMBER);
@@ -96,6 +100,7 @@ export default function Contacts() {
 
     <div className="cg-bottom">
       {status === 'failed' && <p role="alert" className="cg-error">{t.zSaveFail}</p>}
+      {status === 'off' && <p role="alert" className="cg-error">{t.ecOff}</p>}
       <button type="button" className="cg-btn cg-btn-primary cg-btn-xl" disabled={status === 'saving'} onClick={() => void save()}>
         {status === 'saving' ? t.zSaving : status === 'saved' ? t.zSaved : t.ecSave}
       </button>

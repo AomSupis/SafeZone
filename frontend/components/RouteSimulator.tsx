@@ -4,8 +4,8 @@ import maplibregl from 'maplibre-gl';
 import type {Coordinate, RouteReading} from '../lib/simulator';
 import {HOME, USUAL_ROUTE, EXIT_ROUTE, DETOUR_ROUTE, assessRoutePoint, CONFIRM_READINGS, circle, distance, routeLength, sampleRoute} from '../lib/simulator';
 import AlertList from './AlertList';
+import {apiFetch, errorMessage, isAbort, paths, type StoredReading} from '../lib/api';
 
-const API=process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 type Risk={risk_level:string;geofence_state:string;reasons:string[];crossing:string|null;timestamp:string};
 type Mode='editing'|'starting'|'playing'|'paused'|'complete'|'error';
 type Run={patient:string;points:Coordinate[];next:number;accuracy:number;tolerance:number;generation:number};
@@ -126,11 +126,6 @@ export default function RouteSimulator() {
     playing.current=false;generation.current++;request.current?.abort();if(timer.current)clearTimeout(timer.current);
     setRouteReading(null);run.current=null;busy.current=false;setMode('editing');setRisk(null);setPatient(null);setTravelled([]);setProgress({sent:0,total:0});setError('');setPath(nextPath);
   }
-  async function api(url:string, options:RequestInit={}, signal?:AbortSignal) {
-    const response=await fetch(`${API}${url}`,{...options,signal,cache:'no-store'});
-    if(!response.ok)throw new Error(`Backend returned HTTP ${response.status}. Check that the API is running on ${API}.`);
-    return response.json();
-  }
   async function tick() {
     const current=run.current;
     if(!current||!playing.current||busy.current)return;
@@ -138,18 +133,18 @@ export default function RouteSimulator() {
     const controller=new AbortController();request.current=controller;
     try {
       const p=current.points[current.next];
-      await api('/locations',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({patient_id:current.patient,latitude:p[1],longitude:p[0],accuracy_m:current.accuracy,timestamp:new Date().toISOString(),scenario:'normal'})},controller.signal);
+      await apiFetch<StoredReading>(paths.locations(),{method:'POST',body:{patient_id:current.patient,latitude:p[1],longitude:p[0],accuracy_m:current.accuracy,timestamp:new Date().toISOString(),scenario:'normal'},signal:controller.signal});
       if(current.generation!==generation.current)return;
       // The sample was accepted: never resend it if fetching the assessment fails.
       current.next++;
       setRouteReading(previous => assessRoutePoint(previous, p, current.accuracy, current.tolerance));
       setTravelled(current.points.slice(0,current.next));setProgress({sent:current.next,total:current.points.length});
-      const assessment=await api(`/patients/${current.patient}/risk`,{},controller.signal) as Risk;
+      const assessment=await apiFetch<Risk>(paths.risk(current.patient),{signal:controller.signal});
       if(current.generation!==generation.current)return;
       setRisk(assessment);setError('');
       if(current.next===current.points.length){playing.current=false;setMode('complete');}
     } catch(e) {
-      if(current.generation===generation.current){playing.current=false;setMode('error');setError(e instanceof Error?e.message:'Cannot reach backend.');}
+      if(current.generation===generation.current&&!isAbort(e)){playing.current=false;setMode('error');setError(errorMessage(e,'Cannot reach backend.'));}
     } finally {
       if(current.generation===generation.current){busy.current=false;if(playing.current)timer.current=setTimeout(()=>void tick(),paceRef.current);}
     }
@@ -162,10 +157,10 @@ export default function RouteSimulator() {
     const id=`sim_${crypto.randomUUID().replaceAll('-','')}`;
     const controller=new AbortController();request.current=controller;
     try {
-      await api(`/patients/${id}/safe-zones`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({zones:[{name:'Playground safe zone',latitude:HOME[1],longitude:HOME[0],radius_m:radius}]})},controller.signal);
+      await apiFetch(paths.safeZones(id),{method:'PUT',body:{zones:[{name:'Playground safe zone',latitude:HOME[1],longitude:HOME[0],radius_m:radius}]},signal:controller.signal});
       if(token!==generation.current)return;
       run.current={patient:id,points,next:0,accuracy,tolerance,generation:token};setPatient(id);setProgress({sent:0,total:points.length});playing.current=true;setMode('playing');void tick();
-    }catch(e){if(token===generation.current){setMode('error');setError(e instanceof Error?e.message:'Cannot reach backend.');}}
+    }catch(e){if(token===generation.current&&!isAbort(e)){setMode('error');setError(errorMessage(e,'Cannot reach backend.'));}}
   }
   function pause(){playing.current=false;if(timer.current)clearTimeout(timer.current);setMode('paused');}
   function fit(){const bounds=new maplibregl.LngLatBounds();[...path,...circle(HOME,radius)].forEach(p=>bounds.extend(p));map.current?.fitBounds(bounds,{padding:65,maxZoom:16,duration:600});}
@@ -191,7 +186,7 @@ export default function RouteSimulator() {
     <button className="sim-primary" disabled={mode==='starting'||(mode!=='playing'&&sampleRoute(path).length===0)} onClick={()=>mode==='playing'?pause():void play()}>{mode==='starting'?'Preparing…':mode==='playing'?'Pause walk':mode==='paused'?'Resume walk':mode==='complete'?'Replay as new run':'Play my walk'}</button>
     <progress max={progress.total||1} value={progress.sent}/><p className="sim-progress">{mode==='complete'?'Walk complete':mode==='paused'?'Paused · current request may finish':mode==='playing'?'Sending simulated GPS':mode==='starting'?'Creating a fresh simulation':'Draw a route, then press play'}{progress.total>0?` · ${progress.sent}/${progress.total} points`:''}</p>
     </section><section className={`sim-control-card sim-result ${risk?.risk_level==='REVIEW'?'review':''}`} aria-live="polite"><p className="eyebrow">02 · SYSTEM RESPONSE</p><h2>{status}</h2>{error?<p role="alert" className="warning">{error} Start the backend, then press play to retry with a new run.</p>:<p>{risk?.reasons.join(' ')||'Play your drawing to see the backend assess each GPS reading.'}</p>}{risk?.crossing&&<p className="sim-event">Zone {risk.crossing} detected</p>}{risk&&<p className="muted">Last assessed {new Date(risk.timestamp).toLocaleTimeString()}</p>}<p className="muted">Caregiver alerts record confirmed safe-zone exits. Route feedback compares the walk with the purple line.</p></section>
-    {patient&&<section className="sim-control-card"><AlertList key={patient} api={API} patient={patient}/></section>}
+    {patient&&<section className="sim-control-card"><AlertList key={patient} patient={patient}/></section>}
     <p className="sim-footnote">Each playback creates a separate synthetic patient. Accelerated timing is for demonstration, not realistic walking-speed analysis.</p>
   </aside></div>;
 }

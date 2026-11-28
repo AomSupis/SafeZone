@@ -13,7 +13,7 @@ from zoneinfo import ZoneInfo
 
 from urllib.parse import parse_qs
 
-from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, field_validator
@@ -23,7 +23,10 @@ if __package__:
     envfile.load()
     from .clock import MAX_SPEED, clock
     from .geofencing import assess
-    from . import line_notify
+    from . import line_notify, health_sample, voice_checkin_contract
+    from .ladder import service as incidents, store as ladder_store
+    from .ladder.states import IllegalTransition
+    from .ladder.dispatcher import Dispatcher
     from .outings import due_prompts, iso, outing_zone, parse, status as outing_status
 else:
     import envfile
@@ -31,13 +34,29 @@ else:
     from clock import MAX_SPEED, clock
     from geofencing import assess
     import line_notify
+    from ladder import service as incidents, store as ladder_store
+    from ladder.states import IllegalTransition
+    from ladder.dispatcher import Dispatcher
+    import health_sample
+    import voice_checkin_contract
     from outings import due_prompts, iso, outing_zone, parse, status as outing_status
 
 DB_PATH = Path(os.environ.get('GPS_DB_PATH', str(Path(__file__).parent / 'gps.db')))
 DB_PATH.parent.mkdir(parents=True, exist_ok=True)
 LOCK = Lock()
+CALL_AFTER = int(os.environ.get("SAFEZONE_CALL_AFTER_S", "120"))
+# Sends ladder deliveries on its own thread (one per process: run a single uvicorn worker).
+dispatcher = Dispatcher(lambda: incidents.dispatch_pending(database, LOCK, incidents.notifiers, clock.now))
+def cors_origins():
+    origins = [entry.strip().removesuffix('/') for entry in os.environ.get('SAFEZONE_CORS_ORIGINS', '').split(',') if entry.strip()]
+    if any('*' in origin for origin in origins):
+        raise RuntimeError('Wildcard origins are not allowed')
+    return origins or ['http://localhost:3000', 'http://127.0.0.1:3000']
+
+
 app = FastAPI(title='Dementia Safety GPS Demo API', version='0.1.0')
-app.add_middleware(CORSMiddleware, allow_origins=['http://localhost:3000', 'http://127.0.0.1:3000'], allow_credentials=False, allow_methods=['GET', 'POST', 'PUT', 'DELETE'], allow_headers=['*'])
+app.include_router(voice_checkin_contract.router)
+app.add_middleware(CORSMiddleware, allow_origins=cors_origins(), allow_credentials=False, allow_methods=['GET', 'POST', 'PUT', 'DELETE'], allow_headers=['*'])
 
 @contextmanager
 def database():
@@ -80,6 +99,7 @@ with database() as db:
     )''')
     db.execute('CREATE INDEX IF NOT EXISTS idx_alerts_patient ON alerts(patient_id, id DESC)')
     db.execute('CREATE TABLE IF NOT EXISTS line_events (id TEXT PRIMARY KEY, received_at TEXT NOT NULL)')
+    ladder_store.create_tables(db)
     db.execute('''CREATE TABLE IF NOT EXISTS places (
         patient_id TEXT PRIMARY KEY, places_json TEXT NOT NULL
     )''')
@@ -118,10 +138,12 @@ class LocationIn(BaseModel):
 
 @app.get('/health')
 def health():
-    return {'status': 'ok', 'mode': 'demo-only'}
+    return {'status': 'ok', 'mode': 'demo-only', 'demo': clock.enabled}
 
 @app.post('/locations', status_code=201)
 def post_location(location: LocationIn):
+    if location.timestamp > clock.now() + timedelta(minutes=5):
+        raise HTTPException(status_code=422, detail='timestamp is more than 5 minutes in the future')
     with LOCK, database() as db:
         cur = db.execute('''INSERT INTO gps_locations
             (patient_id, latitude, longitude, timestamp, accuracy_m, scenario)
@@ -166,11 +188,13 @@ def post_location(location: LocationIn):
             VALUES (?, ?, ?, ?, ?, ?)''', (location_id, location.patient_id, timestamp, revision,
                                          result['geofence_state'], json.dumps(result)))
         if result['crossing'] == 'exit':
-            db.execute('''INSERT INTO alerts (patient_id, location_id, timestamp, message)
+            alert = db.execute('''INSERT INTO alerts (patient_id, location_id, timestamp, message)
                 VALUES (?, ?, ?, ?)''', (location.patient_id, location_id, timestamp,
                                         result['reasons'][0]))
+            incidents.open_for_exit(db, location.patient_id, alert.lastrowid, clock.now())
         db.commit()
-        return {'id': location_id, 'status': 'stored'}
+    dispatcher.kick()  # deliveries are sent by the background thread; this reading never waits on a notifier
+    return {'id': location_id, 'status': 'stored'}
 
 def get_rows(query, parameters=()):
     with database() as db:
@@ -287,7 +311,12 @@ class EmergencyContactList(BaseModel):
     helper_note: str = Field(default='', max_length=500)
 
 
-@app.put('/patients/{patient_id}/contacts')
+def require_demo_for_private():
+    if not clock.enabled:
+        raise HTTPException(status_code=404, detail='Contacts are only served when the API runs with SAFEZONE_DEMO=1.')
+
+
+@app.put('/patients/{patient_id}/contacts', dependencies=[Depends(require_demo_for_private)])
 def set_contacts(patient_id: str, config: EmergencyContactList):
     require_patient_id(patient_id)
     contacts = [contact.model_dump() for contact in config.contacts]
@@ -298,7 +327,7 @@ def set_contacts(patient_id: str, config: EmergencyContactList):
     return {'patient_id': patient_id, 'contacts': contacts, 'helper_note': config.helper_note}
 
 
-@app.get('/patients/{patient_id}/contacts')
+@app.get('/patients/{patient_id}/contacts', dependencies=[Depends(require_demo_for_private)])
 def get_contacts(patient_id: str):
     rows = get_rows('SELECT * FROM emergency_contacts WHERE patient_id=?', (patient_id,))
     if not rows:
@@ -338,6 +367,12 @@ def acknowledge_alert(patient_id: str, alert_id: int):
             (clock.now().isoformat(timespec='microseconds'), alert_id, patient_id))
         if cur.rowcount == 0:
             raise HTTPException(status_code=404, detail='Alert not found for this patient')
+        # Later exits join the open incident under their own alert id, so match the patient's open incident,
+        # not the alert id. Alerts older than that incident (from a closed one) don't count as a reply to it.
+        incident = db.execute("SELECT id FROM incidents WHERE patient_id=? AND status='open' AND alert_id<=?",
+                              (patient_id, alert_id)).fetchone()
+        if incident:
+            incidents.reply(db, incident['id'], 'dashboard', clock.now())
         row = dict(db.execute('SELECT * FROM alerts WHERE id=? AND patient_id=?',
                               (alert_id, patient_id)).fetchone())
         db.commit()
@@ -741,6 +776,9 @@ def demo_reset(body: DemoReset = DemoReset()):
     require_demo()
     with LOCK, database() as db:
         pid = body.patient_id
+        db.execute('DELETE FROM incident_deliveries WHERE incident_id IN (SELECT id FROM incidents WHERE patient_id=?)', (pid,))
+        db.execute('DELETE FROM incident_steps WHERE incident_id IN (SELECT id FROM incidents WHERE patient_id=?)', (pid,))
+        db.execute('DELETE FROM incidents WHERE patient_id=?', (pid,))
         db.execute('DELETE FROM alerts WHERE patient_id=?', (pid,))
         db.execute('DELETE FROM risk_assessments WHERE patient_id=?', (pid,))
         db.execute('DELETE FROM gps_locations WHERE patient_id=?', (pid,))
@@ -753,3 +791,127 @@ def demo_reset(body: DemoReset = DemoReset()):
     if body.reset_clock:
         clock.reset()
     return clock.snapshot()
+
+
+class IncidentActor(BaseModel):
+    by: str = Field(min_length=1, max_length=64)
+
+
+def incident_row(db, patient_id, incident_id):
+    row = db.execute('SELECT * FROM incidents WHERE patient_id=? AND id=?', (patient_id, incident_id)).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail='Incident not found for this patient')
+    return row
+
+
+@app.get('/patients/{patient_id}/health/sample')
+def get_health_sample(patient_id: str):
+    require_patient_id(patient_id)
+    return health_sample.sample(patient_id, clock.now())
+
+
+class RecipientIn(BaseModel):
+    id: str = Field(pattern=r'^[a-z0-9_-]{1,32}$')
+    name: str = Field(min_length=1, max_length=80)
+    relation: str = Field(max_length=80)
+    channels: list[Literal['line', 'call']] = Field(min_length=1)
+    line_user_id: str | None = Field(default=None, pattern=r'^U[0-9a-f]{32}$')
+    phone: str | None = Field(default=None, pattern=r'^\+?[0-9][0-9 ()-]{2,31}$')
+    priority: int = Field(ge=1, le=99)
+
+    @field_validator('channels')
+    @classmethod
+    def unique_channels(cls, value: list[str]) -> list[str]:
+        if len(value) != len(set(value)):
+            raise ValueError('channels must be unique')
+        return value
+
+class RecipientList(BaseModel):
+    recipients: list[RecipientIn] = Field(max_length=10)
+
+    @field_validator('recipients')
+    @classmethod
+    def unique_ids(cls, value: list[RecipientIn]) -> list[RecipientIn]:
+        if len({r.id for r in value}) != len(value):
+            raise ValueError('recipient ids must be unique')
+        return value
+
+def require_demo_for_recipients() -> None:
+    if not clock.enabled:
+        raise HTTPException(status_code=404, detail='Recipients are only served when the API runs with SAFEZONE_DEMO=1.')
+
+@app.get('/patients/{patient_id}/recipients', dependencies=[Depends(require_demo_for_recipients)])
+def get_recipients(patient_id: str):
+    from dataclasses import asdict
+    require_patient_id(patient_id)
+    with LOCK, database() as db:
+        items = ladder_store.recipients(db, patient_id)
+        return {'patient_id': patient_id, 'recipients': [asdict(r) for r in items], 'placeholder': items[0].placeholder}
+
+@app.put('/patients/{patient_id}/recipients', dependencies=[Depends(require_demo_for_recipients)])
+def set_recipients(patient_id: str, body: RecipientList):
+    require_patient_id(patient_id)
+    with LOCK, database() as db:
+        db.execute('DELETE FROM recipients WHERE patient_id=?', (patient_id,))
+        for r in body.recipients:
+            db.execute('INSERT INTO recipients VALUES (?, ?, ?, ?, ?, ?, ?, ?)', (patient_id, r.id, r.name, r.relation, json.dumps(r.channels), r.line_user_id, r.phone, r.priority))
+        db.commit()
+    return get_recipients(patient_id)
+
+def dispatch_ladder() -> None:
+    dispatcher.kick()
+
+@app.get('/patients/{patient_id}/incidents')
+def list_incidents(patient_id: str, status: Literal['open', 'found', 'all'] = 'all'):
+    require_patient_id(patient_id)
+    with LOCK, database() as db:
+        incidents.escalate_due(db, patient_id, clock.now(), CALL_AFTER)
+        db.commit()
+    dispatch_ladder()
+    with LOCK, database() as db:
+        rows = db.execute('SELECT * FROM incidents WHERE patient_id=? AND (? = ? OR status=?) ORDER BY julianday(opened_at) DESC, id DESC LIMIT 50', (patient_id, status, 'all', status)).fetchall()
+        return [incidents.render(db, row, CALL_AFTER) for row in rows]
+
+@app.post('/patients/{patient_id}/incidents/escalate')
+def escalate_incidents(patient_id: str):
+    require_patient_id(patient_id)
+    with LOCK, database() as db:
+        ids = incidents.escalate_due(db, patient_id, clock.now(), CALL_AFTER)
+        db.commit()
+    dispatch_ladder()
+    return {'escalated': ids}
+
+@app.get('/patients/{patient_id}/incidents/{incident_id}')
+def get_incident(patient_id: str, incident_id: int):
+    require_patient_id(patient_id)
+    with LOCK, database() as db:
+        incident_row(db, patient_id, incident_id)
+        incidents.escalate_due(db, patient_id, clock.now(), CALL_AFTER)
+        db.commit()
+    dispatch_ladder()
+    with LOCK, database() as db:
+        return incidents.render(db, incident_row(db, patient_id, incident_id), CALL_AFTER)
+
+@app.post('/patients/{patient_id}/incidents/{incident_id}/reply')
+def reply_incident(patient_id: str, incident_id: int, body: IncidentActor):
+    require_patient_id(patient_id)
+    with LOCK, database() as db:
+        incident_row(db, patient_id, incident_id)
+        try:
+            incidents.reply(db, incident_id, body.by, clock.now())
+        except IllegalTransition as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        db.commit()
+        return incidents.render(db, incident_row(db, patient_id, incident_id), CALL_AFTER)
+
+@app.post('/patients/{patient_id}/incidents/{incident_id}/found')
+def found_incident(patient_id: str, incident_id: int, body: IncidentActor):
+    require_patient_id(patient_id)
+    with LOCK, database() as db:
+        incident_row(db, patient_id, incident_id)
+        try:
+            incidents.mark_found(db, incident_id, body.by, clock.now())
+        except IllegalTransition as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        db.commit()
+        return incidents.render(db, incident_row(db, patient_id, incident_id), CALL_AFTER)
