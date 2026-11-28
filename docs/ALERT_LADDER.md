@@ -88,3 +88,29 @@ are per process, so several workers would each pick up and send the same pending
 TypeScript types: `Incident`, `IncidentStep`, `Delivery`, `Recipient` in `frontend/lib/api.ts`.
 The caregiver app's zone-alert screen shows the steps and a **Found** button (`components/caregiver/Alerts.tsx`).
 Sara owns the final Found UI and LINE mock visual; this is a working placeholder she can restyle.
+
+
+## Sample heart-rate alerts
+
+A sustained sample heart-rate spike uses the **same incident ladder** (LINE → call → Found). There is no second alert system.
+
+- **Threshold:** `clamp(resting_bpm + SAFEZONE_HR_MARGIN_BPM, FLOOR, CEILING)`. Defaults: margin 40, floor 100, ceiling 150.
+  The sample resting rate in the demo is 58–78 bpm. Adding 40 bpm is a clear elevation without waiting for a
+  clinical emergency zone. The floor stops a very low resting rate from warning in the 90s (walking should not
+  alert); the ceiling is a safety cap. Both, and the margin, are configurable by env. There is no fixed 110 bpm.
+- **Debounce and cooldown:** the spike must stay above the threshold for `SAFEZONE_HR_DEBOUNCE_S` (default 30 s)
+  on the API clock (so the demo clock speeds it up). After an incident is opened or a health step is attached,
+  `SAFEZONE_HR_COOLDOWN_S` (default 600 s) must pass before a **new** incident can open. Attaching to an already
+  open incident is once-only (idempotent).
+- **Stale data never alerts.** The signal-lost window is the same as Home (`8 s` in demo mode, `30 s` otherwise,
+  multiplied by the demo clock speed). The live HR number also freezes at the last reading so it cannot climb
+  during a lost signal.
+- **Idempotency:** one open incident per patient, as before. If a zone-exit incident is already open, the HR
+  spike attaches a `health` step and queues one round of LINE deliveries on that incident; it does not open a
+  second incident and does not add a second alert row. Repeated evaluations never duplicate the step.
+- **When it runs:** on each GPS ingest (`POST /locations`) and whenever incidents are listed or escalated
+  (the caregiver app's poll). `GET /patients/{id}/health/live` is read-only, so closing the Health tab does not
+  stop evaluation as long as readings (or the dashboard poll) continue.
+- **Labelling:** a new incident uses alert `kind=heart_rate` and a message that starts with "Sample heart-rate
+  alert" and "Not from a real device." The LINE step note says the same. The Health tab warning names who was
+  alerted from the incident (`Family alerted on LINE`, plus the usual mock wording when notifiers are mocks).

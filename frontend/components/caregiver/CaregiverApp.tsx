@@ -16,6 +16,7 @@ import { OutingForm, OutingsScreen } from './Outings';
 import CheckInFeed from '../checkins/CheckInFeed';
 import CaregiverReports from '../companion/CaregiverReports';
 import BrandLogo from '../brand/BrandLogo';
+import Health from './Health';
 
 
 export default function CaregiverApp() {
@@ -51,6 +52,7 @@ export default function CaregiverApp() {
         {screen.name === 'contacts' && <Contacts />}
         {screen.name === 'outings' && <OutingsScreen />}
         {screen.name === 'outing' && <OutingForm key={screen.id ?? 'new'} id={screen.id} />}
+        {screen.name === 'health' && <Health />}
       </div>
     </div>
   </AppContext.Provider>;

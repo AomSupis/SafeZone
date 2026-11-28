@@ -1,0 +1,187 @@
+// Health tab (Notion SZ-TASK-49): copy and pure helpers, shared by the caregiver screen and a future patient app.
+// No React and no caregiver context, so the node tests and either app can load this file directly.
+import type { HealthDay, HealthLive, HealthProviderView } from './api';
+
+export type HealthLang = 'en' | 'th';
+
+/** How often the tab asks for a new heart-rate tick (real ms). The value itself moves on the demo clock. */
+export const HEALTH_POLL_MS = 3000;
+/** Heart-rate ticks kept for the little trend line. */
+export const HR_TREND_MAX = 20;
+
+export type Activity = HealthLive['activity'];
+export type HrTick = { at: string; bpm: number };
+
+const en = {
+  title: 'Health',
+  open: 'Health',
+  back: 'Back to map',
+  sampleBadge: 'Sample',
+  sampleLabel: 'Sample data, not from a real device',
+  intro: 'A preview of how health readings could sit next to her location. No watch is connected.',
+  hrTitle: 'Heart rate',
+  bpm: 'bpm',
+  restingLine: (bpm: number) => `Resting usually about ${bpm} bpm`,
+  activity: { resting: 'Resting', walking: 'Walking', wandering: 'Out of her zone' } as Record<Activity, string>,
+  activityMoving: 'Out of her zone and moving',
+  live: 'Updates every few seconds',
+  hrWarnTitle: (threshold: number) => `Heart rate above ${threshold} bpm`,
+  hrWarnBody: 'Sample data, not from a real device.',
+  familyAlerted: 'Family alerted on LINE',
+  familyAlertedMock: 'Family alerted on LINE (mock, nothing was sent)',
+  thresholdLine: (threshold: number) => `Warning above ${threshold} bpm`,
+  hrUnavailable: 'Live heart rate unavailable. Showing the sample week only.',
+  stepsTitle: 'Steps',
+  stepsToday: 'Today',
+  stepsValue: (n: string) => `${n} steps`,
+  sleepTitle: 'Sleep',
+  sleepLast: 'Last night',
+  sleepValue: (h: number, m: number) => (m ? `${h} h ${m} min` : `${h} h`),
+  week: 'Last 7 days',
+  trendLabel: 'Recent heart-rate readings',
+  barsLabel: (title: string) => `${title}, last 7 days`,
+  connectTitle: 'Connect a device',
+  roadmap: 'Roadmap',
+  connectWhoop: 'Connect Whoop',
+  connectApple: 'Connect Apple Watch',
+  appleNote: 'Needs a native iOS app (HealthKit)',
+  connectGarmin: 'Connect Garmin',
+  garminNote: 'Official Health API, or a personal data export',
+  garminNotConfigured: 'Not configured',
+  garminConnected: 'Connected',
+  notYet: 'Not available yet',
+  thresholdsNote: "Thresholds to be confirmed by the team's health lead",
+  loading: 'Loading sample data…',
+  failed: 'Cannot load the sample health data. Start the backend.',
+};
+
+export type HealthDict = typeof en;
+
+const th: HealthDict = {
+  title: 'สุขภาพ',
+  open: 'สุขภาพ',
+  back: 'กลับไปที่แผนที่',
+  sampleBadge: 'ตัวอย่าง',
+  sampleLabel: 'ข้อมูลตัวอย่าง ไม่ได้มาจากอุปกรณ์จริง',
+  intro: 'ตัวอย่างการแสดงข้อมูลสุขภาพคู่กับตำแหน่งของแม่ ยังไม่ได้เชื่อมต่อนาฬิกา',
+  hrTitle: 'อัตราการเต้นของหัวใจ',
+  bpm: 'ครั้ง/นาที',
+  restingLine: (bpm) => `ขณะพักปกติราว ${bpm} ครั้ง/นาที`,
+  activity: { resting: 'กำลังพัก', walking: 'กำลังเดิน', wandering: 'อยู่นอกเขต' },
+  activityMoving: 'อยู่นอกเขตและกำลังเคลื่อนที่',
+  live: 'อัปเดตทุกไม่กี่วินาที',
+  hrWarnTitle: (threshold) => `หัวใจเต้นเกิน ${threshold} ครั้ง/นาที`,
+  hrWarnBody: 'ข้อมูลตัวอย่าง ไม่ได้มาจากอุปกรณ์จริง',
+  familyAlerted: 'แจ้งเตือนครอบครัวทาง LINE แล้ว',
+  familyAlertedMock: 'แจ้งเตือนครอบครัวทาง LINE แล้ว (จำลอง ไม่ได้ส่งจริง)',
+  thresholdLine: (threshold) => `เตือนเมื่อเกิน ${threshold} ครั้ง/นาที`,
+  hrUnavailable: 'ไม่มีข้อมูลหัวใจแบบสด แสดงเฉพาะข้อมูลตัวอย่างรายสัปดาห์',
+  stepsTitle: 'จำนวนก้าว',
+  stepsToday: 'วันนี้',
+  stepsValue: (n) => `${n} ก้าว`,
+  sleepTitle: 'การนอน',
+  sleepLast: 'เมื่อคืน',
+  sleepValue: (h, m) => (m ? `${h} ชม. ${m} นาที` : `${h} ชม.`),
+  week: '7 วันที่ผ่านมา',
+  trendLabel: 'ค่าหัวใจล่าสุด',
+  barsLabel: (title) => `${title} 7 วันที่ผ่านมา`,
+  connectTitle: 'เชื่อมต่ออุปกรณ์',
+  roadmap: 'แผนในอนาคต',
+  connectWhoop: 'เชื่อมต่อ Whoop',
+  connectApple: 'เชื่อมต่อ Apple Watch',
+  appleNote: 'ต้องใช้แอป iOS (HealthKit)',
+  connectGarmin: 'เชื่อมต่อ Garmin',
+  garminNote: 'Health API ทางการ หรือไฟล์ส่งออกข้อมูลส่วนตัว',
+  garminNotConfigured: 'ยังไม่ได้ตั้งค่า',
+  garminConnected: 'เชื่อมต่อแล้ว',
+  notYet: 'ยังไม่เปิดให้ใช้',
+  thresholdsNote: 'เกณฑ์ต่าง ๆ รอผู้ดูแลด้านสุขภาพของทีมยืนยัน',
+  loading: 'กำลังโหลดข้อมูลตัวอย่าง…',
+  failed: 'โหลดข้อมูลสุขภาพตัวอย่างไม่ได้ กรุณาเปิด backend',
+};
+
+export const HEALTH_DICTS: Record<HealthLang, HealthDict> = { en, th };
+
+/** The warning shows only for a fresh, above-threshold sample reading. Hidden when the signal is stale. */
+export function hrWarning(live: HealthLive | null, stale = false): boolean {
+  return !!live && live.sample === true && live.heart_rate.above_threshold && !stale && !live.stale;
+}
+
+export function activityLabel(h: HealthDict, activity: Activity, moving: boolean): string {
+  return activity === 'wandering' && moving ? h.activityMoving : h.activity[activity];
+}
+
+export function familyAlertLine(h: HealthDict, live: HealthLive | null): string | null {
+  if (!live?.alert) return null;
+  return live.alert.mock ? h.familyAlertedMock : h.familyAlerted;
+}
+
+/** Treat a live payload as stale the same way Home treats a lost GPS signal (`isStale(latest, now)`). */
+export function liveIsStale(live: HealthLive | null, now: number, isStale: (timestamp: string, now: number) => boolean): boolean {
+  if (!live) return false;
+  if (live.stale) return true;
+  return live.last_reading_at ? isStale(live.last_reading_at, now) : false;
+}
+
+/** Append a tick for the trend line. Same timestamp replaces the last tick; keeps the newest `max`. */
+export function pushTick(ticks: readonly HrTick[], tick: HrTick, max: number = HR_TREND_MAX): HrTick[] {
+  const last = ticks[ticks.length - 1];
+  const next = last && last.at === tick.at ? [...ticks.slice(0, -1), tick] : [...ticks, tick];
+  return next.slice(-max);
+}
+
+/** SVG polyline points for the trend, x from 0 to width, y inverted so higher bpm sits higher. */
+export function trendPoints(ticks: readonly HrTick[], width: number, height: number, floor = 50, ceil = 140): string {
+  if (!ticks.length) return '';
+  const span = Math.max(1, ceil - floor);
+  const step = ticks.length > 1 ? width / (ticks.length - 1) : 0;
+  return ticks.map((t, i) => {
+    const v = Math.min(ceil, Math.max(floor, t.bpm));
+    const y = height - ((v - floor) / span) * height;
+    return `${Math.round(i * step * 10) / 10},${Math.round(y * 10) / 10}`;
+  }).join(' ');
+}
+
+/** Bar heights (0–100) for a 7-day metric, scaled to the week's maximum. */
+export function weekBars(days: readonly HealthDay[], key: 'steps' | 'sleep_h'): number[] {
+  const values = days.map((d) => d[key]);
+  const top = Math.max(0, ...values);
+  return values.map((v) => (top > 0 ? Math.round((v / top) * 100) : 0));
+}
+
+/** 6.5 -> { h: 6, m: 30 }. */
+export function sleepParts(hours: number): { h: number; m: number } {
+  const total = Math.round(Math.max(0, hours) * 60);
+  return { h: Math.floor(total / 60), m: total % 60 };
+}
+
+export function formatSteps(n: number, lang: HealthLang): string {
+  return new Intl.NumberFormat(lang === 'th' ? 'th-TH' : 'en-GB').format(Math.round(n));
+}
+
+/** Short weekday for a YYYY-MM-DD date, read as a calendar date (no timezone shift). */
+export function weekday(date: string, lang: HealthLang): string {
+  const [y, m, d] = date.split('-').map(Number);
+  return new Intl.DateTimeFormat(lang === 'th' ? 'th-TH' : 'en-GB', { weekday: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, d)));
+}
+
+export type DeviceButtonKind = 'roadmap' | 'not_configured' | 'live';
+export type DeviceButton = {
+  id: 'whoop' | 'apple_watch' | 'garmin';
+  kind: DeviceButtonKind;
+  label: string;
+  note: string;
+  badge: string;
+  disabled: boolean;
+};
+
+/** Whoop and Apple Watch stay Roadmap. Garmin is live only when the backend provider is actually serving Garmin data. */
+export function deviceButtons(h: HealthDict, garmin: HealthProviderView['garmin'] | undefined | null): DeviceButton[] {
+  const live = garmin?.status === 'live';
+  return [
+    { id: 'whoop', kind: 'roadmap', label: h.connectWhoop, note: h.notYet, badge: h.roadmap, disabled: true },
+    { id: 'apple_watch', kind: 'roadmap', label: h.connectApple, note: h.appleNote, badge: h.roadmap, disabled: true },
+    { id: 'garmin', kind: live ? 'live' : 'not_configured', label: h.connectGarmin, note: h.garminNote,
+      badge: live ? h.garminConnected : h.garminNotConfigured, disabled: !live },
+  ];
+}

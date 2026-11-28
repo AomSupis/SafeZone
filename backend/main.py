@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field, field_validator
 if __package__:
     from .clock import MAX_SPEED, clock
     from .geofencing import assess
-    from . import line_notify, health_sample, voice_checkin_contract
+    from . import line_notify, health_alert, health_live, health_providers, health_sample, voice_checkin_contract
     from .ladder import service as incidents, store as ladder_store
     from .ladder.states import IllegalTransition
     from .ladder.dispatcher import Dispatcher
@@ -30,6 +30,9 @@ else:
     from ladder import service as incidents, store as ladder_store
     from ladder.states import IllegalTransition
     from ladder.dispatcher import Dispatcher
+    import health_alert
+    import health_live
+    import health_providers
     import health_sample
     import voice_checkin_contract
     from outings import due_prompts, iso, outing_zone, parse, status as outing_status
@@ -101,7 +104,10 @@ with database() as db:
         acknowledged_at TEXT
     )''')
     db.execute('CREATE INDEX IF NOT EXISTS idx_alerts_patient ON alerts(patient_id, id DESC)')
+    if 'kind' not in {row[1] for row in db.execute('PRAGMA table_info(alerts)')}:
+        db.execute("ALTER TABLE alerts ADD COLUMN kind TEXT NOT NULL DEFAULT 'zone'")
     ladder_store.create_tables(db)
+    health_alert.create_tables(db)
     db.execute('''CREATE TABLE IF NOT EXISTS places (
         patient_id TEXT PRIMARY KEY, places_json TEXT NOT NULL
     )''')
@@ -190,10 +196,12 @@ def post_location(location: LocationIn):
             VALUES (?, ?, ?, ?, ?, ?)''', (location_id, location.patient_id, timestamp, revision,
                                          result['geofence_state'], json.dumps(result)))
         if result['crossing'] == 'exit':
-            alert = db.execute('''INSERT INTO alerts (patient_id, location_id, timestamp, message)
-                VALUES (?, ?, ?, ?)''', (location.patient_id, location_id, timestamp,
+            alert = db.execute('''INSERT INTO alerts (patient_id, location_id, timestamp, message, kind)
+                VALUES (?, ?, ?, ?, 'zone')''', (location.patient_id, location_id, timestamp,
                                         result['reasons'][0]))
             incidents.open_for_exit(db, location.patient_id, alert.lastrowid, clock.now())
+        health_alert.evaluate(db, location.patient_id, clock.now(),
+                              demo=clock.enabled, speed=clock.speed if clock.enabled else 1.0)
         db.commit()
     dispatcher.kick()  # deliveries are sent by the background thread; this reading never waits on a notifier
     return {'id': location_id, 'status': 'stored'}
@@ -637,6 +645,7 @@ def demo_reset(body: DemoReset = DemoReset()):
         pid = body.patient_id
         db.execute('DELETE FROM incident_deliveries WHERE incident_id IN (SELECT id FROM incidents WHERE patient_id=?)', (pid,))
         db.execute('DELETE FROM incident_steps WHERE incident_id IN (SELECT id FROM incidents WHERE patient_id=?)', (pid,))
+        db.execute('DELETE FROM health_alert_state WHERE patient_id=?', (pid,))
         db.execute('DELETE FROM incidents WHERE patient_id=?', (pid,))
         db.execute('DELETE FROM alerts WHERE patient_id=?', (pid,))
         db.execute('DELETE FROM risk_assessments WHERE patient_id=?', (pid,))
@@ -666,7 +675,36 @@ def incident_row(db, patient_id, incident_id):
 @app.get('/patients/{patient_id}/health/sample')
 def get_health_sample(patient_id: str):
     require_patient_id(patient_id)
-    return health_sample.sample(patient_id, clock.now())
+    return health_providers.week(patient_id, clock.now())
+
+
+@app.get('/patients/{patient_id}/health/live')
+def get_health_live(patient_id: str):
+    """Sample heart rate for this moment on the demo clock. Read-only: it never opens an incident."""
+    require_patient_id(patient_id)
+    now = clock.now()
+    with database() as db:
+        readings = health_alert.load_readings(db, patient_id, now)
+        week = health_providers.week(patient_id, now)
+        resting = week['days'][-1]['resting_hr']
+        payload = health_live.live_sample(
+            patient_id, now, readings, resting,
+            stale_after_s=health_live.signal_stale_after_s(clock.enabled, clock.speed if clock.enabled else 1.0))
+        open_row = db.execute("SELECT * FROM incidents WHERE patient_id=? AND status='open'", (patient_id,)).fetchone()
+        payload['alert'] = None
+        if open_row:
+            rendered = incidents.render(db, open_row, CALL_AFTER)
+            has_health = any(step['kind'] == 'health' for step in rendered['steps'])
+            source = 'heart_rate' if db.execute(
+                "SELECT 1 FROM alerts WHERE id=? AND kind='heart_rate'", (open_row['alert_id'],)
+            ).fetchone() else ('attached' if has_health else 'open')
+            if source != 'open' or payload['heart_rate']['above_threshold']:
+                payload['alert'] = {
+                    'incident_id': rendered['id'], 'stage': rendered['stage'], 'status': rendered['status'],
+                    'mock': rendered['mock'], 'sample': True, 'source': source,
+                }
+        payload['provider'] = week['provider']
+        return payload
 
 
 class RecipientIn(BaseModel):
@@ -724,6 +762,8 @@ def dispatch_ladder() -> None:
 def list_incidents(patient_id: str, status: Literal['open', 'found', 'all'] = 'all'):
     require_patient_id(patient_id)
     with LOCK, database() as db:
+        health_alert.evaluate(db, patient_id, clock.now(),
+                              demo=clock.enabled, speed=clock.speed if clock.enabled else 1.0)
         incidents.escalate_due(db, patient_id, clock.now(), CALL_AFTER)
         db.commit()
     dispatch_ladder()
@@ -735,6 +775,8 @@ def list_incidents(patient_id: str, status: Literal['open', 'found', 'all'] = 'a
 def escalate_incidents(patient_id: str):
     require_patient_id(patient_id)
     with LOCK, database() as db:
+        health_alert.evaluate(db, patient_id, clock.now(),
+                              demo=clock.enabled, speed=clock.speed if clock.enabled else 1.0)
         ids = incidents.escalate_due(db, patient_id, clock.now(), CALL_AFTER)
         db.commit()
     dispatch_ladder()

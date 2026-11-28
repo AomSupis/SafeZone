@@ -1,13 +1,14 @@
 'use client';
 import { useState } from 'react';
 import MapView from './MapView';
-import { Bell, Calendar, Clock, Down, Gear, Locate, Nav, NoSignal, Pin, Shield, Warn } from './Icons';
+import { Bell, Calendar, Clock, Down, Gear, Heart, Locate, Nav, NoSignal, Pin, Shield, Warn } from './Icons';
 import { Avatar, CallMumButton, LangToggle } from './ui';
 import { useApp } from './context';
 import { CARE_CIRCLE, PERSON } from '../../lib/caregiver/config';
 import { ageSeconds, directionsUrl, edgeDistance, isStale, mapZones, nearbyPlace, primaryZone } from '../../lib/caregiver/data';
 import { currentOuting, fmtTime, type Outing } from '../../lib/caregiver/outings';
 import type { Dict } from '../../lib/caregiver/i18n';
+import { HEALTH_DICTS } from '../../lib/caregiver/health';
 import type { Place, Risk } from '../../lib/caregiver/data';
 import MapControlsSheet, { type SheetMetrics } from './MapControlsSheet';
 
@@ -116,10 +117,11 @@ export default function Home() {
       <button type="button" className="cg-btn cg-btn-outline cg-checkin-home" onClick={() => go({ name: 'checkins' })}><Calendar size={20}/>{lang === 'th' ? 'เช็กอิน' : 'Check-in'}</button>
       <button type="button" className="cg-btn cg-btn-outline cg-checkin-home" onClick={() => go({ name: 'care-reports' })}><Shield size={20}/>{lang === 'th' ? 'ประวัติการสนทนา' : 'Conversation history'}</button>
 
-      <div className="cg-grid-2">
+      <div className="hz-home-grid">
         {latest ? <a className="cg-btn cg-btn-outline" href={directionsUrl(latest)} target="_blank" rel="noopener noreferrer"><Nav size={20} />{t.directions}</a>
           : <button type="button" className="cg-btn cg-btn-outline" disabled><Nav size={20} />{t.directions}</button>}
         <button type="button" className="cg-btn cg-btn-outline" onClick={() => go({ name: 'history' })}><Clock size={20} />{t.history}</button>
+        <button type="button" className="cg-btn cg-btn-outline" onClick={() => go({ name: 'health' })}><Heart size={20} />{HEALTH_DICTS[lang].open}</button>
       </div>
 
       <div className="cg-foot">

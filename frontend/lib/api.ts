@@ -115,6 +115,8 @@ export const paths = {
   incidentsEscalate: (id: string) => `${p(id)}/incidents/escalate`,
   recipients: (id: string) => `${p(id)}/recipients`,
   healthSample: (id: string) => `${p(id)}/health/sample`,
+  /** Live sample heart rate on the demo clock (backend/health_live.py). Sample only. */
+  healthLive: (id: string) => `${p(id)}/health/live`,
   /** Voice check-in seam: the backend answers 501 until Lucas's voice bot lands. */
   voiceCheckin: (id: string) => `${p(id)}/checkins/voice`,
   demoClock: () => '/demo/clock',
@@ -141,7 +143,7 @@ export type CheckinRecorded = { status: 'recorded'; action: string };
 export type ClockSnapshot = { enabled: boolean; now: string; speed: number };
 
 // ---- Alert ladder (backend/incidents.py). Every step is a mock: nothing is sent or dialled. ----
-export type IncidentStepKind = 'line' | 'reply' | 'call' | 'found';
+export type IncidentStepKind = 'line' | 'reply' | 'call' | 'found' | 'health';
 export type Channel = 'line' | 'call';
 export type DeliveryStatus = 'pending' | 'mock_recorded' | 'sent' | 'failed' | 'skipped';
 /** One message to one relative for one ladder step. Mock notifiers record 'mock_recorded'. */
@@ -170,11 +172,32 @@ export type RecipientsResponse = { patient_id: string; recipients: Recipient[]; 
 export type EscalateResponse = { escalated: number[] };
 
 // ---- Health tab sample data (backend/health_sample.py). Sample only; connectors are roadmap. ----
-export type HealthSource = { id: 'whoop' | 'apple_watch'; name: string; status: 'roadmap'; note?: string };
+export type HealthSource = { id: 'whoop' | 'apple_watch' | 'garmin'; name: string; status: 'roadmap' | 'live' | 'unconfigured' | 'sample'; note?: string };
 export type HealthDay = { date: string; steps: number; resting_hr: number; sleep_h: number; hrv_ms: number };
+export type HealthProviderStatus = 'live' | 'sample' | 'unconfigured';
+export type HealthProviderView = {
+  requested: 'sample' | 'garmin';
+  active: { id: 'sample' | 'garmin'; status: HealthProviderStatus; fallback: boolean };
+  garmin: { status: 'live' | 'unconfigured' };
+};
 export type HealthSample = {
-  patient_id: string; sample: true; label: string; sources: HealthSource[];
+  patient_id: string; sample: boolean; label: string; sources: HealthSource[];
   metrics: { key: keyof Omit<HealthDay, 'date'>; unit: string }[]; days: HealthDay[]; thresholds_note: string;
+  provider?: HealthProviderView;
+};
+/** One heart-rate tick. `activity` comes from the latest readings: outside every zone (not paused) is 'wandering'.
+ * `above_threshold` is a sample spike; the server may already have opened or attached a ladder incident. */
+export type HealthLiveAlert = {
+  incident_id: number; stage: IncidentStage; status: 'open' | 'found';
+  mock: boolean; sample: true; source: 'heart_rate' | 'attached' | 'open';
+};
+export type HealthLive = {
+  patient_id: string; sample: true; label: string; at: string; tick_s: number;
+  activity: 'resting' | 'walking' | 'wandering'; activity_since: string | null;
+  last_reading_at: string | null; stale: boolean; moving: boolean;
+  heart_rate: { bpm: number; unit: 'bpm'; resting_bpm: number; threshold_bpm: number; above_threshold: boolean };
+  thresholds_note: string; alert: HealthLiveAlert | null;
+  provider?: HealthProviderView;
 };
 
 // ---- Voice check-in seam (backend/voice_checkin_contract.py). Agreed shape only; Lucas implements it. ----
