@@ -1,11 +1,13 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {HEALTH_DICTS, HR_TREND_MAX, formatSteps, hrWarning, pushTick, sleepParts, trendPoints, weekBars, weekday} from '../lib/caregiver/health.ts';
+import {HEALTH_DICTS, HR_TREND_MAX, activityLabel, familyAlertLine, formatSteps, hrWarning, liveIsStale, pushTick, sleepParts, trendPoints, weekBars, weekday} from '../lib/caregiver/health.ts';
 
-const live = (bpm, above) => ({
+const live = (over = {}) => ({
   patient_id: 'p', sample: true, label: 'Sample data, not from a real device', at: '2026-11-28T03:00:00+00:00', tick_s: 5,
-  activity: 'wandering', activity_since: null, thresholds_note: '',
-  heart_rate: {bpm, unit: 'bpm', resting_bpm: 70, threshold_bpm: 110, above_threshold: above},
+  activity: 'wandering', activity_since: null, last_reading_at: '2026-11-28T03:00:00+00:00', stale: false, moving: false,
+  thresholds_note: '', alert: null,
+  heart_rate: {bpm: 125, unit: 'bpm', resting_bpm: 70, threshold_bpm: 110, above_threshold: true},
+  ...over,
 });
 
 test('every card label says sample data in both languages, and Thai has every key', () => {
@@ -15,10 +17,28 @@ test('every card label says sample data in both languages, and Thai has every ke
   assert.equal(HEALTH_DICTS.en.roadmap, 'Roadmap');
 });
 
-test('the warning follows the backend flag and needs a live reading', () => {
+test('the warning follows the backend flag, hides when stale, and names who was alerted', () => {
   assert.equal(hrWarning(null), false);
-  assert.equal(hrWarning(live(125, true)), true);
-  assert.equal(hrWarning(live(105, false)), false);
+  assert.equal(hrWarning(live()), true);
+  assert.equal(hrWarning(live({heart_rate: {bpm: 105, unit: 'bpm', resting_bpm: 70, threshold_bpm: 110, above_threshold: false}})), false);
+  assert.equal(hrWarning(live({stale: true})), false);
+  assert.equal(hrWarning(live(), true), false);
+  assert.equal(familyAlertLine(HEALTH_DICTS.en, live()), null);
+  const alerted = live({alert: {incident_id: 1, stage: 'line_sent', status: 'open', mock: true, sample: true, source: 'heart_rate'}});
+  assert.equal(familyAlertLine(HEALTH_DICTS.en, alerted), 'Family alerted on LINE (mock, nothing was sent)');
+  assert.equal(familyAlertLine(HEALTH_DICTS.en, live({alert: {...alerted.alert, mock: false}})), 'Family alerted on LINE');
+  assert.ok(!HEALTH_DICTS.en.hrWarnBody.toLowerCase().includes('no one has been alerted'));
+});
+
+test('wandering copy only says moving when she is moving, and stale uses the Home helper', () => {
+  const h = HEALTH_DICTS.en;
+  assert.equal(activityLabel(h, 'wandering', false), 'Out of her zone');
+  assert.equal(activityLabel(h, 'wandering', true), 'Out of her zone and moving');
+  assert.equal(activityLabel(h, 'walking', true), 'Walking');
+  const staleAt = (timestamp, now) => now - Date.parse(timestamp) > 8000;
+  assert.equal(liveIsStale(live({stale: true}), 0, staleAt), true);
+  assert.equal(liveIsStale(live({stale: false, last_reading_at: '2026-11-28T03:00:00+00:00'}), Date.parse('2026-11-28T03:00:20+00:00'), staleAt), true);
+  assert.equal(liveIsStale(live({stale: false, last_reading_at: '2026-11-28T03:00:00+00:00'}), Date.parse('2026-11-28T03:00:02+00:00'), staleAt), false);
 });
 
 test('ticks append, replace a repeated timestamp, and keep only the newest', () => {

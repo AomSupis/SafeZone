@@ -23,10 +23,13 @@ const en = {
   hrTitle: 'Heart rate',
   bpm: 'bpm',
   restingLine: (bpm: number) => `Resting usually about ${bpm} bpm`,
-  activity: { resting: 'Resting', walking: 'Walking', wandering: 'Out of her zone and moving' } as Record<Activity, string>,
+  activity: { resting: 'Resting', walking: 'Walking', wandering: 'Out of her zone' } as Record<Activity, string>,
+  activityMoving: 'Out of her zone and moving',
   live: 'Updates every few seconds',
   hrWarnTitle: (threshold: number) => `Heart rate above ${threshold} bpm`,
-  hrWarnBody: 'Sample data. In a real setup this would prompt you to check on Mum.',
+  hrWarnBody: 'Sample data, not from a real device.',
+  familyAlerted: 'Family alerted on LINE',
+  familyAlertedMock: 'Family alerted on LINE (mock, nothing was sent)',
   thresholdLine: (threshold: number) => `Warning above ${threshold} bpm`,
   hrUnavailable: 'Live heart rate unavailable. Showing the sample week only.',
   stepsTitle: 'Steps',
@@ -61,10 +64,13 @@ const th: HealthDict = {
   hrTitle: 'อัตราการเต้นของหัวใจ',
   bpm: 'ครั้ง/นาที',
   restingLine: (bpm) => `ขณะพักปกติราว ${bpm} ครั้ง/นาที`,
-  activity: { resting: 'กำลังพัก', walking: 'กำลังเดิน', wandering: 'อยู่นอกเขตและกำลังเคลื่อนที่' },
+  activity: { resting: 'กำลังพัก', walking: 'กำลังเดิน', wandering: 'อยู่นอกเขต' },
+  activityMoving: 'อยู่นอกเขตและกำลังเคลื่อนที่',
   live: 'อัปเดตทุกไม่กี่วินาที',
   hrWarnTitle: (threshold) => `หัวใจเต้นเกิน ${threshold} ครั้ง/นาที`,
-  hrWarnBody: 'ข้อมูลตัวอย่าง ในระบบจริงจะเตือนให้คุณติดต่อแม่',
+  hrWarnBody: 'ข้อมูลตัวอย่าง ไม่ได้มาจากอุปกรณ์จริง',
+  familyAlerted: 'แจ้งเตือนครอบครัวทาง LINE แล้ว',
+  familyAlertedMock: 'แจ้งเตือนครอบครัวทาง LINE แล้ว (จำลอง ไม่ได้ส่งจริง)',
   thresholdLine: (threshold) => `เตือนเมื่อเกิน ${threshold} ครั้ง/นาที`,
   hrUnavailable: 'ไม่มีข้อมูลหัวใจแบบสด แสดงเฉพาะข้อมูลตัวอย่างรายสัปดาห์',
   stepsTitle: 'จำนวนก้าว',
@@ -89,9 +95,25 @@ const th: HealthDict = {
 
 export const HEALTH_DICTS: Record<Lang, HealthDict> = { en, th };
 
-/** The warning shows only when the backend says so, and never without a live reading. */
-export function hrWarning(live: HealthLive | null): boolean {
-  return !!live && live.sample === true && live.heart_rate.above_threshold;
+/** The warning shows only for a fresh, above-threshold sample reading. Hidden when the signal is stale. */
+export function hrWarning(live: HealthLive | null, stale = false): boolean {
+  return !!live && live.sample === true && live.heart_rate.above_threshold && !stale && !live.stale;
+}
+
+export function activityLabel(h: HealthDict, activity: Activity, moving: boolean): string {
+  return activity === 'wandering' && moving ? h.activityMoving : h.activity[activity];
+}
+
+export function familyAlertLine(h: HealthDict, live: HealthLive | null): string | null {
+  if (!live?.alert) return null;
+  return live.alert.mock ? h.familyAlertedMock : h.familyAlerted;
+}
+
+/** Treat a live payload as stale the same way Home treats a lost GPS signal (`isStale(latest, now)`). */
+export function liveIsStale(live: HealthLive | null, now: number, isStale: (timestamp: string, now: number) => boolean): boolean {
+  if (!live) return false;
+  if (live.stale) return true;
+  return live.last_reading_at ? isStale(live.last_reading_at, now) : false;
 }
 
 /** Append a tick for the trend line. Same timestamp replaces the last tick; keeps the newest `max`. */

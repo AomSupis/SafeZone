@@ -1,13 +1,15 @@
 'use client';
 // Health tab (Notion SZ-TASK-49). Everything shown is SAMPLE data from the backend; no device is connected.
-// The heart-rate warning is display-only: it never opens an incident or touches the alert ladder.
+// A sustained sample spike is evaluated on the server (GPS ingest and incident routes), not only when this tab is open.
+// The warning is hidden when the location is stale, and names who was alerted from the open incident.
 import { useEffect, useState } from 'react';
 import { BackBar } from './ui';
 import { useApp } from './context';
 import { Heart, Moon, Steps, Warn, Watch } from './Icons';
 import { PATIENT_ID } from '../../lib/caregiver/config';
+import { ageSeconds, isStale } from '../../lib/caregiver/data';
 import { apiFetch, apiFetchOptional, isAbort, paths, type HealthDay, type HealthLive, type HealthSample } from '../../lib/api';
-import { HEALTH_DICTS, HEALTH_POLL_MS, formatSteps, hrWarning, pushTick, sleepParts, trendPoints, weekBars, weekday, type HealthDict, type HrTick } from '../../lib/caregiver/health';
+import { HEALTH_DICTS, HEALTH_POLL_MS, activityLabel, familyAlertLine, formatSteps, hrWarning, liveIsStale, pushTick, sleepParts, trendPoints, weekBars, weekday, type HealthDict, type HrTick } from '../../lib/caregiver/health';
 import type { Lang } from '../../lib/caregiver/i18n';
 import './health.css';
 
@@ -43,6 +45,7 @@ function useHealth() {
         if (next) setTicks((t) => pushTick(t, { at: next.at, bpm: next.heart_rate.bpm }));
       } catch (e) {
         if (isAbort(e) || !active) return;
+        setLive(null);
         setLiveDown(true);
       }
       if (active) timer = setTimeout(tick, HEALTH_POLL_MS);
@@ -68,34 +71,42 @@ function WeekBars({ days, metric, title, lang, h }: { days: HealthDay[]; metric:
   </figure>;
 }
 
-function HeartCard({ live, ticks, liveDown, restingFallback, h }: { live: HealthLive | null; ticks: HrTick[]; liveDown: boolean; restingFallback: number | null; h: HealthDict }) {
-  const hr = live?.heart_rate;
-  const warn = hrWarning(live);
+function HeartCard({ live, ticks, liveDown, restingFallback, h, stale, signalLine }: {
+  live: HealthLive | null; ticks: HrTick[]; liveDown: boolean; restingFallback: number | null;
+  h: HealthDict; stale: boolean; signalLine: string;
+}) {
+  const hr = liveDown ? undefined : live?.heart_rate;
+  const warn = hrWarning(live, stale);
   const resting = hr?.resting_bpm ?? restingFallback;
+  const family = !stale ? familyAlertLine(h, live) : null;
   return <section className={`cg-card hz-card${warn ? ' hz-card-warn' : ''}`} aria-labelledby="hz-hr">
     <div className="cg-spread">
       <h2 id="hz-hr" className="hz-card-title"><span className="hz-ico"><Heart size={20} /></span>{h.hrTitle}</h2>
-      {live && <span className="cg-chip cg-chip-grey">{h.activity[live.activity]}</span>}
+      {live && !liveDown && <span className="cg-chip cg-chip-grey">{activityLabel(h, live.activity, live.moving)}</span>}
     </div>
-    {hr ? <p className="hz-big" aria-live="polite"><strong>{hr.bpm}</strong> <span>{h.bpm}</span></p>
+    {hr ? <p className={`hz-big${stale ? ' hz-stale' : ''}`} aria-live="polite"><strong>{hr.bpm}</strong> <span>{h.bpm}</span></p>
       : <p className="cg-muted">{liveDown ? h.hrUnavailable : h.loading}</p>}
-    {ticks.length > 1 && <svg className="hz-trend" viewBox={`0 0 ${TREND_W} ${TREND_H}`} role="img" aria-label={h.trendLabel} preserveAspectRatio="none">
+    {ticks.length > 1 && !liveDown && <svg className="hz-trend" viewBox={`0 0 ${TREND_W} ${TREND_H}`} role="img" aria-label={h.trendLabel} preserveAspectRatio="none">
       <polyline points={trendPoints(ticks, TREND_W, TREND_H)} fill="none" stroke="currentColor" strokeWidth="2" vectorEffect="non-scaling-stroke" />
     </svg>}
     {resting !== null && <p className="cg-small cg-muted">{h.restingLine(resting)}</p>}
-    {hr && <p className="cg-small cg-muted">{h.thresholdLine(hr.threshold_bpm)} · {h.live}</p>}
+    {hr && <p className="cg-small cg-muted">{stale ? signalLine : `${h.thresholdLine(hr.threshold_bpm)} · ${h.live}`}</p>}
     {warn && hr && <div className="hz-warn" role="alert">
       <Warn size={20} />
-      <span><strong>{h.hrWarnTitle(hr.threshold_bpm)}</strong><span>{h.hrWarnBody}</span></span>
+      <span><strong>{h.hrWarnTitle(hr.threshold_bpm)}</strong><span>{h.hrWarnBody}</span>{family && <span>{family}</span>}</span>
     </div>}
     <SampleTag h={h} />
   </section>;
 }
 
 export default function Health() {
-  const { lang } = useApp();
+  const { lang, now, t } = useApp();
   const h = HEALTH_DICTS[lang];
   const { sample, live, ticks, failed, liveDown } = useHealth();
+  const stale = liveIsStale(live, now, (timestamp, at) => isStale({ timestamp } as Parameters<typeof isStale>[0], at));
+  const signalLine = (live?.last_reading_at && stale)
+    ? t.updatedStale(t.ago(ageSeconds(live.last_reading_at, now)))
+    : h.live;
   const days = sample?.days ?? [];
   const today = days[days.length - 1];
   const sleep = today ? sleepParts(today.sleep_h) : null;
@@ -105,7 +116,7 @@ export default function Health() {
     <p className="cg-p">{h.intro}</p>
     {failed && <p role="alert" className="cg-error">{h.failed}</p>}
 
-    <HeartCard live={live} ticks={ticks} liveDown={liveDown} restingFallback={today?.resting_hr ?? null} h={h} />
+    <HeartCard live={live} ticks={ticks} liveDown={liveDown} restingFallback={today?.resting_hr ?? null} h={h} stale={stale} signalLine={signalLine} />
 
     <section className="cg-card hz-card" aria-labelledby="hz-steps">
       <h2 id="hz-steps" className="hz-card-title"><span className="hz-ico"><Steps size={20} /></span>{h.stepsTitle}</h2>

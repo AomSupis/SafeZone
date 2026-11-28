@@ -143,7 +143,7 @@ export type CheckinRecorded = { status: 'recorded'; action: string };
 export type ClockSnapshot = { enabled: boolean; now: string; speed: number };
 
 // ---- Alert ladder (backend/incidents.py). Every step is a mock: nothing is sent or dialled. ----
-export type IncidentStepKind = 'line' | 'reply' | 'call' | 'found';
+export type IncidentStepKind = 'line' | 'reply' | 'call' | 'found' | 'health';
 export type Channel = 'line' | 'call';
 export type DeliveryStatus = 'pending' | 'mock_recorded' | 'sent' | 'failed' | 'skipped';
 /** One message to one relative for one ladder step. Mock notifiers record 'mock_recorded'. */
@@ -179,12 +179,17 @@ export type HealthSample = {
   metrics: { key: keyof Omit<HealthDay, 'date'>; unit: string }[]; days: HealthDay[]; thresholds_note: string;
 };
 /** One heart-rate tick. `activity` comes from the latest readings: outside every zone (not paused) is 'wandering'.
- * `above_threshold` drives a display-only warning on the Health tab; it never opens an incident. */
+ * `above_threshold` is a sample spike; the server may already have opened or attached a ladder incident. */
+export type HealthLiveAlert = {
+  incident_id: number; stage: IncidentStage; status: 'open' | 'found';
+  mock: boolean; sample: true; source: 'heart_rate' | 'attached' | 'open';
+};
 export type HealthLive = {
   patient_id: string; sample: true; label: string; at: string; tick_s: number;
   activity: 'resting' | 'walking' | 'wandering'; activity_since: string | null;
+  last_reading_at: string | null; stale: boolean; moving: boolean;
   heart_rate: { bpm: number; unit: 'bpm'; resting_bpm: number; threshold_bpm: number; above_threshold: boolean };
-  thresholds_note: string;
+  thresholds_note: string; alert: HealthLiveAlert | null;
 };
 
 // ---- Voice check-in seam (backend/voice_checkin_contract.py). Agreed shape only; Lucas implements it. ----
