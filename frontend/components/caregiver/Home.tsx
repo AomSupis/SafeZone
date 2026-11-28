@@ -1,11 +1,12 @@
 'use client';
 import { useState } from 'react';
 import MapView from './MapView';
-import { Bell, Calendar, Clock, Down, Locate, Nav, NoSignal, Pin, Shield, Warn } from './Icons';
+import { Bell, Calendar, Chevron, Down, Locate, Nav, NoSignal, Pin, Shield, Warn } from './Icons';
 import { Avatar, CallMumButton } from './ui';
 import { useApp } from './context';
 import { CARE_CIRCLE, PERSON } from '../../lib/caregiver/config';
 import { ageSeconds, directionsUrl, edgeDistance, isStale, mapZones, nearbyPlace, primaryZone } from '../../lib/caregiver/data';
+import { homeBanner } from '../../lib/caregiver/home-banner';
 import { currentOuting, fmtTime, type Outing } from '../../lib/caregiver/outings';
 import type { Dict } from '../../lib/caregiver/i18n';
 import type { Place, Risk } from '../../lib/caregiver/data';
@@ -22,38 +23,15 @@ export function placeText(t: Dict, risk: Risk | null, near?: Place | null): stri
   return t.placeUnknown;
 }
 
-function OutingBlock({ o }: { o: Outing }) {
-  const { t, lang, go, askCompanion, outingEvent } = useApp();
-  const [ask, setAsk] = useState<'idle' | 'sending' | 'sent' | 'noline' | 'failed'>('idle');
-  const name = o.companion_name;
-  const words = { ok: t.respOk, need_help: t.respHelp, cannot_see: t.respLost, arrived: t.respArrived };
-  const zoneLine = o.travel_active && o.travel_until ? t.outingPaused(fmtTime(o.travel_until, lang, o.tz)) : t.zoneOpenUntil(o.place_name, fmtTime(o.closes_at, lang, o.tz));
-  const last = o.last_response ? t.checkLast(name, words[o.last_response.kind], fmtTime(o.last_response.at, lang, o.tz)) : '';
-  const next = !o.checkin ? '' : o.checkin.status === 'waiting' ? t.checkNext(fmtTime(o.checkin.due_at, lang, o.tz)) : t.checkDue;
-  async function sendAsk() {
-    setAsk('sending');
-    try { const r = await askCompanion(o.id); setAsk(r.delivered ? 'sent' : 'noline'); } catch { setAsk('failed'); }
-  }
-  return <div className="cg-outing">
-    <button type="button" className="cg-outing-main" onClick={() => go({ name: 'outing', id: o.id })}>
-      <strong>{o.title}</strong>
-      <span>{fmtTime(o.start, lang, o.tz)}–{fmtTime(o.end, lang, o.tz)} · {t.withName(name)}</span>
-      <span>{zoneLine}</span>
-    </button>
-    {(last || next) && <p className="cg-small cg-muted">{[last, next].filter(Boolean).join(' · ')}</p>}
-    <div className="cg-row-8">
-      <button type="button" className="cg-link" disabled={ask === 'sending'} onClick={() => void sendAsk()}>{ask === 'sending' ? t.asking : t.askNow(name)}</button>
-      <button type="button" className="cg-link" onClick={() => go({ name: 'outing', id: o.id })}>{t.outingDetails}</button>
-    </div>
-    {o.phase === 'starting' && !o.travel_active && <button type="button" className="cg-link" title={t.setOffSub} onClick={() => { void outingEvent(o.id, 'departed').catch(() => undefined); }}>{t.setOffNow('')}</button>}
-    {ask === 'sent' && <p className="cg-small cg-muted" role="status">{t.askSent(name)}</p>}
-    {ask === 'noline' && <p className="cg-small cg-muted" role="status">{t.askNoLine(name)}</p>}
-    {ask === 'failed' && <p className="cg-error" role="alert">{t.askFail}</p>}
-  </div>;
+/** A read-only "on outing" line. Asking the companion, details and set-off live under Settings → Outings. */
+function OutingLine({ o }: { o: Outing }) {
+  const { t, lang } = useApp();
+  return <p className="cg-small cg-muted cg-home-outing"><Calendar size={16} /><span><strong>{o.title}</strong> · {fmtTime(o.start, lang, o.tz)}–{fmtTime(o.end, lang, o.tz)}</span></p>;
 }
 
 export default function Home() {
   const { t, lang, data, error, loaded, now, alerts, go } = useApp();
+  const banner = homeBanner(t, alerts);
   const [centre, setCentre] = useState(0);
   const [sheetMetrics, setSheetMetrics] = useState<SheetMetrics>({ visible: 420, container: 800 });
   const { latest, risk } = data;
@@ -98,6 +76,12 @@ export default function Home() {
         {chip}
       </div>
 
+      {banner && <button type="button" className="cg-home-banner" aria-label={t.bannerLabel(banner.title)} onClick={() => go({ name: 'alert', key: banner.key })}>
+        <Warn size={24} />
+        <span className="cg-option-text"><strong>{banner.title}</strong><span>{banner.more > 0 ? `${t.bannerOpen} · ${t.bannerMore(banner.more)}` : t.bannerOpen}</span></span>
+        <Chevron size={20} />
+      </button>}
+
       <div className="cg-card cg-place">
         <span className="cg-brand-ico"><Pin /></span>
         <div>
@@ -108,15 +92,12 @@ export default function Home() {
         </div>
       </div>
 
-      {outing && <OutingBlock o={outing} />}
+      {outing && <OutingLine o={outing} />}
 
-      <CallMumButton sub />
-      <button type="button" className="cg-btn cg-btn-outline cg-checkin-home" onClick={() => go({ name: 'care-reports' })}><Shield size={20}/>{lang === 'th' ? 'ประวัติการสนทนา' : 'Conversation history'}</button>
-
-      <div className="hz-home-grid">
-        {latest ? <a className="cg-btn cg-btn-outline" href={directionsUrl(latest)} target="_blank" rel="noopener noreferrer"><Nav size={20} />{t.directions}</a>
-          : <button type="button" className="cg-btn cg-btn-outline" disabled><Nav size={20} />{t.directions}</button>}
-        <button type="button" className="cg-btn cg-btn-outline" onClick={() => go({ name: 'history' })}><Clock size={20} />{t.history}</button>
+      <div className="cg-home-actions">
+        {latest ? <a className="cg-btn cg-btn-primary cg-btn-xl" href={directionsUrl(latest)} target="_blank" rel="noopener noreferrer"><Nav size={24} />{t.go}</a>
+          : <button type="button" className="cg-btn cg-btn-primary cg-btn-xl" disabled><Nav size={24} />{t.go}</button>}
+        <CallMumButton label={t.callHer} />
       </div>
 
       <div className="cg-foot">
@@ -127,7 +108,6 @@ export default function Home() {
           </span>
           <span className="cg-small cg-muted">{following}</span>
         </div>
-        <button type="button" className="cg-link" onClick={() => go({ name: 'share' })}>{t.share}</button>
       </div>
       <p className="cg-tiny">{t.demo}</p>
     </MapControlsSheet>

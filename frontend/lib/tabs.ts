@@ -35,8 +35,8 @@ export function caregiverTab(screen: string): CaregiverTabId {
     case 'timeline': case 'history': case 'care-reports': return 'timeline';
     case 'story': case 'checkins': return 'story'; // `checkins` is the old name of the Story screen
     case 'health': return 'health';
-    case 'settings': case 'who': case 'zones': case 'place': case 'contacts': case 'outings': case 'outing': return 'settings';
-    default: return 'home'; // home, call, share, alert and anything new
+    case 'settings': case 'share': case 'who': case 'zones': case 'place': case 'contacts': case 'outings': case 'outing': return 'settings';
+    default: return 'home'; // home, call, alert and anything new (Share lives under Settings)
   }
 }
 

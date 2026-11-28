@@ -20,7 +20,10 @@ export function SettingsScreen() {
     { head: t.gFamily, rows: [
       { label: t.careTeam, value: t.careTeamVal([t.you, ...CARE_CIRCLE.map((c) => c.name[lang])].join(', ')), onClick: () => go({ name: 'who' }) },
     ] },
-    { head: t.gSharing, rows: [{ label: t.line, value: t.lineVal }] },
+    { head: t.gSharing, rows: [
+      { label: t.share, value: t.shareLiveSub, onClick: () => go({ name: 'share' }) },
+      { label: t.line, value: t.lineVal },
+    ] },
   ];
   return <div className="cg-page">
     <div className="cg-bar"><span className="cg-bar-title"><h1 className="cg-h2 cg-inline">{t.settings}</h1></span></div>
