@@ -1,5 +1,5 @@
 'use client';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import MapView from './MapView';
 import { Check, Clock, Nav, NoSignal, Route, Users, Warn } from './Icons';
 import { Badge, BackBar, CallMumButton } from './ui';
@@ -256,11 +256,16 @@ function CheckinAlert({ alert }: { alert: UiAlert }) {
 }
 
 export function AlertScreen({ alertKey }: { alertKey: string | null }) {
-  const { t, alerts, data } = useApp();
-  // Keep showing an acknowledged zone alert so the caregiver sees the confirmation.
-  const [pinned] = useState(() => alerts.find((a) => a.key === alertKey) ?? null);
-  const live = alerts.find((a) => a.key === alertKey);
+  const { t, alerts, data, loaded } = useApp();
+  // With no key (a plain /alerts link), show the top alert.
+  const pick = (key: string | null | undefined) => (key ? alerts.find((a) => a.key === key) : alerts[0]) ?? null;
+  // Keep showing an acknowledged zone alert so the caregiver sees the confirmation. Pinned once the data has loaded,
+  // so a deep link or refresh opened before the first poll still pins it; after that the screen stays on that alert.
+  const [pinned, setPinned] = useState(() => pick(alertKey));
+  const live = pick(alertKey ?? pinned?.key);
+  useEffect(() => { if (!pinned && live) setPinned(live); }, [pinned, live]);
   const alert = live ?? (pinned?.kind === 'zone' && data.alerts.some((a) => a.id === pinned.apiAlert?.id) ? pinned : null);
+  if (!loaded) return <div className="cg-page"><BackBar label={t.backToMap} /></div>;
   if (!alert) return <div className="cg-page"><BackBar label={t.backToMap} /><p className="cg-p cg-empty">{t.noAlerts}</p></div>;
   return <div className="cg-page cg-page-flush">
     {alert.kind === 'zone' && <ZoneAlert alert={alert} />}
