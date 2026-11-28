@@ -266,7 +266,7 @@ function HealthAlert({ alert }: { alert: UiAlert }) {
     try { await acknowledge(api.id); setState('idle'); } catch { setState('failed'); }
   }
   return <>
-    <Header tone="urgent" icon={<Heart size={32} />} badge={t.urgent} title={t.healthTitle} sub={t.zoneWhen(clockTime(api.timestamp, lang), t.ago(ageSeconds(api.timestamp, now)))} />
+    <Header tone="urgent" icon={<Heart size={32} />} badge={t.urgent} title={t.healthTitle} sub={t.healthWhen(clockTime(api.timestamp, lang), t.ago(ageSeconds(api.timestamp, now)))} />
     <div className="cg-body">
       <p className="cg-p">{api.message}</p>
       <p className="cg-small cg-muted">{t.healthWhy}</p>
