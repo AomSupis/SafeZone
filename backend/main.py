@@ -140,6 +140,11 @@ with database() as db:
     db.execute('CREATE TABLE IF NOT EXISTS line_events (id TEXT PRIMARY KEY, received_at TEXT NOT NULL)')
     # LINE accounts that have messaged or tapped SafeZone. Kept by /demo/reset, so the presenter stays linked.
     db.execute('CREATE TABLE IF NOT EXISTS line_users (user_id TEXT PRIMARY KEY, seen_at TEXT NOT NULL)')
+    # Demo only: every LINE message SafeZone sends or receives, so the console can show the phones' LINE chats.
+    db.execute('''CREATE TABLE IF NOT EXISTS demo_line_log (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, patient_id TEXT NOT NULL, outing_id TEXT, at TEXT NOT NULL,
+        side TEXT NOT NULL, who TEXT NOT NULL, direction TEXT NOT NULL, message TEXT NOT NULL, key TEXT,
+        UNIQUE (outing_id, key))''')
     if 'kind' not in {row[1] for row in db.execute('PRAGMA table_info(alerts)')}:
         db.execute("ALTER TABLE alerts ADD COLUMN kind TEXT NOT NULL DEFAULT 'zone'")
     ladder_store.create_tables(db)
@@ -532,8 +537,10 @@ def notify_family(db, row, action, now):
     message = line_notify.family_message(row, action, now.astimezone(tz).strftime('%H:%M'), iso(now))   # iso(now) is what add_event stored
     if not message:
         return False
+    users = family_line_users(db, row['patient_id'], row['companion_name'])
+    log_line(db, row, 'family', ' and '.join(n for names in users.values() for n in names) or 'Family', 'bot', message, now)
     sent = False
-    for user, names in family_line_users(db, row['patient_id'], row['companion_name']).items():
+    for user, names in users.items():
         text = message['text']
         if clock.enabled and user == demo_line_user(db):        # say who the presenter is standing in for
             text = f"[Demo: {' and '.join(n + chr(39) + 's' for n in names)} LINE]\n{text}"[:5000]
@@ -614,9 +621,22 @@ def outing_event(patient_id: str, outing_id: str, body: OutingEventIn):
         return snapshot(db, patient_id, outing_id, now)
 
 
+def log_line(db, row, side, who, direction, message, now, key=None):
+    """Demo only: keep a LINE message for the console's phones. A prompt is kept once, however often it is retried."""
+    if clock.enabled:
+        db.execute('INSERT OR IGNORE INTO demo_line_log (patient_id, outing_id, at, side, who, direction, message, key) '
+                   'VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+                   (row['patient_id'], row['id'], iso(now), side, who or '', direction, json.dumps(message), key))
+
+
 def send_prompt(db, row, events, kind, now, key):
     message = line_notify.build_message(row, kind)
+    log_line(db, row, 'companion', row['companion_name'], 'bot', json.loads(json.dumps(message)), now, key)
     user = line_recipient(db, row)
+    if not user and clock.enabled:
+        # No LINE account linked: the prompt still reaches the demo console's simulated LINE phone.
+        add_event(db, row['id'], outing_status(row, events, now)['occurrence_start'], 'prompted', now, key)
+        return False
     if user and user == demo_line_user(db) and row['companion_name']:
         template = message['template']        # say who the presenter is standing in for
         template['text'] = f"[Demo: {row['companion_name']}'s LINE]\n{template['text']}"[:160]
@@ -630,7 +650,7 @@ def run_dispatch(db, patient_id, now):
     sent = []
     for row, events in load_outings(db, patient_id):
         for prompt in due_prompts(row, events, now):
-            if line_recipient(db, row):
+            if line_recipient(db, row) or clock.enabled:
                 delivered = send_prompt(db, row, events, prompt['kind'], now, prompt['key'])
                 sent.append({'outing_id': row['id'], 'kind': prompt['kind'], 'delivered': delivered})
     return sent
@@ -690,10 +710,10 @@ def ask_companion(patient_id: str, outing_id: str, at: Optional[datetime] = None
             st = outing_status(row, events, now)
             kind = 'depart' if st['phase'] in ('upcoming', 'starting') else 'arrive' if st['phase'] == 'travelling' else 'checkin'
             connected = bool(line_recipient(db, row))
-            delivered = connected and send_prompt(db, row, events, kind, now, f'ask:{iso(now)}')
+            delivered = (connected or clock.enabled) and send_prompt(db, row, events, kind, now, f'ask:{iso(now)}')
             db.commit()
-            missing = ('No LINE account is linked to this companion. In the demo, set SAFEZONE_DEMO_LINE_USER_ID '
-                       'or send "join CODE" to the Official Account from your LINE.' if clock.enabled else
+            missing = ('No LINE account is linked to this companion, so the card is only on the demo\'s LINE phone. To get it on your '
+                       'own LINE, set SAFEZONE_DEMO_LINE_USER_ID or send "join CODE" to the Official Account.' if clock.enabled else
                        'No LINE account is linked to this companion')
             reason = '' if delivered else (line_notify.last_error if connected else missing)
             return {'kind': kind, 'delivered': delivered, 'companion_connected': connected, 'reason': reason}
@@ -775,6 +795,27 @@ def line_join(db, user_id, token):
     return f"Thank you{', ' + row['companion_name'] if row['companion_name'] else ''}. You are connected and will get check-in prompts here."
 
 
+TAP_LABELS = {action: label for _, _, buttons in line_notify.TEXT['en'].values() for label, action in buttons}
+TAP_LABELS.setdefault('home', 'Taking her home')
+
+
+def companion_tap(db, token, action, now):
+    """A companion tapped a button on a LINE card. Returns SafeZone's reply. In the demo, both go in the chat log."""
+    row = db.execute('SELECT * FROM outings WHERE companion_token=?', (token,)).fetchone()
+    if row:
+        log_line(db, row, 'companion', row['companion_name'], 'user', line_notify.text(TAP_LABELS.get(action, action)), now)
+    try:
+        record_companion_action(db, token, action, now)
+        answer = CONFIRM[action]
+    except HTTPException as error:
+        if error.status_code != 409:
+            raise
+        answer = 'This outing has already finished, so nothing was recorded.'
+    if row:
+        log_line(db, row, 'companion', row['companion_name'], 'bot', line_notify.text(answer), now)
+    return answer
+
+
 def line_postback(db, user_id, data, now):
     fields = {k: v[0] for k, v in parse_qs(data).items()}
     action, token = fields.get('a'), fields.get('t')
@@ -783,11 +824,7 @@ def line_postback(db, user_id, data, now):
     row = db.execute('SELECT companion_line_user_id FROM outings WHERE companion_token=?', (token,)).fetchone()
     if not row or (row['companion_line_user_id'] and row['companion_line_user_id'] != user_id):
         return "That button isn't valid for your account."
-    try:
-        record_companion_action(db, token, action, now)
-    except HTTPException:
-        return 'This outing has already finished, so nothing was recorded.'
-    return CONFIRM[action]
+    return companion_tap(db, token, action, now)
 
 
 def process_line_events(payload):
@@ -855,6 +892,36 @@ def demo_line_status(patient_id: str = 'patient_001'):
             'demo_user': demo_user, 'family': family, 'demo_user_invalid': bool(configured) and not configured_demo_line_user()}
 
 
+@app.get('/demo/line/chat')
+def demo_line_chat(patient_id: str = 'patient_001', after: int = Query(default=0, ge=0)):
+    """The LINE messages SafeZone sent or received for this patient, oldest first: the console's simulated phones."""
+    require_demo()
+    with database() as db:
+        rows = db.execute('SELECT * FROM demo_line_log WHERE patient_id=? AND id>? ORDER BY id', (patient_id, after)).fetchall()
+        outing_ids = {r['outing_id'] for r in rows if r['outing_id']}
+        tokens = {o['id']: o['companion_token'] for o in db.execute(
+            f"SELECT id, companion_token FROM outings WHERE id IN ({','.join('?' * len(outing_ids))})", tuple(outing_ids))} if outing_ids else {}
+    return [{'id': r['id'], 'at': r['at'], 'side': r['side'], 'who': r['who'], 'direction': r['direction'],
+             'outing_id': r['outing_id'], 'token': tokens.get(r['outing_id']), 'message': json.loads(r['message'])} for r in rows]
+
+
+class DemoTap(BaseModel):
+    token: str = Field(min_length=1, max_length=200)
+    action: Literal['depart', 'arrived', 'ok', 'need_help', 'cannot_see', 'home', 'not_yet']
+
+
+@app.post('/demo/line/tap')
+def demo_line_tap(body: DemoTap):
+    """A button tapped on the console's simulated LINE phone: recorded exactly like a tap on real LINE."""
+    require_demo()
+    with LOCK, database() as db:
+        if not db.execute('SELECT 1 FROM outings WHERE companion_token=?', (body.token,)).fetchone():
+            raise HTTPException(status_code=404, detail='This check-in link is not valid')
+        answer = companion_tap(db, body.token, body.action, clock.now().astimezone(timezone.utc))
+        db.commit()
+    return {'status': 'recorded', 'action': body.action, 'reply': answer}
+
+
 @app.get('/demo/clock')
 def demo_clock():
     """Always answers, so apps can tell demo mode from normal mode. 'now' is the API's current time."""
@@ -903,6 +970,7 @@ def demo_reset(body: DemoReset = DemoReset()):
         db.execute('DELETE FROM alerts WHERE patient_id=?', (pid,))
         db.execute('DELETE FROM risk_assessments WHERE patient_id=?', (pid,))
         db.execute('DELETE FROM gps_locations WHERE patient_id=?', (pid,))
+        db.execute('DELETE FROM demo_line_log WHERE patient_id=?', (pid,))
         if body.keep_outings:
             db.execute('DELETE FROM outing_events WHERE outing_id IN (SELECT id FROM outings WHERE patient_id=?)', (pid,))
         else:

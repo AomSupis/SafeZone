@@ -39,7 +39,7 @@ body{margin:0}
 .dm-log li{font-size:12px;line-height:1.4;padding:5px 8px;border-radius:8px;background:#fff;border-left:3px solid #c9bdb3}
 .dm-log li.good{border-color:#4f7c43}.dm-log li.warn{border-color:#d38a29}.dm-log li.bad{border-color:#b42318;background:#fff5f4}
 .dm-log time{display:inline-block;margin-right:8px;color:#6a5e56;font-variant-numeric:tabular-nums}
-.dm-map{position:relative;min-width:0;min-height:0;width:100%;height:100%;margin:0;padding:0;max-width:none}
+.dm-map{position:relative;min-width:0;min-height:0;width:100%;height:100%;margin:0;padding:0;max-width:none;overflow:hidden}
 .dm .dm-canvas{position:absolute;top:0;right:0;bottom:0;left:0;width:100%;height:100%}
 .dm-maperr{position:absolute;top:12px;left:12px;right:60px;background:#fffffff0;padding:8px 12px;border-radius:var(--r-sm);font-size:13px;margin:0}
 .dm-legend{position:absolute;left:12px;bottom:12px;margin:0;background:#fffffff0;padding:8px 12px;border-radius:var(--r-sm);font-size:13px;color:#3f3a36;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
@@ -49,7 +49,72 @@ body{margin:0}
 .dm-patient{background:#db5b36;color:#fff;font-size:14px;font-weight:700;border:3px solid #fff;border-radius:50%;width:34px;height:34px;display:grid;place-items:center;box-shadow:var(--sh-2);cursor:grab}
 .dm-phone{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:12px 16px;min-width:0}
 
-.dm-phone iframe{width:390px;max-width:100%;height:min(844px,calc(100dvh - 72px));border:10px solid #2a2320;border-radius:var(--r-xl);background:#faf6f1}
+/* Nok's phone: home screen, notifications, and the SafeZone app on top. */
+.ph{position:relative;width:390px;max-width:100%;height:min(844px,calc(100dvh - 72px));border:10px solid #2a2320;border-radius:var(--r-xl);overflow:hidden;background:linear-gradient(160deg,#6b3f69 0%,#a0627a 45%,#e6b98f 100%);color:#fff;display:flex;flex-direction:column}
+.ph-status{display:flex;justify-content:space-between;padding:8px 22px 4px;font-size:13px;font-weight:600;flex-shrink:0;position:relative;z-index:3;text-shadow:0 1px 2px #0003}
+.ph-app{position:absolute;top:30px;left:0;right:0;bottom:0;width:100%;height:calc(100% - 30px);border:0;background:#faf6f1;z-index:2}
+.ph.in-app{background:#faf6f1}
+.ph.in-app .ph-status{color:#2a2320;text-shadow:none}
+.ph-app[hidden]{display:none}
+.ph-home{flex:1;display:flex;flex-direction:column;min-height:0;padding:0 14px 30px}
+.ph-date{margin:18px 0 0;text-align:center;font-size:15px;opacity:.9}
+.ph-time{margin:0 0 14px;text-align:center;font-size:64px;font-weight:300;line-height:1.05;letter-spacing:-1px}
+.ph-notes{flex:1;overflow:auto;display:flex;flex-direction:column;gap:8px;min-height:0}
+.ph-notes-head{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:600;padding:0 4px}
+.ph-notes-head button{background:#ffffff40;border:0;color:#fff;border-radius:999px;padding:3px 10px;font:inherit;font-size:12px;cursor:pointer}
+.ph-quiet{text-align:center;font-size:13px;opacity:.8;margin-top:20px}
+.ph-note{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;background:#fffffff0;color:#2a2320;border:0;border-radius:16px;padding:10px 12px;font:inherit;font-size:13px;line-height:1.35;cursor:pointer;box-shadow:0 2px 10px #0002}
+.ph-note:hover{background:#fff}
+.ph-note-icon{flex:0 0 34px;height:34px;border-radius:9px;display:grid;place-items:center;font-size:9px;font-weight:800;color:#fff}
+.ph-note-icon.sz,.ph-icon-img.sz{background:#fff url(/brand/safezone-symbol-light.svg) center/70% no-repeat;border:1px solid #e8ded4}
+.ph-note-icon.line,.ph-icon-img.line{background:#06c755;color:#fff}
+.ph-note-text{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.ph-note-top{display:flex;justify-content:space-between;gap:8px}
+.ph-note-top time{color:#7a6f68;font-size:12px;white-space:nowrap}
+.ph-banner{position:absolute;top:30px;left:10px;right:10px;z-index:5;animation:ph-drop .35s ease-out}
+@keyframes ph-drop{from{transform:translateY(-120%);opacity:0}to{transform:none;opacity:1}}
+.ph-dock{display:flex;justify-content:space-around;background:#ffffff38;border-radius:24px;padding:10px 6px;margin-top:10px;backdrop-filter:blur(8px)}
+.ph-icon{display:flex;flex-direction:column;align-items:center;gap:4px;background:none;border:0;color:#fff;font:inherit;font-size:11px;cursor:pointer;padding:0}
+span.ph-icon{cursor:default;opacity:.75}
+.ph-icon-img{width:54px;height:54px;border-radius:14px;display:grid;place-items:center;font-size:13px;font-weight:800}
+.ph-icon-img.call{background:#34c759;font-size:24px}.ph-icon-img.cam{background:#8e8e93;font-size:24px}
+.ph-homebar{position:absolute;bottom:6px;left:50%;transform:translateX(-50%);width:130px;height:5px;border-radius:3px;background:#2a2320;border:0;z-index:6;cursor:pointer;opacity:.75;padding:0}
+.ph-homebar::before{content:'';position:absolute;inset:-10px -10px}
+.ph-line{display:flex}
+
+/* LINE chat with SafeZone's Official Account (both phones). */
+.ln{display:flex;flex-direction:column;width:100%;height:100%;min-height:0;background:#8babd8;color:#1d1d1f;font-size:13px}
+.ln-head{display:flex;align-items:center;gap:8px;padding:10px 12px;background:#fff;border-bottom:1px solid #e5e5e5;flex-shrink:0}
+.ln-head strong{font-size:15px}
+.ln-back{background:none;border:0;font-size:26px;line-height:1;color:#1d1d1f;padding:0 4px;cursor:pointer}
+.ln-badge{background:#06c755;color:#fff;border-radius:50%;width:15px;height:15px;font-size:10px;display:grid;place-items:center}
+.ln-avatar{width:30px;height:30px;border-radius:50%;background:#fff url(/brand/safezone-symbol-light.svg) center/68% no-repeat;border:1px solid #ddd;flex-shrink:0}
+.ln-avatar.sm{width:32px;height:32px;align-self:flex-start}
+.ln-body{flex:1;overflow:auto;padding:12px 10px;display:flex;flex-direction:column;gap:10px;min-height:0}
+.ln-empty{background:#ffffffb0;border-radius:12px;padding:10px 12px;margin:auto 6px;text-align:center;color:#3a3a3c;line-height:1.45}
+.ln-row{display:flex;align-items:flex-end;gap:6px;max-width:100%}
+.ln-row.me{justify-content:flex-end}
+.ln-row time{font-size:10px;color:#1d1d1fa0;flex-shrink:0}
+.ln-bubble{margin:0;background:#fff;border-radius:16px;padding:8px 12px;max-width:72%;white-space:pre-wrap;line-height:1.4}
+.ln-bubble.me{background:#85e249}
+.ln-card{background:#fff;border-radius:14px;max-width:78%;overflow:hidden;display:flex;flex-direction:column}
+.ln-card p{margin:0;padding:12px;white-space:pre-wrap;line-height:1.4}
+.ln-card p::first-line{font-weight:700}
+.ln-card button{border:0;border-top:1px solid #eee;background:#fff;color:#2b6fd6;padding:10px;font:inherit;font-weight:600;cursor:pointer}
+.ln-card button:hover:not(:disabled){background:#f2f6fd}
+.ln-card button:disabled{color:#9aa7b8;cursor:default}
+.ln-foot{background:#fff;border-top:1px solid #e5e5e5;padding:8px 12px;flex-shrink:0}
+.ln-foot span{display:block;background:#f2f2f2;border-radius:16px;padding:6px 12px;color:#999}
+
+/* The companion's phone: slides out from the map's right edge, over the map. */
+.cp{position:absolute;top:12px;right:0;bottom:56px;z-index:4;display:flex;align-items:flex-start;transform:translateX(calc(100% - 44px));transition:transform .3s ease;pointer-events:none}
+.cp.open{transform:none}
+.cp-tab{pointer-events:auto;margin-top:60px;writing-mode:vertical-rl;background:#06c755;color:#fff;border:0;border-radius:12px 0 0 12px;padding:14px 10px;font:inherit;font-weight:700;font-size:13px;cursor:pointer;box-shadow:-2px 2px 10px #0002;position:relative;display:flex;gap:6px;align-items:center}
+.cp-dot{position:absolute;top:6px;left:6px;width:9px;height:9px;border-radius:50%;background:#ff3b30}
+.cp-phone{pointer-events:auto;width:330px;height:100%;max-height:700px;border:9px solid #2a2320;border-radius:34px;overflow:hidden;background:#fff;display:flex;flex-direction:column;margin-right:12px;box-shadow:0 10px 30px #0004}
+.cp-who{display:flex;gap:4px;padding:6px;background:#fff;border-bottom:1px solid #eee;flex-shrink:0}
+.cp-who button{flex:1;border:1px solid #ddd;background:#fff;border-radius:8px;padding:4px;font:inherit;font-size:12px;cursor:pointer}
+.cp-who button.on{background:#06c755;border-color:#06c755;color:#fff}
 @media(max-width:1180px){.dm{grid-template-columns:330px minmax(0,1fr);grid-template-rows:1fr}.dm-phone{display:none}}
 @media(max-width:760px){.dm{grid-template-columns:1fr;grid-template-rows:auto 60dvh;height:auto}.dm-side{max-height:none}}
 

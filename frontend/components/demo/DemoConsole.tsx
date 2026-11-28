@@ -15,6 +15,9 @@ import { SCENARIOS, dueSteps, type CompanionAction, type Scenario, type Step } f
 import { seedStories, type SeedApi } from '../../lib/demo/seed';
 import { HOME_AT, PEOPLE, PLACES, person, place as placeById, type PersonId } from '../../lib/caregiver/patient';
 import { zonedIso, zonedParts } from '../../lib/caregiver/outings';
+import CaregiverPhone from './CaregiverPhone';
+import CompanionPhone from './CompanionPhone';
+import { useLineLog } from './useLineLog';
 
 const HOME: Coord = HOME_AT;
 const DESTINATIONS = PLACES.filter((p) => p.id !== 'home');
@@ -113,6 +116,7 @@ export default function DemoConsole() {
   const [running, setRunning] = useState<string | null>(null);
   const [tab, setTab] = useState<'cases' | 'manual'>('cases');
   const [phoneLoads, setPhoneLoads] = useState(0);
+  const { log: lineLog, clear: clearLine } = useLineLog(demo === true);
   const [planTo, setPlanTo] = useState(DESTINATIONS[0].id);
   const [error, setError] = useState('');
   const [otherConsole, setOtherConsole] = useState(false);
@@ -164,8 +168,17 @@ export default function DemoConsole() {
   const tap = useCallback(async (action: CompanionAction) => {
     const o = outingRef.current;
     if (!o) { setError('Plan an outing first.'); return; }
-    try { await call(`/checkin/${o.companion_token}`, 'POST', { action }); addLog(`Companion tapped: ${TAPS.find((t) => t.action === action)?.label ?? action}`, 'info'); }
+    // Through the simulated LINE phone, so the tap and SafeZone's reply show in the companion's chat.
+    try { await call('/demo/line/tap', 'POST', { token: o.companion_token, action }); addLog(`Companion tapped: ${TAPS.find((t) => t.action === action)?.label ?? action}`, 'info'); }
     catch (e) { fail(e); }
+  }, [addLog, fail]);
+
+  /** A button tapped on the companion's simulated LINE phone. */
+  const lineTap = useCallback(async (token: string, action: string) => {
+    try {
+      await call('/demo/line/tap', 'POST', { token, action });
+      addLog(`Companion tapped on LINE: ${TAPS.find((t) => t.action === action)?.label ?? (action === 'not_yet' ? 'Not yet' : action)}`, 'info');
+    } catch (e) { fail(e); }
   }, [addLog, fail]);
 
   /** Home as the safe zone, and the family's named places so the outing form has them. */
@@ -256,13 +269,13 @@ export default function DemoConsole() {
       await ensureHomeZone();
       trail.current = []; setDest(null);
       prev.current = { phases: {}, state: '', alerts: 0, checkin: {}, setup: true };
-      setLog([]);
+      setLog([]); clearLine(); setPhoneLoads((n) => n + 1);   // fresh chats and an empty notification list
       await place(HOME);
       await seedDiary();
       await seedChatsAndStory();
       addLog("Demo reset. Mum is at home. Saturday temple and a doctor's appointment are in the diary.", 'good');
     } catch (e) { fail(e); } finally { setBusy(''); }
-  }, [ensureHomeZone, place, seedDiary, seedChatsAndStory, addLog, fail]);
+  }, [ensureHomeZone, place, seedDiary, seedChatsAndStory, addLog, fail, clearLine]);
 
   const runScenario = useCallback(async (def: Scenario) => {
     setBusy('scenario'); setError('');
@@ -571,13 +584,14 @@ export default function DemoConsole() {
       <div className="dm-map">
         <div ref={host} className="dm-canvas" />
         {mapError && <p className="dm-maperr">{mapError}</p>}
+        <CompanionPhone log={lineLog} onTap={lineTap} />
         <p className="dm-legend"><i className="z" />Safe zone <i className="o" />Outing zone <i className="r" />Planned route <i className="t" />Where she has been</p>
       </div>
 
-      {/* The whole app, as at localhost:3000: the welcome page, then sign in as the caregiver or the care receiver. */}
-      <section className="dm-phone" aria-label="The app">
-        <iframe key={phoneLoads} src="/" title="SafeZone app" />
-        <button className="dm-small dm-phone-reload" onClick={() => setPhoneLoads((n) => n + 1)} title="Reload the phone">↻ Reload phone</button>
+      {/* Nok's phone: a home screen that gets the notifications; SafeZone opens on the caregiver app. */}
+      <section className="dm-phone" aria-label="The caregiver's phone">
+        <CaregiverPhone key={phoneLoads} log={lineLog} />
+        <button className="dm-small dm-phone-reload" onClick={() => setPhoneLoads((n) => n + 1)} title="Restart the phone">↻ Restart phone</button>
       </section>
     </div>
   );

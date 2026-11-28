@@ -143,8 +143,10 @@ test('each scenario points at a real place and a real person', () => {
   }
 });
 
-test('the demo phone runs the whole app from the welcome page, as at localhost:3000', () => {
+test('the demo phone is a caregiver home screen; the companion LINE phone slides out over the map', () => {
   const console_ = readFileSync(new URL('../components/demo/DemoConsole.tsx', import.meta.url), 'utf8');
-  assert.match(console_, /<iframe key=\{phoneLoads\} src="\/" title="SafeZone app" \/>/);
-  assert.doesNotMatch(console_, /PHONE_VIEWS/);
+  assert.match(console_, /<CaregiverPhone key=\{phoneLoads\} log=\{lineLog\} \/>/);
+  assert.match(console_, /<CompanionPhone log=\{lineLog\} onTap=\{lineTap\} \/>/);
+  // Every companion tap from the console goes through the simulated LINE phone, so it shows in the chat.
+  assert.doesNotMatch(console_, /\/checkin\/\$\{o\.companion_token\}`, 'POST'/);
 });
