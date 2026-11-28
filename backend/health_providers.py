@@ -53,6 +53,14 @@ def _env(name: str) -> str:
     return os.environ.get(name, '').strip()
 
 
+DEFAULT_EXPORT_PATIENT_ID = 'patient_001'
+
+
+def export_patient_id() -> str:
+    """The one patient a Garmin export belongs to. Every other patient keeps sample data."""
+    return _env('GARMIN_EXPORT_PATIENT_ID') or DEFAULT_EXPORT_PATIENT_ID
+
+
 class SampleProvider:
     id: ProviderId = 'sample'
     name = 'Sample'
@@ -148,19 +156,23 @@ class GarminProvider:
             return response.status, response.read()
 
 
-def load_provider() -> HealthProvider:
-    """Select the provider. Garmin with missing or invalid credentials falls back to sample."""
+def load_provider(patient_id: str | None = None) -> HealthProvider:
+    """Select the provider. Garmin with missing or invalid credentials falls back to sample.
+
+    A Garmin export is one person's data, so it is only used for GARMIN_EXPORT_PATIENT_ID
+    (default patient_001). Pass patient_id to apply that scope; None means "the export's patient".
+    """
     if requested_provider() == 'garmin':
         garmin = GarminProvider()
-        if garmin.status() == 'live':
+        if garmin.status() == 'live' and (patient_id is None or patient_id == export_patient_id()):
             return garmin
         return SampleProvider()
     return SampleProvider()
 
 
-def public_view() -> dict[str, Any]:
+def public_view(patient_id: str | None = None) -> dict[str, Any]:
     requested = requested_provider()
-    active = load_provider()
+    active = load_provider(patient_id)
     garmin = GarminProvider()
     return {
         'requested': requested,
@@ -170,8 +182,8 @@ def public_view() -> dict[str, Any]:
 
 
 def week(patient_id: str, now: datetime) -> dict[str, Any]:
-    data = load_provider().week(patient_id, now)
-    data['provider'] = public_view()
+    data = load_provider(patient_id).week(patient_id, now)
+    data['provider'] = public_view(patient_id)
     # Fallback must keep the sample label, even if Garmin was requested.
     if data['provider']['active']['fallback']:
         data['sample'] = True

@@ -25,6 +25,7 @@ writable by anyone who finds it.
 | `GARMIN_API_KEY` | unset | Read by `GarminProvider`. Not sufficient on its own to read heart-rate data. Never commit the value. |
 | `GARMIN_CLIENT_ID` / `GARMIN_CLIENT_SECRET` / `GARMIN_ACCESS_TOKEN` | unset | Official Garmin Health API OAuth (program client + user access token). |
 | `GARMIN_EXPORT_PATH` | unset | Path to a Garmin personal-data export JSON file. This is what makes the Garmin provider live today. |
+| `GARMIN_EXPORT_PATIENT_ID` | `patient_001` | The one patient the export belongs to. Every other patient keeps sample data (an export is one person's data). |
 | `SAFEZONE_LINE_NOTIFIER` | `mock` | Alert ladder LINE step: `mock` records "mock, nothing was sent". `module.path:factory` loads a real adapter (Sara's LINE client). See `docs/ALERT_LADDER.md`. |
 | `SAFEZONE_CALL_NOTIFIER` | `mock` | Alert ladder phone step. Keep `mock`: nothing is dialled. |
 

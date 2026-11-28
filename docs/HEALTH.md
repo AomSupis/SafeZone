@@ -69,6 +69,9 @@ No screen restructure is required: keep the host's chrome (back bar, tabs) and p
   - Personal data export: `GARMIN_EXPORT_PATH` pointing at a JSON file with a `days`
     array (`date`, `steps`, `resting_hr`, `sleep_h`, `hrv_ms`). This is what makes the
     provider **live** today. The label then becomes "From a Garmin personal data export".
+    An export is one person's data, so it only applies to `GARMIN_EXPORT_PATIENT_ID`
+    (default `patient_001`); every other patient keeps sample data. A missing or
+    implausible `resting_hr` (outside 25-200 bpm) uses the default resting rate of 70.
 
 If Garmin is requested but the export is missing or invalid, the sample provider is used
 and the sample label is kept. The Connect Garmin button shows **Not configured** unless

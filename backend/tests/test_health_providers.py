@@ -13,7 +13,8 @@ FIXTURE = Path(__file__).resolve().parent / 'fixtures' / 'garmin_export.json'
 @pytest.fixture(autouse=True)
 def _clean_env(monkeypatch):
     for name in ('SAFEZONE_HEALTH_PROVIDER', 'GARMIN_API_KEY', 'GARMIN_CLIENT_ID',
-                 'GARMIN_CLIENT_SECRET', 'GARMIN_ACCESS_TOKEN', 'GARMIN_EXPORT_PATH'):
+                 'GARMIN_CLIENT_SECRET', 'GARMIN_ACCESS_TOKEN', 'GARMIN_EXPORT_PATH',
+                 'GARMIN_EXPORT_PATIENT_ID'):
         monkeypatch.delenv(name, raising=False)
 
 
@@ -67,6 +68,7 @@ def test_invalid_export_falls_back_to_sample(monkeypatch, tmp_path):
 def test_valid_export_is_live_and_does_not_use_the_sample_label(monkeypatch):
     monkeypatch.setenv('SAFEZONE_HEALTH_PROVIDER', 'garmin')
     monkeypatch.setenv('GARMIN_EXPORT_PATH', str(FIXTURE))
+    monkeypatch.setenv('GARMIN_EXPORT_PATIENT_ID', 'p')  # the export belongs to one patient
     provider = load_provider()
     assert isinstance(provider, GarminProvider)
     assert provider.status() == 'live'
@@ -85,3 +87,17 @@ def test_official_health_api_seam_stays_on_garmin_origin():
         garmin.official_get('https://example.com/')
     with pytest.raises(ValueError):
         garmin.official_get('../secret')
+
+
+def test_garmin_export_only_serves_its_own_patient(monkeypatch):
+    """R2-N4: one person's export must not show up as every patient's data."""
+    monkeypatch.setenv('SAFEZONE_HEALTH_PROVIDER', 'garmin')
+    monkeypatch.setenv('GARMIN_EXPORT_PATH', str(FIXTURE))
+    mine = week('patient_001', NOW)  # default export patient
+    assert mine['sample'] is False and mine['label'] == GARMIN_EXPORT_LABEL
+    other = week('someone_else', NOW)
+    assert other['sample'] is True and other['label'] == LABEL
+    assert other['provider']['active']['id'] == 'sample' and other['provider']['active']['fallback'] is True
+    monkeypatch.setenv('GARMIN_EXPORT_PATIENT_ID', 'someone_else')
+    assert week('someone_else', NOW)['sample'] is False
+    assert week('patient_001', NOW)['sample'] is True
